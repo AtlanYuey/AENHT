@@ -19,27 +19,32 @@ concurrency:
 jobs:
   build:
     name: Build IPA
-    # This image also includes Xcode 26; select it explicitly below.
-    runs-on: macos-15
+    # GitHub's Xcode 27 image (Xcode 27.0–27.2, iOS 27 SDKs); the newest Xcode
+    # on it is selected below. The app still runs from iOS 18 (its deployment target).
+    runs-on: xcode-27
     timeout-minutes: 60
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
 
-      - name: Select Xcode 26
+      # The newest released Xcode on the runner (not a beta), at least 27.
+      - name: Select the newest Xcode
         run: |
-          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
-          if [ -z "$XC" ]; then echo "::error::No Xcode 26 on this runner"; ls -d /Applications/Xcode*.app; exit 1; fi
+          XC=$(ls -d /Applications/Xcode_[0-9]*.app 2>/dev/null | grep -viE 'beta|rc' | sort -V | tail -1)
+          if [ -z "$XC" ]; then echo "::error::No Xcode on this runner"; ls -d /Applications/Xcode*.app; exit 1; fi
           sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos
+          MAJOR=$(xcodebuild -version | awk '/^Xcode/ {split($2, v, "."); print v[1]}')
+          if [ "$MAJOR" -lt 27 ]; then echo "::error::Xcode $MAJOR is older than 27"; exit 1; fi
 
       # Xcode's build phase runs Gradle for the shared Kotlin framework.
-      - name: Set up JDK 21
+      - name: Set up JDK 25
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -48,7 +53,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.konan
-          key: konan-${{ runner.os }}-${{ runner.arch }}-macos15-${{ hashFiles('gradle/libs.versions.toml') }}
+          key: konan-${{ runner.os }}-${{ runner.arch }}-xcode27-${{ hashFiles('gradle/libs.versions.toml') }}
 
       - name: Install XcodeGen
         run: brew install xcodegen

@@ -323,13 +323,13 @@ Dependencias principales: Kotlin 2.4, Ktor 3, Room KMP, Ksoup, kotlinx.serializa
 <a id="build"></a>
 ## Compilar desde el código fuente
 
-**Android:** se necesitan JDK 21 y Android SDK.
+**Android:** se necesitan JDK 25 y Android SDK.
 
 ```bash
 ./gradlew :androidApp:assembleDebug
 ```
 
-**iOS:** se necesitan macOS, Xcode 26, XcodeGen y JDK 21. Xcode ejecuta Gradle para compilar el framework compartido.
+**iOS:** se necesitan macOS, Xcode 27, XcodeGen y JDK 25. Xcode ejecuta Gradle para compilar el framework compartido.
 
 ```bash
 cd iosApp

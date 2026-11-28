@@ -324,13 +324,13 @@ Main dependencies: Kotlin 2.4, Ktor 3, Room KMP, Ksoup, kotlinx.serialization, C
 <a id="build"></a>
 ## Building from source
 
-**Android:** JDK 21 and the Android SDK are required.
+**Android:** JDK 25 and the Android SDK are required.
 
 ```bash
 ./gradlew :androidApp:assembleDebug
 ```
 
-**iOS:** macOS, Xcode 26, XcodeGen, and JDK 21 are required. Xcode invokes Gradle to build the shared framework.
+**iOS:** macOS, Xcode 27, XcodeGen, and JDK 25 are required. Xcode invokes Gradle to build the shared framework.
 
 ```bash
 cd iosApp

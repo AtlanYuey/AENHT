@@ -323,13 +323,13 @@ flowchart TB
 <a id="build"></a>
 ## ソースからビルド
 
-**Android：** JDK 21 と Android SDK が必要です。
+**Android：** JDK 25 と Android SDK が必要です。
 
 ```bash
 ./gradlew :androidApp:assembleDebug
 ```
 
-**iOS：** macOS、Xcode 26、XcodeGen、JDK 21 が必要です。Xcode のビルド時に Gradle が共通フレームワークを生成します。
+**iOS：** macOS、Xcode 27、XcodeGen、JDK 25 が必要です。Xcode のビルド時に Gradle が共通フレームワークを生成します。
 
 ```bash
 cd iosApp

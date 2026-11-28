@@ -436,13 +436,13 @@ flowchart TB
 
 ## 从源码构建
 
-**Android**（需要 JDK 21 和 Android SDK）：
+**Android**（需要 JDK 25 和 Android SDK）：
 
 ```bash
 ./gradlew :androidApp:assembleDebug
 ```
 
-**iOS**（需要 macOS 和 Xcode 26；Xcode 的构建步骤会自动调用 Gradle 编译共享框架）：
+**iOS**（需要 macOS 和 Xcode 27；Xcode 的构建步骤会自动调用 Gradle 编译共享框架）：
 
 ```bash
 cd iosApp && xcodegen generate && open AENHT.xcodeproj

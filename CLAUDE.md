@@ -12,3 +12,19 @@
 - One release note file per version: `docs/releases/v<version>.md`, holding
   everything since the last published release.
 - The owner publishes releases (tags) on the web; don't create tags or releases.
+
+## Keep everything on the newest versions
+
+The owner wants the newest stable versions everywhere. At the start of each
+piece of work, check upstream and update what has a newer stable release:
+
+- Android: AGP, Kotlin, Gradle wrapper, every library in
+  `gradle/libs.versions.toml` (Maven Central, Google Maven), compileSdk /
+  targetSdk (newest stable platform, minor levels included), NDK, CMake, ncnn.
+- iOS: Xcode and the iOS SDK in CI (the newest released Xcode on GitHub's
+  runners: check `actions/runner-images`), Swift packages (Nuke).
+- CI: JDK (newest LTS), GitHub Actions versions, runner images.
+
+Stable releases only (no alpha, beta or RC). Never raise the minimum OS
+versions (Android `minSdk`, iOS deployment target) just to follow: users on
+older systems must keep working. Build and run the tests after each update.

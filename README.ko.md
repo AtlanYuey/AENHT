@@ -323,13 +323,13 @@ flowchart TB
 <a id="build"></a>
 ## 소스에서 빌드하기
 
-**Android:** JDK 21과 Android SDK가 필요합니다.
+**Android:** JDK 25와 Android SDK가 필요합니다.
 
 ```bash
 ./gradlew :androidApp:assembleDebug
 ```
 
-**iOS:** macOS, Xcode 26, XcodeGen, JDK 21이 필요합니다. Xcode 빌드 중 Gradle이 공유 프레임워크를 만듭니다.
+**iOS:** macOS, Xcode 27, XcodeGen, JDK 25가 필요합니다. Xcode 빌드 중 Gradle이 공유 프레임워크를 만듭니다.
 
 ```bash
 cd iosApp

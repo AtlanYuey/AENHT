@@ -1,6 +1,6 @@
 # Native iOS / iPadOS app (SwiftUI). Generate the Xcode project with
 #   brew install xcodegen && cd iosApp && xcodegen generate
-# Building it runs Gradle for ../shared, so a JDK 21 must be installed.
+# Building it runs Gradle for ../shared, so a JDK 25 must be installed.
 name: AENHT
 options:
   bundleIdPrefix: com.atlanyuey
@@ -20,7 +20,7 @@ settings:
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: minimal
     MARKETING_VERSION: "0.2.5"
-    CURRENT_PROJECT_VERSION: "31"
+    CURRENT_PROJECT_VERSION: "32"
     AENHT_PRERELEASE: ""
     ENABLE_USER_SCRIPT_SANDBOXING: NO
     DEAD_CODE_STRIPPING: YES

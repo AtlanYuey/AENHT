@@ -73,16 +73,19 @@ val screenshotsGolden: String? = (project.findProperty("screenshotsVerify") as S
 
 android {
     namespace = "com.atlanyuey.aenht"
-    compileSdk = 37
+    // The newest stable Android APIs (37.2): newer Compose needs at least 37.1.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
     buildToolsVersion = "37.0.0"
-    ndkVersion = "27.2.12479018"
+    ndkVersion = "30.0.16248370"
 
     defaultConfig {
         applicationId = "com.atlanyuey.ENHentai"
         // Android 10: what the app lock prompt and the system bars need is there from it on.
         minSdk = 29
         targetSdk = 37
-        versionCode = 19
+        versionCode = 20
         versionName = "0.2.5"
         // Super-resolution's native code (ncnn): ARM phones, 64 and 32 bit.
         ndk {
@@ -104,7 +107,7 @@ android {
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
+            version = "4.1.2"
         }
     }
     androidResources {
