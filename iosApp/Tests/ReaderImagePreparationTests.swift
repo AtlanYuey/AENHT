@@ -15,19 +15,19 @@ final class ReaderImagePreparationTests: XCTestCase {
             $0.dataLoader = loader
             $0.dataCache = cache
             $0.imageCache = ImageCache(costLimit: 32 * 1024 * 1024)
-            $0.dataLoadingQueue.maxConcurrentOperationCount = 1
+            $0.dataLoadingQueue.maxConcurrentTaskCount = 1
         }
 
         let original = ImageRequest(url: url)
         _ = try await pipeline.data(for: original)
-        cache.flush()
+        await cache.flush()
         XCTAssertTrue(pipeline.cache.containsData(for: original))
         XCTAssertEqual(loader.loadCount, 1)
 
         let displayRequest = ReaderStripImages.request(for: url, pipeline: pipeline)
         XCTAssertNil(pipeline.cache[displayRequest], "Downloading alone has not decoded the strip")
         var oldRequest = ImageRequest(url: url)
-        oldRequest.userInfo[.thumbnailKey] = ImageRequest.ThumbnailOptions(
+        oldRequest.thumbnail = ImageRequest.ThumbnailOptions(
             size: CGSize(width: 1400, height: 8192), unit: .pixels, contentMode: .aspectFit
         )
         XCTAssertNotEqual(pipeline.cache.makeDataCacheKey(for: original), pipeline.cache.makeDataCacheKey(for: oldRequest))
@@ -63,7 +63,7 @@ final class ReaderImagePreparationTests: XCTestCase {
 }
 
 private final class FixtureDataLoader: DataLoading, @unchecked Sendable {
-    private final class Token: Cancellable { func cancel() {} }
+    private final class Token: Cancellable, Sendable { func cancel() {} }
     private let data: Data
     private let lock = NSLock()
     private var loads = 0

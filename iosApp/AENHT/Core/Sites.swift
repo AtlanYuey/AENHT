@@ -416,8 +416,8 @@ final class EhPageDataLoader: DataLoading, @unchecked Sendable {
     }
 
     func loadData(with request: URLRequest,
-                  didReceiveData: @escaping (Data, URLResponse) -> Void,
-                  completion: @escaping (Error?) -> Void) -> any Cancellable {
+                  didReceiveData: @escaping @Sendable (Data, URLResponse) -> Void,
+                  completion: @escaping @Sendable (Error?) -> Void) -> any Cancellable {
         guard let url = request.url, url.scheme == "ehpage" else {
             // Covers and thumbnails on ExHentai's servers need the account's cookies.
             if let url = request.url, request.value(forHTTPHeaderField: "Cookie") == nil,
