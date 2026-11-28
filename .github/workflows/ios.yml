@@ -94,6 +94,8 @@ jobs:
       - name: Reader gestures (iPad)
         if: startsWith(github.ref, 'refs/heads/claude/')
         continue-on-error: true
+        # Only a log for diagnosis (about 17 minutes): it never holds up the build.
+        timeout-minutes: 25
         working-directory: iosApp
         run: |
           set -o pipefail
