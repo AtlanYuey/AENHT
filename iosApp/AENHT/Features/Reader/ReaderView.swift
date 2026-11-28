@@ -272,7 +272,7 @@ struct ReaderView: View {
                 if settings.keepContinuousPageSize { settings.continuousPageScale = Double(stripScale) }
             }
             .onDisappear { ReaderGestureLock.enlarged = false }
-            .task(id: autoRead) { await runAutoRead() }
+            .task(id: autoReadRunning) { await runAutoRead() }
             .onAppear {
                 AppChrome.shared.readersOpen += 1
                 ReaderGestureLock.mode = settings.readMode
@@ -294,8 +294,8 @@ struct ReaderView: View {
             }
             .modifier(PageAlerts(askPage: $askPage, pageText: $pageText, notice: $notice, pageCount: pageCount) { target in
                 turnFromPanel = true
-                autoRead = false
-                go(target)
+                // Auto Read stays on: it goes on from there once the controls are away.
+                go(target, automatic: true)
                 sliderValue = Double(target)
             })
             .sheet(isPresented: $showSettings) {
@@ -337,16 +337,9 @@ struct ReaderView: View {
             .onChange(of: chromeVisible, initial: true) { settleControls() }
             .onChange(of: settings.autoReadPinned) { recordPin() }
             .onChange(of: settings.screenOn) { awake.touched() }
-            .onChange(of: sliderEditing) {
-                if sliderEditing { autoRead = false }
-                scheduleHide()
-            }
-            .onChange(of: showSettings) {
-                if showSettings { autoRead = false }
-                scheduleHide()
-            }
+            .onChange(of: sliderEditing) { scheduleHide() }
+            .onChange(of: showSettings) { scheduleHide() }
             .onChange(of: showAutoReadOptions) { scheduleHide() }
-            .onChange(of: askPage) { if askPage { autoRead = false } }
             .onChange(of: scenePhase) { if scenePhase != .active { autoRead = false } }
             .onChange(of: autoRead) { if autoRead { chromeVisible = false } }
             .onChange(of: page) { _, new in
@@ -497,7 +490,12 @@ struct ReaderView: View {
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in openPageMenu() })
         } else {
             ContinuousReader(pages: source.pages, imageOptions: imageOptions, page: $page,
-                             request: scrollRequest, running: $autoRead, scale: $stripScale,
+                             request: scrollRequest, running: Binding(
+                                get: { autoReadRunning },
+                                // The strip stops it (the end, a page that failed, a drag): off. Its
+                                // stops while paused aren't the user's: Auto Read stays on.
+                                set: { if !$0, autoReadRunning { autoRead = false } }
+                             ), scale: $stripScale,
                              movable: $stripMovable, resetRequest: sizeReset, reloads: reloads) {
                 chromeVisible = false
             }
@@ -676,10 +674,9 @@ struct ReaderView: View {
         ReaderDebugMetrics.shared.note("top:double")
         #endif
         guard settings.doubleTapTopToStart, page != 0 || !settings.readMode.isPaged else { return }
-        // Like Go to Page: the controls stay.
+        // Like Go to Page: the controls stay, and Auto Read goes on from there once they're away.
         turnFromPanel = true
-        autoRead = false
-        go(0)
+        go(0, automatic: true)
     }
 
     private func go(_ target: Int, automatic: Bool = false) {
@@ -692,11 +689,12 @@ struct ReaderView: View {
         }
     }
 
-    /// A page turn from the controls, which stay on screen.
+    /// A page turn from the controls, which stay on screen. Auto Read stays
+    /// on: it goes on from the new page once the controls are away.
     private func goFromPanel(_ target: Int) {
         guard (0..<pageCount).contains(target), target != page else { return }
         turnFromPanel = true
-        go(target)
+        go(target, automatic: true)
     }
 
     /// Loads the pages around [index] ahead. Pages left behind by fast
@@ -715,9 +713,18 @@ struct ReaderView: View {
         diskPrefetcher.startPrefetching(with: urls)
     }
 
+    /// Auto Read waits while the controls or a menu, sheet or prompt are
+    /// open, and goes on once they're all closed (not under its own options:
+    /// there it keeps going, to show the new speed).
+    private var autoReadPaused: Bool {
+        chromeVisible || showSettings || askPage || pageMenu != nil || sliderEditing
+    }
+
+    /// Auto Read is on and not waiting.
+    private var autoReadRunning: Bool { autoRead && !autoReadPaused }
+
     private func runAutoRead() async {
-        guard autoRead, settings.readMode.isPaged else { return }
-        chromeVisible = false
+        guard autoReadRunning, settings.readMode.isPaged else { return }
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(settings.autoReadInterval))
             guard !Task.isCancelled else { return }
@@ -912,7 +919,11 @@ struct ReaderView: View {
             .font(.body.weight(.medium))
             .buttonTarget(glass: glass)
             .onTapGesture { autoRead.toggle() }
-            .onLongPressGesture(minimumDuration: 0.4) { showAutoReadOptions = true }
+            .onLongPressGesture(minimumDuration: 0.4) {
+                // The controls go: it reads on under the options, the new speed in sight.
+                chromeVisible = false
+                showAutoReadOptions = true
+            }
             .accessibilityElement()
             .accessibilityLabel(autoReadTitle)
             .accessibilityAddTraits(.isButton)

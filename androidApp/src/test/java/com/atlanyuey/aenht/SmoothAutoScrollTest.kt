@@ -158,7 +158,11 @@ class SmoothAutoScrollTest {
         } finally { reset() }
     }
 
-    @Test fun controlsStayVisibleAcrossFastPageBoundariesUntilTheNormalTimeout() {
+    /**
+     * Issue #13: with the controls (or a menu) out, Auto Scroll waits; when
+     * they hide on their usual timer it goes on by itself, no play needed.
+     */
+    @Test fun controlsPauseAutoScrollAndItGoesOnWhenTheyHide() {
         val previousDelay = AppSettings.readerControlsDelay
         try {
             val reader = open(ReadMode.Vertical, pageCount = 30, shortPages = true)
@@ -167,22 +171,61 @@ class SmoothAutoScrollTest {
             AppSettings.readerControlsDelay = 3.0
             compose.mainClock.autoAdvance = false
             compose.onNodeWithContentDescription("Auto Scroll").performClick()
-            advance(300)
+            advance(600)
+            val started = list.firstVisibleItemIndex
+            assertTrue("a tap starts it at once (the controls go)", started > 0 || list.firstVisibleItemScrollOffset > 0)
+            // The controls out: it waits where it is.
             compose.onRoot().performTouchInput { click(center) }
             compose.waitUntil(3000) {
                 compose.mainClock.advanceTimeBy(32)
                 compose.onAllNodesWithContentDescription("Pause Auto Scroll").fetchSemanticsNodes().isNotEmpty()
             }
-            advance(300)
-            val first = list.firstVisibleItemIndex
-            advance(1200)
-            assertTrue("This must cross image boundaries while the controls are visible", list.firstVisibleItemIndex > first)
+            advance(200)
+            val index = list.firstVisibleItemIndex
+            val offset = list.firstVisibleItemScrollOffset
+            advance(1500)
+            assertEquals("paused under the controls", index to offset, list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset)
             compose.onNodeWithContentDescription("Pause Auto Scroll").assertIsDisplayed()
-            compose.onNodeWithContentDescription("Options").assertIsDisplayed()
-            advance(2300)
-            compose.onNodeWithContentDescription("Pause Auto Scroll").assertDoesNotExist()
+            // They hide on their usual timer: it goes on by itself.
+            advance(2500)
             compose.onNodeWithContentDescription("Options").assertDoesNotExist()
+            val resumedFrom = list.firstVisibleItemIndex
+            advance(1500)
+            assertTrue("goes on once the controls are away", list.firstVisibleItemIndex > resumedFrom)
         } finally { AppSettings.readerControlsDelay = previousDelay; reset() }
+    }
+
+    /** Reader Settings open (a sheet): it waits; closed and the controls away, it goes on. */
+    @Test fun aMenuPausesAutoReadAndClosingItGoesOn() {
+        try {
+            val reader = open(ReadMode.Vertical, pageCount = 30, shortPages = true)
+            val list = list(reader)
+            AppSettings.autoScrollSecondsPerScreen = 1.0
+            compose.mainClock.autoAdvance = false
+            compose.onNodeWithContentDescription("Auto Scroll").performClick()
+            advance(600)
+            compose.onRoot().performTouchInput { click(center) }
+            compose.waitUntil(3000) {
+                compose.mainClock.advanceTimeBy(32)
+                compose.onAllNodesWithContentDescription("Reader Settings").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithContentDescription("Reader Settings").performClick()
+            compose.waitUntil(3000) {
+                compose.mainClock.advanceTimeBy(32)
+                compose.onAllNodesWithText("Done").fetchSemanticsNodes().isNotEmpty()
+            }
+            val index = list.firstVisibleItemIndex
+            val offset = list.firstVisibleItemScrollOffset
+            advance(1500)
+            assertEquals("paused under the settings", index to offset, list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset)
+            compose.onNodeWithText("Done").performClick()
+            advance(400)
+            // The controls hide on their timer; then it goes on, still on (not switched off by the menu).
+            advance((AppSettings.readerControlsDelay * 1000).toLong() + 600)
+            val from = list.firstVisibleItemIndex
+            advance(1500)
+            assertTrue("goes on after the menu", list.firstVisibleItemIndex > from)
+        } finally { reset() }
     }
 
     @Test fun continuousWithGapsStopsOnlyAtTheBottomOfTheLastStrip() {

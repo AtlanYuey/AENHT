@@ -294,7 +294,14 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
     private var autoReadOptionsOpen = false
     /** The slider's page while a finger holds it (it goes there when let go); null otherwise. */
     private var scrubPage by mutableStateOf<Int?>(null)
+    /** Auto Read (or Auto Scroll) is on. It waits while the controls or a menu are open. */
     private var autoRead by mutableStateOf(false)
+
+    /** Starts or stops Auto Read; started, the controls go so it reads on at once. */
+    private fun toggleAutoRead() {
+        autoRead = !autoRead
+        if (autoRead) chromeVisible = false
+    }
     private enum class PageLoad { Loading, Ready, Failed }
     private val pageLoads = mutableStateMapOf<Int, PageLoad>()
     private val pageRatios = mutableMapOf<Int, Float>()
@@ -402,7 +409,6 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
     }
 
     private fun jumpToPage(target: Int) {
-        autoRead = false
         if (target !in 0 until count) return
         page = target
         uiScope.launch {
@@ -651,7 +657,7 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                     com.atlanyuey.aenht.core.ReaderGesture.None -> {}
                     com.atlanyuey.aenht.core.ReaderGesture.Exit -> navigator.pop()
                     com.atlanyuey.aenht.core.ReaderGesture.Controls -> chromeVisible = !chromeVisible
-                    com.atlanyuey.aenht.core.ReaderGesture.AutoRead -> autoRead = !autoRead
+                    com.atlanyuey.aenht.core.ReaderGesture.AutoRead -> toggleAutoRead()
                     com.atlanyuey.aenht.core.ReaderGesture.GoToPage ->
                         gestureOverlays.prompt(pageTitle, "1 – $count", "${page + 1}", goLabel, cancelLabel, number = true) { text ->
                             val target = (text.toIntOrNull() ?: return@prompt) - 1
@@ -694,7 +700,7 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                     com.atlanyuey.aenht.core.StylusAction.NextPage -> ReaderKeys.deviceTurn?.invoke(true)
                     com.atlanyuey.aenht.core.StylusAction.PreviousPage -> ReaderKeys.deviceTurn?.invoke(false)
                     com.atlanyuey.aenht.core.StylusAction.Controls -> chromeVisible = !chromeVisible
-                    com.atlanyuey.aenht.core.StylusAction.AutoRead -> autoRead = !autoRead
+                    com.atlanyuey.aenht.core.StylusAction.AutoRead -> toggleAutoRead()
                 }
             }
             onDispose { ReaderKeys.handler = null; ReaderKeys.deviceTurn = null; ReaderKeys.stylus = null }
@@ -814,20 +820,22 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                 L10n.string("Page %lld", index + 1),
             )
         }
-        // (Not Auto Read's own options, from a long press on its button: it keeps going.)
-        LaunchedEffect(overlays.items.size) {
-            if (overlays.items.isNotEmpty() && !(autoReadOptionsOpen && overlays.items.size == 1)) autoRead = false
-        }
+        // Auto Read waits while the controls or a menu, sheet or prompt are open, and goes
+        // on once they're all closed (not under its own options, from a long press on its
+        // button: there it keeps going, to show the new speed).
+        val autoReadPaused = chromeVisible || (overlays.items.isNotEmpty() && !(autoReadOptionsOpen && overlays.items.size == 1))
         LaunchedEffect(chromeVisible, chromeActivity, touching, overlays.items.size) {
             if (!chromeVisible || touching || overlays.items.isNotEmpty()) return@LaunchedEffect
             delay((AppSettings.readerControlsDelay * 1000).toLong())
             chromeVisible = false
         }
-        LaunchedEffect(autoRead, mode) {
-            if (!autoRead) return@LaunchedEffect
+        LaunchedEffect(autoRead, mode, autoReadPaused) {
+            if (!autoRead || autoReadPaused) return@LaunchedEffect
             if (count == 0) { autoRead = false; return@LaunchedEffect }
-            chromeVisible = false
             autoScrollFailedPage = null
+            // Ended by itself (the last page, a page that failed): Auto Read is off. Paused
+            // (the coroutine cancelled), it stays on and starts again from here.
+            var ended = false
             try {
                 if (mode.isPaged) {
                     while (isActive) {
@@ -887,8 +895,10 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                         if (distance > 0) list.dispatchRawDelta(distance.toFloat())
                     }
                 }
+                // Out of the loop on its own (not cancelled between two frames).
+                ended = isActive
             } finally {
-                autoRead = false
+                if (ended) autoRead = false
             }
         }
 
@@ -1763,6 +1773,8 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
     /** Auto Read's speed and options, from a long press on its button (it keeps going). */
     private fun openAutoReadOptions(overlays: com.atlanyuey.aenht.ui.components.OverlayController) {
         autoReadOptionsOpen = true
+        // The controls go: it reads on under the options, the new speed in sight.
+        chromeVisible = false
         overlays.sheet { dismiss ->
             androidx.compose.runtime.DisposableEffect(Unit) { onDispose { autoReadOptionsOpen = false } }
             CompositionLocalProvider(LocalColors provides DarkColors, LocalIsDark provides true) {
@@ -1784,7 +1796,6 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
     }
 
     private fun openSettings(overlays: com.atlanyuey.aenht.ui.components.OverlayController) {
-        autoRead = false
         overlays.sheet { dismiss ->
             CompositionLocalProvider(LocalColors provides DarkColors, LocalIsDark provides true) {
                 Column(Modifier.fillMaxWidth().background(AppTheme.colors.groupedBackground)) {
@@ -1847,11 +1858,11 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
             if (pinned) {
                 Box(place.size(if (inBar) 40.dp else 44.dp))
             } else if (inBar) {
-                BarButton(if (autoRead) Icons.Pause else Icons.Play, autoReadLabel(), { autoRead = !autoRead },
+                BarButton(if (autoRead) Icons.Pause else Icons.Play, autoReadLabel(), { toggleAutoRead() },
                     onLongClick = { openAutoReadOptions(overlays) }, modifier = place)
             } else {
                 // A tap starts or stops; a long press shows the speed and the options.
-                GlassCircleButton(if (autoRead) Icons.Pause else Icons.Play, autoReadLabel(), { autoRead = !autoRead },
+                GlassCircleButton(if (autoRead) Icons.Pause else Icons.Play, autoReadLabel(), { toggleAutoRead() },
                     modifier = place, onLongClick = { openAutoReadOptions(overlays) })
             }
         }
@@ -2011,7 +2022,7 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                     .combinedClickable(
                         enabled = shown > 0.5f,
                         role = androidx.compose.ui.semantics.Role.Button,
-                        onClick = { autoRead = !autoRead },
+                        onClick = { toggleAutoRead() },
                         onLongClick = { openAutoReadOptions(overlays) },
                     ),
                 contentAlignment = Alignment.Center,
@@ -2057,14 +2068,12 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                         scrubPage = target
                     } else if (target != page) {
                         // Not a drag (accessibility): there at once.
-                        autoRead = false
                         jumpToPage(target)
                     }
                 },
                 range = 0f..maxOf(1f, (count - 1).toFloat()),
                 background = Color(0xFF2C2C2E),
                 onDragStart = {
-                    autoRead = false
                     scrubPage = page
                 },
                 onDragEnd = {
