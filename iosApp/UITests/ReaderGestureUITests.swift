@@ -89,7 +89,8 @@ final class ReaderGestureUITests: XCTestCase {
             app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             sleep(1)
         }
-        app.staticTexts["3 / 12"].doubleTap()
+        // The title's page number (the bottom bar shows it too).
+        app.navigationBars.staticTexts["3 / 12"].firstMatch.doubleTap()
         sleep(2)
         print("[top] \(name) after a title double tap: \(app.staticTexts["reader-metrics"].label)")
         if on {
