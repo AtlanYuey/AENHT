@@ -28,3 +28,10 @@ piece of work, check upstream and update what has a newer stable release:
 Stable releases only (no alpha, beta or RC). Never raise the minimum OS
 versions (Android `minSdk`, iOS deployment target) just to follow: users on
 older systems must keep working. Build and run the tests after each update.
+
+## Public text
+
+Release notes, READMEs, issue replies and commit messages say what the app
+does for its users, and nothing more: never the owner's instructions or
+hints to you, the reasons behind a design, or how something is built.
+Keep commit messages short.
