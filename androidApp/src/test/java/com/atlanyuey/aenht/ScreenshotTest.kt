@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.pinch
 import com.atlanyuey.aenht.core.ReadMode
@@ -642,6 +643,13 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(1500); compose.waitForIdle()
         compose.onNodeWithText("sample circle").assertExists()
         compose.onRoot().captureRoboImage("build/screens/84_artists.png")
+        // A full swipe removes only the one swiped.
+        compose.onNodeWithText("sample").performTouchInput { swipeLeft(startX = right - 10f, endX = right - 340.dp.toPx()) }
+        compose.mainClock.advanceTimeBy(1500)
+        settled(1)
+        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screens/85_artists_swiped.png")
+        assertEquals("group:sample circle", store.artists.single().key)
         store.artists.forEach { store.toggle(it.key, com.atlanyuey.aenht.shared.site.Site.NHENTAI) }
         settled(0)
     }

@@ -1,9 +1,11 @@
 package com.atlanyuey.aenht.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.atlanyuey.aenht.core.AppSettings
@@ -46,13 +48,18 @@ class ArtistsScreen : Screen() {
             section {
                 artists.forEachIndexed { i, artist ->
                     val name = TagStore.displayName(artist.name, artist.namespace)
-                    SwipeToDelete(onDelete = { ArtistStore.toggle(artist.key, Site.NHENTAI) }) {
-                        ListRow(name, value = tr(if (artist.namespace == "group") "Group" else "Artist"), chevron = true, last = i == artists.lastIndex, onClick = {
-                            // On the site it was added from, unless that one is turned off.
-                            val sites = AppSettings.enabledSites
-                            val site = Site.fromKey(artist.site)?.takeIf { it in sites } ?: sites.first()
-                            navigator.push(SearchResultsScreen(artist.query(site), name, site))
-                        })
+                    // Its own swipe: the next one doesn't take it when this one goes.
+                    key(artist.key) {
+                        SwipeToDelete(onDelete = { ArtistStore.toggle(artist.key, Site.NHENTAI) }) {
+                            Box(Modifier.background(AppTheme.colors.secondaryGroupedBackground)) {
+                                ListRow(name, value = tr(if (artist.namespace == "group") "Group" else "Artist"), chevron = true, last = i == artists.lastIndex, onClick = {
+                                    // On the site it was added from, unless that one is turned off.
+                                    val sites = AppSettings.enabledSites
+                                    val site = Site.fromKey(artist.site)?.takeIf { it in sites } ?: sites.first()
+                                    navigator.push(SearchResultsScreen(artist.query(site), name, site))
+                                })
+                            }
+                        }
                     }
                 }
             }
