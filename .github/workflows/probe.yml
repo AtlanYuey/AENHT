@@ -19,7 +19,8 @@ jobs:
           xcodebuild -project Probe.xcodeproj -scheme Probe -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build build 2>&1 | grep -E "error|warning: |BUILD" | head -30
           xcrun simctl boot $SIM || true; xcrun simctl bootstatus $SIM -b >/dev/null
           xcrun simctl install $SIM build/Build/Products/Debug-iphonesimulator/Probe.app
-          i=0; for F in "" "Playfair Display" "Lobster" "AtlanYuey Sans SC Variable"; do
+          i=0; for F in "" "Playfair Display" "AtlanYuey Sans SC Variable" "Lobster"; do
+            [ $i = 3 ] && export SIMCTL_CHILD_BACK=1
             SIMCTL_CHILD_FAMILY="$F" xcrun simctl launch --terminate-running-process --stdout=/tmp/o$i.txt $SIM com.example.Probe; sleep 7
             xcrun simctl io $SIM screenshot shot$i.png; cat /tmp/o$i.txt || true; i=$((i+1)); done
       - uses: actions/upload-artifact@v7
