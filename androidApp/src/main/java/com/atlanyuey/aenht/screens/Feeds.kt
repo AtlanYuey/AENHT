@@ -1239,9 +1239,11 @@ fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit) {
     val scope = com.atlanyuey.aenht.core.rememberSafeScope()
     val offset = remember { Animatable(0f) }
     val reveal = with(density) { 88.dp.toPx() }
+    val swiped by remember { androidx.compose.runtime.derivedStateOf { offset.value != 0f } }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val width = with(density) { maxWidth.toPx() }
-        Box(
+        // Only while swiped: its red would show at rounded corners.
+        if (swiped) Box(
             Modifier
                 .matchParentSize()
                 .background(AppTheme.colors.red)
