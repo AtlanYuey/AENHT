@@ -36,7 +36,7 @@ class AppFontsTest {
     }
 
     private fun file(name: String, bytes: ByteArray) = Uri.fromFile(File(context.cacheDir, name).also { it.writeBytes(bytes) })
-    private val sample get() = file("a.ttf", javaClass.getResource("/fonts/sample-variable.ttf")!!.readBytes())
+    private val sample get() = file("a.ttf", javaClass.getResource("/samplefonts/sample-variable.ttf")!!.readBytes())
 
     @Test fun anImportedVariableFontGivesEveryWeight() = runBlocking {
         assertEquals(Inter, Type.body.fontFamily)
