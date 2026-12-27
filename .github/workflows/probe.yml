@@ -1,0 +1,27 @@
+name: Probe
+on: { push: { branches: [claude/font-probe] } }
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          brew install -q xcodegen >/dev/null 2>&1 || true
+          curl -sSLf -o App/Play.ttf "https://github.com/google/fonts/raw/main/ofl/playfairdisplay/PlayfairDisplay%5Bwght%5D.ttf"
+          curl -sSLf -o App/Lob.ttf "https://github.com/google/fonts/raw/main/ofl/lobster/Lobster-Regular.ttf"
+          curl -sSL -r 59233021-75333737 -o part.bin https://github.com/AtlanYuey/AY-Fonts/releases/download/v1.0/AtlanYuey-Sans-SC-1.0.zip
+          python3 -c "
+          import struct,zlib
+          d=open('part.bin','rb').read(); n,e=struct.unpack('<HH',d[26:30]); open('App/AY.ttf','wb').write(zlib.decompressobj(-15).decompress(d[30+n+e:]))"
+          xcodegen
+          SIM=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(v["udid"] for k,vs in sorted(d["devices"].items(), reverse=True) if "iOS" in k for v in vs if "iPhone" in v["name"]))')
+          xcodebuild -project Probe.xcodeproj -scheme Probe -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build build 2>&1 | grep -E "error|warning: |BUILD" | head -30
+          xcrun simctl boot $SIM || true; xcrun simctl bootstatus $SIM -b >/dev/null
+          xcrun simctl install $SIM build/Build/Products/Debug-iphonesimulator/Probe.app
+          i=0; for F in "" "Playfair Display" "Lobster" "AtlanYuey Sans SC Variable"; do
+            SIMCTL_CHILD_FAMILY="$F" xcrun simctl launch --terminate-running-process --stdout=/tmp/o$i.txt $SIM com.example.Probe; sleep 7
+            xcrun simctl io $SIM screenshot shot$i.png; cat /tmp/o$i.txt || true; i=$((i+1)); done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: shots, path: "shot*.png" }

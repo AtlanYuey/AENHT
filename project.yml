@@ -1,0 +1,8 @@
+name: Probe
+options: { bundleIdPrefix: com.example, deploymentTarget: { iOS: "18.0" } }
+targets:
+  Probe:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES, PRODUCT_BUNDLE_IDENTIFIER: com.example.Probe, SWIFT_VERSION: "5.0", INFOPLIST_KEY_UILaunchScreen_Generation: YES } }
