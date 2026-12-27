@@ -95,8 +95,10 @@ final class WebDavService {
             // What is read while the sync waits for the server isn't in its answer:
             // those entries are newer than this moment and are kept.
             let started = Date()
+            var pushed = false
             do {
                 try await HistorySync.shared.push()
+                pushed = true
                 let settings = AppSettings.shared
                 let json = (try? JSONSerialization.data(withJSONObject: settings.syncedSnapshot(), options: [.sortedKeys]))
                     .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
@@ -113,8 +115,9 @@ final class WebDavService {
                 defaults.set(lastSync, forKey: "webdavLastSync")
             } catch {
                 self.error = message(error)
-                // What was merged before it failed shows too.
-                try? await HistorySync.shared.pull(since: started)
+                // What was merged before it failed shows too (never without all of this
+                // device's history in it: what is missing there is taken as deleted).
+                if pushed { try? await HistorySync.shared.pull(since: started) }
             }
         }
     }
