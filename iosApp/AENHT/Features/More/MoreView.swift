@@ -529,6 +529,9 @@ struct AppearanceSettingsView: View {
                 .pickerStyle(.segmented)
                 .listRowSeparator(.hidden)
                 AccentPicker(selection: $settings.accent)
+                NavigationLink { FontSettingsView().pageTint() } label: {
+                    LabeledContent("Font", value: FontLibrary.shared.name)
+                }
             }
             Section {
                 Picker("List Style", selection: $settings.listStyle) {

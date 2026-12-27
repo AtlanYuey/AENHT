@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.atlanyuey.aenht.R
 import com.atlanyuey.aenht.core.AccentChoice
+import com.atlanyuey.aenht.core.AppFonts
 import com.atlanyuey.aenht.core.AppSettings
 import com.atlanyuey.aenht.core.ThemeMode
 
@@ -122,16 +123,19 @@ val Inter = FontFamily(
     Font(R.font.inter_bold, FontWeight.Bold),
 )
 
-/** The iOS Dynamic Type styles at the default size. */
-object Type {
-    private fun style(size: Float, line: Float, weight: FontWeight = FontWeight.Normal, tracking: Float = 0f) =
+/** The iOS Dynamic Type styles at the default size, in one font. */
+private class TypeStyles(family: FontFamily) {
+    private val make = { size: Float, line: Float, weight: FontWeight, tracking: Float ->
         TextStyle(
-            fontFamily = Inter,
+            fontFamily = family,
             fontSize = size.sp,
             lineHeight = line.sp,
             fontWeight = weight,
             letterSpacing = tracking.em,
         )
+    }
+
+    private fun style(size: Float, line: Float, weight: FontWeight = FontWeight.Normal, tracking: Float = 0f) = make(size, line, weight, tracking)
 
     val largeTitle = style(34f, 41f, FontWeight.Bold, -0.012f)
     val title1 = style(28f, 34f, FontWeight.Bold, -0.01f)
@@ -144,6 +148,28 @@ object Type {
     val footnote = style(13f, 18f, FontWeight.Normal, -0.004f)
     val caption1 = style(12f, 16f)
     val caption2 = style(11f, 13f, FontWeight.Normal, 0.004f)
+}
+
+/** The app's text styles, in the font chosen in the settings (text follows when it changes). */
+object Type {
+    private var made: Pair<FontFamily, TypeStyles>? = null
+    private val now: TypeStyles
+        get() {
+            val family = AppFonts.family ?: Inter
+            return (made?.takeIf { it.first == family } ?: (family to TypeStyles(family)).also { made = it }).second
+        }
+
+    val largeTitle: TextStyle get() = now.largeTitle
+    val title1: TextStyle get() = now.title1
+    val title2: TextStyle get() = now.title2
+    val title3: TextStyle get() = now.title3
+    val headline: TextStyle get() = now.headline
+    val body: TextStyle get() = now.body
+    val callout: TextStyle get() = now.callout
+    val subheadline: TextStyle get() = now.subheadline
+    val footnote: TextStyle get() = now.footnote
+    val caption1: TextStyle get() = now.caption1
+    val caption2: TextStyle get() = now.caption2
 }
 
 val LocalColors = staticCompositionLocalOf { LightColors }

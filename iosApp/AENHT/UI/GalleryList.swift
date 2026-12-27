@@ -78,7 +78,8 @@ struct GalleryList: View {
                 style: settings.listStyle,
                 showTags: settings.showTags,
                 columns: [settings.columns(isLandscape: false), settings.columns(isLandscape: true)],
-                dynamicType: dynamicTypeSize
+                dynamicType: dynamicTypeSize,
+                font: AppFont.shared.family
             ),
             tabTap: tab == nil ? nil : chrome.tabTap,
             tabOpened: tab == nil ? nil : chrome.tabOpened
@@ -98,6 +99,7 @@ struct GalleryListLayoutKey: Equatable {
     var showTags: Bool
     var columns: [Int]
     var dynamicType: DynamicTypeSize
+    var font: String?
 }
 
 private struct GalleryListRepresentable: UIViewControllerRepresentable {
@@ -673,7 +675,7 @@ final class CardMetrics {
         let size = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traits).pointSize
         let key = TitleKey(uid: item.uid, text: item.prettyTitle, width: width, fontSize: size)
         if let known = lines[key] { return known }
-        let font = UIFont.systemFont(ofSize: size, weight: .medium)
+        let font = AppFont.shared.uiFont(size: size, weight: .medium)
         let text = item.prettyTitle as NSString
         let height = text.boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude),
                                        options: [.usesLineFragmentOrigin, .usesFontLeading],
@@ -740,6 +742,7 @@ private struct ListCellEnvironment: ViewModifier {
             .environment(\.gallerySelect, values.gallerySelect)
             .environment(\.openRoute, values.openRoute)
             .environment(\.openGallery, values.openGallery)
+            .environment(\.font, AppFont.shared.family == nil ? nil : .body)
             .tint(AppSettings.shared.accent.color)
     }
 }

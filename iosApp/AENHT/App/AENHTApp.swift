@@ -16,6 +16,7 @@ struct AENHTApp: App {
         // Dark Mode, black in Light, not the accent. iOS 26 draws them in UIKit,
         // with UIKit's tint, so SwiftUI's tint doesn't reach them.
         UINavigationBar.appearance().tintColor = .label
+        FontLibrary.shared.start()
         ImageSetup.configure()
         Connectivity.shared.start()
         DownloadManager.shared.watchConnectivity()
@@ -40,6 +41,7 @@ struct AENHTApp: App {
                 .environment(downloads)
                 .environment(tagStore)
                 .environment(ehSession)
+                .modifier(AppFontText())
                 .tint(settings.accent.color)
                 .preferredColorScheme(settings.theme.colorScheme)
                 .modifier(SoftScrollEdges())

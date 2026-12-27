@@ -244,6 +244,7 @@ En el selector de aplicaciones se pueden desenfocar solo imágenes, imágenes y 
 - Exportación/importación de ajustes en archivo. La copia del sistema Android solo incluye ajustes; el historial puede guardarse en la carpeta de sincronización o en WebDAV, y los favoritos en WebDAV. Los archivos descargados son locales.
 - Comprobación de versión estable y de desarrollo. El diagnóstico registra fallos de solicitudes, traducción y sincronización de la sesión y elimina formatos reconocidos de tokens, cookies, claves y contraseñas. Revisa el contenido antes de compartirlo.
 - Apariencia del sistema, clara u oscura; colores de acento y barras que se ocultan al desplazarse, con opción de reducir la inferior a un botón.
+- Tipo de letra: la del sistema, [AY-Fonts](https://github.com/AtlanYuey/AY-Fonts) (recta o redondeada, cinco regiones, se descarga con un toque) o tus propios archivos de fuente (TTF, OTF, TTC).
 - Idiomas de la app: chino simplificado y tradicional, inglés, japonés, coreano, español, francés, alemán, italiano, portugués de Brasil, ruso, vietnamita, tailandés e indonesio.
 </details>
 

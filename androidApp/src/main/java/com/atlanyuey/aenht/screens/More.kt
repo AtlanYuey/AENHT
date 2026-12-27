@@ -117,6 +117,7 @@ import com.atlanyuey.aenht.core.LibraryStyle
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import com.atlanyuey.aenht.ui.components.PickerRow
+import com.atlanyuey.aenht.ui.components.RowSeparator
 import com.atlanyuey.aenht.ui.components.RemoteImage
 import com.atlanyuey.aenht.ui.components.Screen
 import com.atlanyuey.aenht.ui.components.ScreenScaffold
@@ -810,6 +811,8 @@ class AppearanceScreen : Screen() {
                     SegmentedControl(ThemeMode.entries, AppSettings.theme, { tr(it.title) }, { AppSettings.theme = it }, Modifier.fillMaxWidth())
                 }
                 AccentPicker()
+                RowSeparator()
+                ListRow(tr("Font"), value = fontName(), chevron = true, last = true, onClick = { navigator.push(FontScreen()) })
             }
             section(header = "Gallery List", footer = { FooterText(tr("Card size applies to the grid and waterfall styles.")) }) {
                 PickerRow(tr("List Style"), GalleryListStyle.entries, AppSettings.listStyle, { tr(it.title) }, { AppSettings.listStyle = it })

@@ -688,5 +688,20 @@
  "Change Password",
  "Remove Password",
  "The files in the folder are always encrypted. Without a password, anyone with AENHT can still open them; with one, only devices with the same password can.",
- "Another device uses a different password for this folder. Set the same password on each device."
+ "Another device uses a different password for this folder. Set the same password on each device.",
+ "Font",
+ "System Font",
+ "Default Font",
+ "Region",
+ "Simplified Chinese",
+ "Traditional Chinese (Taiwan)",
+ "Traditional Chinese (Hong Kong)",
+ "Korean",
+ "A Chinese, Japanese and Korean font in two styles, square and rounded (R). It is downloaded from GitHub the first time you choose it.",
+ "Delete Downloaded Fonts",
+ "Imported Fonts",
+ "Import Font Files",
+ "TTF, OTF or TTC files. Choose all the weights of a font together; a variable font has them in one file.",
+ "The font couldn't be downloaded. Check the network and try again.",
+ "This file isn't a font that can be used."
 ]

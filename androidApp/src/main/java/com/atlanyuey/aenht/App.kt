@@ -39,6 +39,7 @@ class App : Application(), SingletonImageLoader.Factory {
         com.atlanyuey.aenht.core.EhSession.refresh()
         com.atlanyuey.aenht.core.EhPages.init(this)
         com.atlanyuey.aenht.core.FavoritesStore.init(this)
+        com.atlanyuey.aenht.core.AppFonts.init(this)
         com.atlanyuey.aenht.core.TranslationService.init(this)
         com.atlanyuey.aenht.core.WebDavService.init(this)
         com.atlanyuey.aenht.core.FolderSyncService.init(this)

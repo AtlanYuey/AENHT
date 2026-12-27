@@ -20,7 +20,7 @@ settings:
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: minimal
     MARKETING_VERSION: "0.2.6"
-    CURRENT_PROJECT_VERSION: "36"
+    CURRENT_PROJECT_VERSION: "37"
     AENHT_PRERELEASE: ""
     ENABLE_USER_SCRIPT_SANDBOXING: NO
     DEAD_CODE_STRIPPING: YES
@@ -45,6 +45,10 @@ targets:
       - path: Tests/FolderFilesTests.swift
       - path: AENHT/Core/FolderCipher.swift
       - path: Tests/FolderCipherTests.swift
+      - path: AENHT/Core/AppFont.swift
+      - path: Tests/AppFontTests.swift
+      - path: Tests/Fonts
+        buildPhase: resources
     dependencies:
       - package: Nuke
         product: Nuke

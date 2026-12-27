@@ -245,6 +245,7 @@ The app switcher can blur images only, blur images and text, blur the whole app,
 - Export/import settings as a file. Android system backup includes settings only. History can be kept in the sync folder or WebDAV, favorite copies in WebDAV; downloaded files stay local.
 - Check the latest release and development build. Diagnostic logs cover failed requests, translation, and sync in the current session, removing recognized token, cookie, key, and password formats. Review before sharing.
 - System/light/dark appearance, accent colors, and optional collapsing top/bottom bars, including a compact bottom button.
+- Font: the system font, [AY-Fonts](https://github.com/AtlanYuey/AY-Fonts) (square or rounded, five regions, downloaded with a tap), or your own font files (TTF, OTF, TTC).
 - App-specific language selection: Simplified/Traditional Chinese, English, Japanese, Korean, Spanish, French, German, Italian, Brazilian Portuguese, Russian, Vietnamese, Thai, and Indonesian.
 </details>
 

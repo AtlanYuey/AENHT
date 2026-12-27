@@ -203,6 +203,15 @@ class ScreenshotTest {
         compose.onNodeWithText("Choose Folder").assertExists()
     }
 
+    @Test fun fontPage() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        com.atlanyuey.aenht.core.AppFonts.init(context)
+        val tabs = Tabs()
+        tabs.home.push(com.atlanyuey.aenht.screens.FontScreen())
+        shoot("82_font", tabs)
+        compose.onNodeWithText("Import Font Files").assertExists()
+    }
+
     @Test fun readerScrub() {
         // Holding the slider: the page follows the finger, the pages around it show above.
         val tabs = Tabs()
