@@ -62,6 +62,58 @@ extension Font {
     static var caption2: Font { AppFont.shared.style(.caption2, 11) }
 }
 
+/// A section whose header and footer are in the chosen font at Apple's sizes
+/// for them (the font for all text, below, would draw them like rows). In
+/// this app `Section` means this one.
+struct Section<Parent: View, Content: View, Footer: View>: View {
+    private let section: SwiftUI.Section<Parent, Content, Footer>
+    var body: some View { section }
+}
+
+typealias SectionText<V: View> = ModifiedContent<V, _EnvironmentKeyTransformModifier<Font?>>
+
+private func sectionText<V: View>(_ text: V, _ style: Font) -> SectionText<V> {
+    let font = AppFont.shared.family == nil ? nil : style
+    return text.modifier(_EnvironmentKeyTransformModifier(keyPath: \.font) { if let font { $0 = font } })
+}
+
+private var sectionHeader: Font {
+    if #available(iOS 26, *) { .headline } else { .footnote }
+}
+
+extension Section where Parent == EmptyView, Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content) { section = SwiftUI.Section(content: content) }
+}
+
+extension Section where Footer == EmptyView {
+    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) where Parent == SectionText<Text> {
+        section = SwiftUI.Section(content: content, header: { sectionText(Text(title), sectionHeader) })
+    }
+
+    @_disfavoredOverload
+    init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) where Parent == SectionText<Text> {
+        section = SwiftUI.Section(content: content, header: { sectionText(Text(title), sectionHeader) })
+    }
+
+    init<V: View>(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> V) where Parent == SectionText<V> {
+        section = SwiftUI.Section(content: content, header: { sectionText(header(), sectionHeader) })
+    }
+}
+
+extension Section where Parent == EmptyView {
+    init<V: View>(@ViewBuilder content: () -> Content, @ViewBuilder footer: () -> V) where Footer == SectionText<V> {
+        section = SwiftUI.Section(content: content, footer: { sectionText(footer(), .footnote) })
+    }
+}
+
+extension Section {
+    init<V: View, W: View>(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> V, @ViewBuilder footer: () -> W)
+    where Parent == SectionText<V>, Footer == SectionText<W> {
+        section = SwiftUI.Section(content: content, header: { sectionText(header(), sectionHeader) },
+                                  footer: { sectionText(footer(), .footnote) })
+    }
+}
+
 /// Text without a style of its own (rows, buttons) in the chosen font, and
 /// the bars' titles, which UIKit draws.
 struct AppFontText: ViewModifier {
@@ -72,8 +124,13 @@ struct AppFontText: ViewModifier {
             .onChange(of: family, initial: true) { Self.updateBars() }
     }
 
+    @MainActor private static var changed = false
+
     @MainActor static func updateBars() {
         let font = AppFont.shared
+        // The bars stay as the system draws them until a font has been chosen.
+        guard font.family != nil || changed else { return }
+        changed = true
         func attributes(_ size: CGFloat, _ weight: UIFont.Weight) -> [NSAttributedString.Key: Any]? {
             font.family == nil ? nil : [.font: font.uiFont(size: size, weight: weight)]
         }
@@ -81,9 +138,14 @@ struct AppFontText: ViewModifier {
             bar.titleTextAttributes = attributes(17, .semibold)
             bar.largeTitleTextAttributes = attributes(34, .bold)
         }
+        func set(_ item: UITabBarItem) {
+            for state in [UIControl.State.normal, .selected] { item.setTitleTextAttributes(attributes(10, .medium), for: state) }
+        }
         set(UINavigationBar.appearance())
+        set(UITabBarItem.appearance())
         func walk(_ view: UIView) {
             if let bar = view as? UINavigationBar { set(bar); bar.setNeedsLayout() }
+            if let bar = view as? UITabBar { bar.items?.forEach(set); bar.setNeedsLayout() }
             view.subviews.forEach(walk)
         }
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).forEach(walk)
