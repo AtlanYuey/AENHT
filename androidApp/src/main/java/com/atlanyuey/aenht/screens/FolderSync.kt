@@ -6,6 +6,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import com.atlanyuey.aenht.core.FolderSyncService
 import com.atlanyuey.aenht.core.tr
@@ -14,6 +17,8 @@ import com.atlanyuey.aenht.ui.theme.AppTheme
 
 /** Settings › Sync Folder. */
 class FolderSyncScreen : Screen() {
+    private var password by mutableStateOf("")
+
     @Composable
     override fun Content() {
         val service = FolderSyncService
@@ -22,7 +27,6 @@ class FolderSyncScreen : Screen() {
             section(footer = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FooterText(tr("Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device."))
-                    FooterText(tr("Anyone who can open the folder can see the reading history in it."))
                     if (!service.isConfigured) service.error?.let { FooterText(it, color = AppTheme.colors.red) }
                 }
             }) {
@@ -33,6 +37,15 @@ class FolderSyncScreen : Screen() {
                 section("Sync Content") {
                     ToggleRow(tr("Reading History and Progress"), service.history, { service.changeHistory(it) })
                     ToggleRow(tr("Settings"), service.settings, { service.changeSettings(it) }, last = true)
+                }
+                section("Password", footer = {
+                    FooterText(tr("The files in the folder are always encrypted. Without a password, anyone with AENHT can still open them; with one, only devices with the same password can."))
+                }) {
+                    FieldRow(tr("Password"), password, secret = true) { password = it }
+                    ButtonRow(tr(if (service.hasPassword) "Change Password" else "Set Password"), {
+                        service.changePassword(password); password = ""
+                    }, enabled = password.isNotBlank(), last = !service.hasPassword)
+                    if (service.hasPassword) ButtonRow(tr("Remove Password"), { service.changePassword("") }, destructive = true, last = true)
                 }
                 section(footer = {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

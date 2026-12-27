@@ -721,10 +721,14 @@
 "Sync Content" = "同步内容";
 "Reading History and Progress" = "阅读历史和进度";
 "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "通过几台设备共用的文件夹同步阅读历史和进度，例如 iCloud 云盘里的文件夹，或同步软件管理的文件夹。在每台设备上选择同一个文件夹。";
-"Anyone who can open the folder can see the reading history in it." = "能打开这个文件夹的人，都能看到里面的阅读历史。";
 "The folder can't be opened. Choose it again." = "无法打开这个文件夹，请重新选择。";
 "Another device uses a newer version of AENHT. Update the app to sync with it." = "另一台设备上的 AENHT 版本更新，请更新应用后再与它同步。";
 "Automatically: while the app is open and when it goes to the background." = "自动同步：应用打开期间，以及切到后台时。";
 "Stop Using This Folder" = "停用这个文件夹";
 "Other Devices" = "其他设备";
 "None yet. Choose the same folder on another device; it can take a moment to show here." = "还没有。在另一台设备上选择同一个文件夹，稍等片刻就会显示在这里。";
+"Set Password" = "设置密码";
+"Change Password" = "更改密码";
+"Remove Password" = "移除密码";
+"The files in the folder are always encrypted. Without a password, anyone with AENHT can still open them; with one, only devices with the same password can." = "文件夹里的文件始终加密，直接打开看不到内容。不设密码时，用 AENHT 仍然可以打开；设了密码后，只有密码相同的设备才能打开。";
+"Another device uses a different password for this folder. Set the same password on each device." = "另一台设备为这个文件夹设置的密码不同。请在每台设备上设置相同的密码。";

@@ -678,10 +678,14 @@
 "Sync Content" = "Что синхронизировать";
 "Reading History and Progress" = "История и прогресс чтения";
 "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "Синхронизирует историю и прогресс чтения через общую папку ваших устройств, например в iCloud Drive или в приложении для синхронизации. Выберите одну и ту же папку на каждом устройстве.";
-"Anyone who can open the folder can see the reading history in it." = "Любой, кто может открыть папку, увидит в ней историю чтения.";
 "The folder can't be opened. Choose it again." = "Не удаётся открыть папку. Выберите её снова.";
 "Another device uses a newer version of AENHT. Update the app to sync with it." = "На другом устройстве более новая версия AENHT. Обновите приложение, чтобы синхронизироваться с ним.";
 "Automatically: while the app is open and when it goes to the background." = "Автоматически: пока приложение открыто и при переходе в фон.";
 "Stop Using This Folder" = "Больше не использовать эту папку";
 "Other Devices" = "Другие устройства";
 "None yet. Choose the same folder on another device; it can take a moment to show here." = "Пока нет. Выберите ту же папку на другом устройстве; оно может появиться здесь не сразу.";
+"Set Password" = "Задать пароль";
+"Change Password" = "Сменить пароль";
+"Remove Password" = "Удалить пароль";
+"The files in the folder are always encrypted. Without a password, anyone with AENHT can still open them; with one, only devices with the same password can." = "Файлы в папке всегда зашифрованы. Без пароля их может открыть любой, у кого есть AENHT; с паролем — только устройства с тем же паролем.";
+"Another device uses a different password for this folder. Set the same password on each device." = "На другом устройстве для этой папки задан другой пароль. Задайте одинаковый пароль на всех устройствах.";

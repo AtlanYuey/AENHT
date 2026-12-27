@@ -107,4 +107,15 @@ struct FolderFiles {
             if let failure { throw failure }
         }
     }
+
+    /// Removes a file when it is there.
+    func delete(_ name: String) throws {
+        try withFolder { folder in
+            let file = folder.appendingPathComponent(name)
+            guard FileManager.default.fileExists(atPath: file.path) else { return }
+            try Self.coordinated { coordinator, error in
+                coordinator.coordinate(writingItemAt: file, options: .forDeleting, error: error) { try? FileManager.default.removeItem(at: $0) }
+            }
+        }
+    }
 }

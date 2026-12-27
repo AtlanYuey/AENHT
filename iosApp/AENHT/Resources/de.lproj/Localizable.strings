@@ -678,10 +678,14 @@
 "Sync Content" = "Was synchronisiert wird";
 "Reading History and Progress" = "Leseverlauf und Fortschritt";
 "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "Synchronisiert Leseverlauf und Fortschritt über einen Ordner, den deine Geräte teilen, zum Beispiel in iCloud Drive oder den einer Sync-App. Wähle auf jedem Gerät denselben Ordner.";
-"Anyone who can open the folder can see the reading history in it." = "Wer den Ordner öffnen kann, kann den Leseverlauf darin sehen.";
 "The folder can't be opened. Choose it again." = "Der Ordner lässt sich nicht öffnen. Wähle ihn erneut.";
 "Another device uses a newer version of AENHT. Update the app to sync with it." = "Ein anderes Gerät nutzt eine neuere Version von AENHT. Aktualisiere die App, um damit zu synchronisieren.";
 "Automatically: while the app is open and when it goes to the background." = "Automatisch: solange die App offen ist und wenn sie in den Hintergrund geht.";
 "Stop Using This Folder" = "Diesen Ordner nicht mehr verwenden";
 "Other Devices" = "Andere Geräte";
 "None yet. Choose the same folder on another device; it can take a moment to show here." = "Noch keine. Wähle denselben Ordner auf einem anderen Gerät; es kann einen Moment dauern, bis es hier erscheint.";
+"Set Password" = "Passwort festlegen";
+"Change Password" = "Passwort ändern";
+"Remove Password" = "Passwort entfernen";
+"The files in the folder are always encrypted. Without a password, anyone with AENHT can still open them; with one, only devices with the same password can." = "Die Dateien im Ordner sind immer verschlüsselt. Ohne Passwort kann sie jeder mit AENHT öffnen; mit Passwort nur Geräte mit demselben Passwort.";
+"Another device uses a different password for this folder. Set the same password on each device." = "Ein anderes Gerät verwendet für diesen Ordner ein anderes Passwort. Lege auf jedem Gerät dasselbe Passwort fest.";

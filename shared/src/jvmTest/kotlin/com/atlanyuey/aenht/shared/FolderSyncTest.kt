@@ -148,7 +148,7 @@ class FolderSyncTest {
 
     @Test fun fileNames() {
         assertTrue(FolderSync.isSyncFile(FolderSync.fileName("abc")))
-        assertTrue(FolderSync.isSyncFile("AENHT-sync-abc 2.json"))
+        assertTrue(FolderSync.isSyncFile("sync-abc 2.bin"))
         assertFalse(FolderSync.isSyncFile("AENHT Settings.json"))
     }
 }

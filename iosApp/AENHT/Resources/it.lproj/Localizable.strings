@@ -678,10 +678,14 @@
 "Sync Content" = "Cosa sincronizzare";
 "Reading History and Progress" = "Cronologia e progressi di lettura";
 "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "Sincronizza la cronologia e i progressi di lettura tramite una cartella condivisa dai tuoi dispositivi, ad esempio in iCloud Drive o quella di un’app di sincronizzazione. Scegli la stessa cartella su ogni dispositivo.";
-"Anyone who can open the folder can see the reading history in it." = "Chi può aprire la cartella può vedere la cronologia di lettura al suo interno.";
 "The folder can't be opened. Choose it again." = "Impossibile aprire la cartella. Sceglila di nuovo.";
 "Another device uses a newer version of AENHT. Update the app to sync with it." = "Un altro dispositivo usa una versione più recente di AENHT. Aggiorna l’app per sincronizzare con esso.";
 "Automatically: while the app is open and when it goes to the background." = "Automaticamente: mentre l’app è aperta e quando va in background.";
 "Stop Using This Folder" = "Non usare più questa cartella";
 "Other Devices" = "Altri dispositivi";
 "None yet. Choose the same folder on another device; it can take a moment to show here." = "Ancora nessuno. Scegli la stessa cartella su un altro dispositivo; può volerci un momento prima che appaia qui.";
+"Set Password" = "Imposta password";
+"Change Password" = "Cambia password";
+"Remove Password" = "Rimuovi password";
+"The files in the folder are always encrypted. Without a password, anyone with AENHT can still open them; with one, only devices with the same password can." = "I file nella cartella sono sempre cifrati. Senza password, chiunque abbia AENHT può aprirli; con una password, solo i dispositivi che usano la stessa.";
+"Another device uses a different password for this folder. Set the same password on each device." = "Un altro dispositivo usa una password diversa per questa cartella. Imposta la stessa password su ogni dispositivo.";

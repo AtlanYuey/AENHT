@@ -20,7 +20,11 @@ final class FolderSyncService {
     /// The folder or what is synced changed during a sync: another follows it.
     @ObservationIgnored private var again = false
 
+    /// Kept while the password stays the same (its key takes a moment to work out).
+    @ObservationIgnored private var cipher: FolderCipher?
+
     private var bookmark: Data?
+    private(set) var hasPassword: Bool
     private(set) var folderName: String
     var auto: Bool { didSet { defaults.set(auto, forKey: "folderSyncAuto"); watch() } }
     var history: Bool { didSet { defaults.set(history, forKey: "folderSyncHistory"); syncAgain() } }
@@ -36,20 +40,44 @@ final class FolderSyncService {
     private init() {
         bookmark = defaults.data(forKey: "folderSyncBookmark")
         folderName = defaults.string(forKey: "folderSyncName") ?? ""
+        hasPassword = defaults.bool(forKey: "folderSyncHasPassword")
         auto = defaults.object(forKey: "folderSyncAuto") as? Bool ?? true
         history = defaults.object(forKey: "folderSyncHistory") as? Bool ?? true
         settings = defaults.object(forKey: "folderSyncSettings") as? Bool ?? false
         lastSync = defaults.object(forKey: "folderSyncLast") as? Date
     }
 
-    /// The name of this device's file, from its own random id.
-    private var fileName: String {
-        let id = defaults.string(forKey: "folderSyncDevice") ?? {
-            let new = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased().prefix(12))
-            defaults.set(new, forKey: "folderSyncDevice")
-            return new
-        }()
-        return FolderSync.companion.fileName(id: id)
+    /// This device's own random id, for the name of its file. A device set up
+    /// from another's backup gets a new one.
+    private var device: String {
+        let vendor = UIDevice.current.identifierForVendor?.uuidString
+        if let id = defaults.string(forKey: "folderSyncDevice"), vendor == nil || defaults.string(forKey: "folderSyncVendor") == vendor { return id }
+        let new = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased().prefix(12))
+        defaults.set(new, forKey: "folderSyncDevice")
+        defaults.set(vendor, forKey: "folderSyncVendor")
+        return new
+    }
+
+    private var fileName: String { FolderSync.companion.fileName(id: device) }
+
+    /// The files are encrypted with [value] from now on (empty: without a password).
+    func changePassword(_ value: String) {
+        let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.isEmpty ? Keychain.delete("folder_password") : Keychain.write("folder_password", text) else { return }
+        hasPassword = !text.isEmpty
+        defaults.set(hasPassword, forKey: "folderSyncHasPassword")
+        cipher = nil
+        syncAgain()
+    }
+
+    /// Never one without the password when there should be one.
+    private func currentCipher() throws -> FolderCipher {
+        if let cipher { return cipher }
+        let password = hasPassword ? Keychain.read("folder_password") : nil
+        if hasPassword, password == nil { throw CocoaError(.fileReadNoPermission) }
+        let new = FolderCipher(password: password)
+        cipher = new
+        return new
     }
 
     private var files: FolderFiles? {
@@ -75,7 +103,9 @@ final class FolderSyncService {
     func stop() {
         watcher?.cancel()
         bookmark = nil; folderName = ""; lastSync = nil; error = nil; devices = nil; seen = nil
-        for key in ["folderSyncBookmark", "folderSyncName", "folderSyncLast"] { defaults.removeObject(forKey: key) }
+        Keychain.delete("folder_password")
+        hasPassword = false; cipher = nil
+        for key in ["folderSyncBookmark", "folderSyncName", "folderSyncLast", "folderSyncHasPassword"] { defaults.removeObject(forKey: key) }
     }
 
     private func syncAgain() {
@@ -106,14 +136,19 @@ final class FolderSyncService {
 
     private func sync(_ files: FolderFiles) async throws {
         let name = fileName
+        let old = FolderSync.companion.oldFileName(id: device)
+        let cipher = try currentCipher()
         let listing = try await Self.offMain { try files.read(own: name) }
+        let (own, others, locked) = try await Self.offMain {
+            (listing.own.flatMap(cipher.open), listing.others.compactMap(cipher.open), listing.others.filter(cipher.isLocked).count)
+        }
         // What is read from here on is newer than what is merged, and stays.
         let started = Date()
         let app = AppSettings.shared
         if history { try await HistorySync.shared.push() }
         let json = settings ? (try? JSONSerialization.data(withJSONObject: app.syncedSnapshot(), options: [.sortedKeys]))
             .flatMap { String(data: $0, encoding: .utf8) } : nil
-        let result = try await engine.sync(own: listing.own, others: listing.others, device: UIDevice.current.name,
+        let result = try await engine.sync(own: own, others: others, device: UIDevice.current.name,
                                            history: history, settings: json, settingsChangedAt: app.changedAt)
         if history { try await HistorySync.shared.pull(since: started) }
         if let remote = result.settings, let data = remote.data(using: .utf8),
@@ -123,9 +158,12 @@ final class FolderSyncService {
         }
         guard isConfigured else { return }
         devices = result.devices
-        if let content = result.content { try await Self.offMain { try files.write(content, to: name) } }
+        if let content = result.content { try await Self.offMain { try files.write(cipher.seal(content), to: name) } }
+        try? await Self.offMain { try files.delete(old) }
         seen = listing.signature
-        error = result.newerFiles > 0 ? String(localized: "Another device uses a newer version of AENHT. Update the app to sync with it.") : nil
+        error = locked > 0
+            ? String(localized: "Another device uses a different password for this folder. Set the same password on each device.")
+            : result.newerFiles > 0 ? String(localized: "Another device uses a newer version of AENHT. Update the app to sync with it.") : nil
         lastSync = .now
         defaults.set(lastSync, forKey: "folderSyncLast")
     }

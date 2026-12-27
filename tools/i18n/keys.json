@@ -678,11 +678,15 @@
  "Sync Content",
  "Reading History and Progress",
  "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device.",
- "Anyone who can open the folder can see the reading history in it.",
  "The folder can't be opened. Choose it again.",
  "Another device uses a newer version of AENHT. Update the app to sync with it.",
  "Automatically: while the app is open and when it goes to the background.",
  "Stop Using This Folder",
  "Other Devices",
- "None yet. Choose the same folder on another device; it can take a moment to show here."
+ "None yet. Choose the same folder on another device; it can take a moment to show here.",
+ "Set Password",
+ "Change Password",
+ "Remove Password",
+ "The files in the folder are always encrypted. Without a password, anyone with AENHT can still open them; with one, only devices with the same password can.",
+ "Another device uses a different password for this folder. Set the same password on each device."
 ]

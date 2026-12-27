@@ -678,10 +678,14 @@
 "Sync Content" = "同期する内容";
 "Reading History and Progress" = "閲覧履歴と進み具合";
 "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "iCloud Drive のフォルダや同期アプリのフォルダなど、デバイス間で共有するフォルダを通じて閲覧履歴と進み具合を同期します。各デバイスで同じフォルダを選んでください。";
-"Anyone who can open the folder can see the reading history in it." = "このフォルダを開ける人は、中の閲覧履歴を見ることができます。";
 "The folder can't be opened. Choose it again." = "フォルダを開けません。もう一度選んでください。";
 "Another device uses a newer version of AENHT. Update the app to sync with it." = "別のデバイスの AENHT のほうが新しいバージョンです。アプリを更新すると同期できます。";
 "Automatically: while the app is open and when it goes to the background." = "自動同期：アプリを開いている間と、バックグラウンドに移るとき。";
 "Stop Using This Folder" = "このフォルダの使用をやめる";
 "Other Devices" = "ほかのデバイス";
 "None yet. Choose the same folder on another device; it can take a moment to show here." = "まだありません。別のデバイスで同じフォルダを選んでください。ここに表示されるまで少し時間がかかることがあります。";
+"Set Password" = "パスワードを設定";
+"Change Password" = "パスワードを変更";
+"Remove Password" = "パスワードを削除";
+"The files in the folder are always encrypted. Without a password, anyone with AENHT can still open them; with one, only devices with the same password can." = "フォルダ内のファイルは常に暗号化されています。パスワードなしでは AENHT があれば開けますが、設定すると同じパスワードのデバイスだけが開けます。";
+"Another device uses a different password for this folder. Set the same password on each device." = "別のデバイスがこのフォルダに異なるパスワードを使っています。各デバイスで同じパスワードを設定してください。";

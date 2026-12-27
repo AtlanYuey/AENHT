@@ -12,6 +12,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import com.atlanyuey.aenht.core.FolderCipher
 import com.atlanyuey.aenht.core.FolderSyncService
 import com.atlanyuey.aenht.core.HistoryStore
 import com.atlanyuey.aenht.core.TreeFiles
@@ -89,9 +90,9 @@ class DeviceFolderSyncTest {
         val own = files.list().single()
         val key = GalleryKey.nh(740001)
         val now = System.currentTimeMillis()
-        files.write(null, FolderSync.fileName("other"), """{"device":"iPad","updatedAt":$now,"history":[{"key":"${key.storageKey}","site":"nh",
+        files.write(null, FolderSync.fileName("other"), FolderCipher(null).seal("""{"device":"iPad","updatedAt":$now,"history":[{"key":"${key.storageKey}","site":"nh",
             "galleryId":740001,"token":null,"mediaId":"1","title":"From the iPad","thumbnail":null,"thumbWidth":0,"thumbHeight":0,
-            "numPages":100,"lastPage":42,"readAt":$now,"pageAt":$now}]}""")
+            "numPages":100,"lastPage":42,"readAt":$now,"pageAt":$now}]}"""))
         sync()
         assertEquals(42, HistoryStore.lastReadPage(key))
         assertEquals(listOf("iPad"), FolderSyncService.devices?.map { it.name })
@@ -99,8 +100,17 @@ class DeviceFolderSyncTest {
         Thread.sleep(20)
         instrumentation.runOnMainSync { HistoryStore.record(GallerySummary.from(GalleryItem(740001, numPages = 100)), 50) }
         sync()
-        val text = runBlocking { files.read(files.list().first { it.name == own.name }) }.orEmpty()
+        val text = runBlocking { files.read(files.list().first { it.name == own.name }) }.orEmpty().let { FolderCipher(null).open(it) }.orEmpty()
         assertTrue("this device's file has the new page", text.contains("\"lastPage\":50"))
         assertEquals("two devices, two files", 2, files.list().size)
+
+        // With a password the other device's file is locked, and this one's opens only with it.
+        instrumentation.runOnMainSync { FolderSyncService.changePassword("secret") }
+        Thread.sleep(300)
+        until("the sync with a password ends") { !FolderSyncService.syncing }
+        assertNotNull("the other device's file is locked", FolderSyncService.error)
+        val sealed = files.read(files.list().first { it.name == own.name }).orEmpty()
+        assertNull(FolderCipher(null).open(sealed))
+        assertTrue(FolderCipher("secret").open(sealed).orEmpty().contains("\"lastPage\":50"))
     }
 }

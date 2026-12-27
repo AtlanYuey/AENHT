@@ -4,6 +4,7 @@ import SwiftUI
 struct FolderSyncSettingsView: View {
     @State private var service = FolderSyncService.shared
     @State private var choosing = false
+    @State private var password = ""
 
     var body: some View {
         @Bindable var service = service
@@ -14,7 +15,6 @@ struct FolderSyncSettingsView: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device.")
-                    Text("Anyone who can open the folder can see the reading history in it.")
                     if !service.isConfigured, let error = service.error { Text(error).foregroundStyle(.red) }
                 }
             }
@@ -23,6 +23,23 @@ struct FolderSyncSettingsView: View {
                 Section("Sync Content") {
                     Toggle("Reading History and Progress", isOn: $service.history)
                     Toggle("Settings", isOn: $service.settings)
+                }
+                Section {
+                    SecureField("Password", text: $password)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button(service.hasPassword ? "Change Password" : "Set Password") {
+                        service.changePassword(password)
+                        password = ""
+                    }
+                    .disabled(password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if service.hasPassword {
+                        Button("Remove Password", role: .destructive) { service.changePassword("") }
+                    }
+                } header: {
+                    Text("Password")
+                } footer: {
+                    Text("The files in the folder are always encrypted. Without a password, anyone with AENHT can still open them; with one, only devices with the same password can.")
                 }
                 Section {
                     Toggle("Sync Automatically", isOn: $service.auto)

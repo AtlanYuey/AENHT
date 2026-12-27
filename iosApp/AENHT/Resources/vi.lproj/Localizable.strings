@@ -678,10 +678,14 @@
 "Sync Content" = "Nội dung đồng bộ";
 "Reading History and Progress" = "Lịch sử và tiến độ đọc";
 "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "Đồng bộ lịch sử và tiến độ đọc qua một thư mục mà các thiết bị của bạn dùng chung, ví dụ trong iCloud Drive hoặc thư mục của một ứng dụng đồng bộ. Hãy chọn cùng một thư mục trên mỗi thiết bị.";
-"Anyone who can open the folder can see the reading history in it." = "Ai mở được thư mục đều có thể xem lịch sử đọc trong đó.";
 "The folder can't be opened. Choose it again." = "Không mở được thư mục. Hãy chọn lại.";
 "Another device uses a newer version of AENHT. Update the app to sync with it." = "Một thiết bị khác dùng phiên bản AENHT mới hơn. Hãy cập nhật ứng dụng để đồng bộ.";
 "Automatically: while the app is open and when it goes to the background." = "Tự động: khi ứng dụng đang mở và khi chuyển xuống nền.";
 "Stop Using This Folder" = "Ngừng dùng thư mục này";
 "Other Devices" = "Thiết bị khác";
 "None yet. Choose the same folder on another device; it can take a moment to show here." = "Chưa có. Hãy chọn cùng thư mục trên thiết bị khác; có thể mất một lúc mới hiện ở đây.";
+"Set Password" = "Đặt mật khẩu";
+"Change Password" = "Đổi mật khẩu";
+"Remove Password" = "Xóa mật khẩu";
+"The files in the folder are always encrypted. Without a password, anyone with AENHT can still open them; with one, only devices with the same password can." = "Các tệp trong thư mục luôn được mã hóa. Nếu không có mật khẩu, ai có AENHT vẫn mở được; nếu có, chỉ thiết bị dùng cùng mật khẩu mới mở được.";
+"Another device uses a different password for this folder. Set the same password on each device." = "Một thiết bị khác dùng mật khẩu khác cho thư mục này. Hãy đặt cùng mật khẩu trên mỗi thiết bị.";

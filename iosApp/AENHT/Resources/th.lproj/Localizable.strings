@@ -678,10 +678,14 @@
 "Sync Content" = "สิ่งที่ซิงค์";
 "Reading History and Progress" = "ประวัติและความคืบหน้าการอ่าน";
 "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "ซิงค์ประวัติและความคืบหน้าการอ่านผ่านโฟลเดอร์ที่อุปกรณ์ของคุณใช้ร่วมกัน เช่น ใน iCloud Drive หรือโฟลเดอร์ของแอปซิงค์ เลือกโฟลเดอร์เดียวกันบนทุกอุปกรณ์";
-"Anyone who can open the folder can see the reading history in it." = "ผู้ที่เปิดโฟลเดอร์นี้ได้จะเห็นประวัติการอ่านในนั้น";
 "The folder can't be opened. Choose it again." = "เปิดโฟลเดอร์ไม่ได้ โปรดเลือกใหม่";
 "Another device uses a newer version of AENHT. Update the app to sync with it." = "อุปกรณ์อื่นใช้ AENHT เวอร์ชันใหม่กว่า โปรดอัปเดตแอปเพื่อซิงค์";
 "Automatically: while the app is open and when it goes to the background." = "อัตโนมัติ: ขณะเปิดแอปและเมื่อแอปไปอยู่เบื้องหลัง";
 "Stop Using This Folder" = "เลิกใช้โฟลเดอร์นี้";
 "Other Devices" = "อุปกรณ์อื่น";
 "None yet. Choose the same folder on another device; it can take a moment to show here." = "ยังไม่มี เลือกโฟลเดอร์เดียวกันบนอุปกรณ์อื่น อาจใช้เวลาสักครู่จึงจะแสดงที่นี่";
+"Set Password" = "ตั้งรหัสผ่าน";
+"Change Password" = "เปลี่ยนรหัสผ่าน";
+"Remove Password" = "ลบรหัสผ่าน";
+"The files in the folder are always encrypted. Without a password, anyone with AENHT can still open them; with one, only devices with the same password can." = "ไฟล์ในโฟลเดอร์ถูกเข้ารหัสเสมอ หากไม่ตั้งรหัสผ่าน ผู้ที่มี AENHT ยังเปิดได้ หากตั้งไว้ เฉพาะอุปกรณ์ที่ใช้รหัสผ่านเดียวกันเท่านั้นที่เปิดได้";
+"Another device uses a different password for this folder. Set the same password on each device." = "อุปกรณ์อื่นใช้รหัสผ่านอื่นกับโฟลเดอร์นี้ โปรดตั้งรหัสผ่านเดียวกันบนทุกอุปกรณ์";

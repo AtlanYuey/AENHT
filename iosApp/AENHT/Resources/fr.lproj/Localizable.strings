@@ -678,10 +678,14 @@
 "Sync Content" = "Contenu synchronisé";
 "Reading History and Progress" = "Historique et progression de lecture";
 "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "Synchronise l’historique et la progression de lecture par un dossier que vos appareils partagent, par exemple dans iCloud Drive ou celui d’une app de synchronisation. Choisissez le même dossier sur chaque appareil.";
-"Anyone who can open the folder can see the reading history in it." = "Toute personne pouvant ouvrir le dossier peut voir l’historique de lecture qu’il contient.";
 "The folder can't be opened. Choose it again." = "Impossible d’ouvrir le dossier. Choisissez-le à nouveau.";
 "Another device uses a newer version of AENHT. Update the app to sync with it." = "Un autre appareil utilise une version plus récente d’AENHT. Mettez l’app à jour pour synchroniser avec lui.";
 "Automatically: while the app is open and when it goes to the background." = "Automatiquement : quand l’app est ouverte et quand elle passe en arrière-plan.";
 "Stop Using This Folder" = "Ne plus utiliser ce dossier";
 "Other Devices" = "Autres appareils";
 "None yet. Choose the same folder on another device; it can take a moment to show here." = "Aucun pour l’instant. Choisissez le même dossier sur un autre appareil ; il peut mettre un moment à apparaître ici.";
+"Set Password" = "Définir un mot de passe";
+"Change Password" = "Changer le mot de passe";
+"Remove Password" = "Supprimer le mot de passe";
+"The files in the folder are always encrypted. Without a password, anyone with AENHT can still open them; with one, only devices with the same password can." = "Les fichiers du dossier sont toujours chiffrés. Sans mot de passe, toute personne ayant AENHT peut les ouvrir ; avec un mot de passe, seuls les appareils utilisant le même le peuvent.";
+"Another device uses a different password for this folder. Set the same password on each device." = "Un autre appareil utilise un mot de passe différent pour ce dossier. Définissez le même sur chaque appareil.";

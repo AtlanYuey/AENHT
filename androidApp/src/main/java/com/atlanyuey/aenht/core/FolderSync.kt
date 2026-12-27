@@ -32,7 +32,8 @@ internal class TreeFiles(private val context: Context, private val tree: Uri) {
     fun name(): String? = context.contentResolver.query(root, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
         ?.use { if (it.moveToFirst()) it.getString(0) else null }
 
-    fun list(): List<File> {
+    /** The sync files, and one named [also]. */
+    fun list(also: String? = null): List<File> {
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val columns = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
@@ -43,7 +44,7 @@ internal class TreeFiles(private val context: Context, private val tree: Uri) {
             buildList {
                 while (it.moveToNext()) {
                     val name = it.getString(1) ?: continue
-                    if (FolderSync.isSyncFile(name)) add(File(DocumentsContract.buildDocumentUriUsingTree(tree, it.getString(0)), name, it.getLong(2), it.getLong(3)))
+                    if (name == also || FolderSync.isSyncFile(name)) add(File(DocumentsContract.buildDocumentUriUsingTree(tree, it.getString(0)), name, it.getLong(2), it.getLong(3)))
                 }
             }
         }
@@ -53,11 +54,13 @@ internal class TreeFiles(private val context: Context, private val tree: Uri) {
         runCatching { context.contentResolver.openInputStream(file.uri)?.use { it.readBytes().decodeToString() } }.getOrNull()
 
     fun write(existing: File?, name: String, text: String) {
-        val uri = existing?.uri ?: DocumentsContract.createDocument(context.contentResolver, root, "application/json", name)
+        val uri = existing?.uri ?: DocumentsContract.createDocument(context.contentResolver, root, "application/octet-stream", name)
             ?: throw java.io.IOException("The file can't be made")
         val out = context.contentResolver.openOutputStream(uri, "wt") ?: throw java.io.IOException("The file can't be written")
         out.use { it.write(text.encodeToByteArray()) }
     }
+
+    fun delete(file: File) { runCatching { DocumentsContract.deleteDocument(context.contentResolver, file.uri) } }
 }
 
 /**
@@ -69,6 +72,9 @@ internal class TreeFiles(private val context: Context, private val tree: Uri) {
 object FolderSyncService {
     private lateinit var prefs: SharedPreferences
     private lateinit var appContext: Context
+    private val secrets = SecureStore("aenht.folder")
+    /** Kept while the password stays the same (its key takes a moment to work out). */
+    private var cipher: FolderCipher? = null
     private val engine: FolderSync by lazy { FolderSync(AppDb.get(appContext)) }
 
     private var tree by mutableStateOf<Uri?>(null)
@@ -79,6 +85,8 @@ object FolderSyncService {
     var history by mutableStateOf(true)
         private set
     var settings by mutableStateOf(false)
+        private set
+    var hasPassword by mutableStateOf(false)
         private set
     var lastSync by mutableStateOf<Long?>(null)
         private set
@@ -105,6 +113,8 @@ object FolderSyncService {
         auto = prefs.getBoolean("auto", true)
         history = prefs.getBoolean("history", true)
         settings = prefs.getBoolean("settings", false)
+        secrets.init(context, "folder_keys")
+        hasPassword = prefs.getBoolean("hasPassword", false)
         lastSync = prefs.getLong("lastSync", 0L).takeIf { it > 0 }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) = watch()
@@ -135,6 +145,23 @@ object FolderSyncService {
         watch()
     }
 
+    /** The files are encrypted with [value] from now on (empty: without a password). */
+    fun changePassword(value: String) {
+        val text = value.trim()
+        if (!secrets.putAll(mapOf("password" to text))) return
+        hasPassword = text.isNotEmpty()
+        prefs.edit().putBoolean("hasPassword", hasPassword).apply()
+        cipher = null
+        syncAgain()
+    }
+
+    /** Never one without the password when there should be one. */
+    private fun currentCipher(): FolderCipher = cipher ?: run {
+        val password = secrets["password"]
+        if (hasPassword && password == null) throw java.io.IOException("The password can't be read")
+        FolderCipher(password.takeIf { hasPassword }).also { cipher = it }
+    }
+
     private fun release(uri: Uri) {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         runCatching { appContext.contentResolver.releasePersistableUriPermission(uri, flags) }
@@ -145,7 +172,8 @@ object FolderSyncService {
         job?.cancel(); watcher?.cancel()
         tree?.let(::release)
         tree = null; folderName = ""; lastSync = null; error = null; devices = null; seen = null
-        prefs.edit().remove("tree").remove("name").remove("lastSync").apply()
+        secrets["password"] = null; hasPassword = false; cipher = null
+        prefs.edit().remove("tree").remove("name").remove("lastSync").remove("hasPassword").apply()
     }
 
     fun changeAuto(value: Boolean) { auto = value; prefs.edit().putBoolean("auto", value).apply(); watch() }
@@ -177,19 +205,32 @@ object FolderSyncService {
 
     private suspend fun sync(files: TreeFiles) {
         HistoryStore.flush()
+        val cipher = currentCipher()
         val name = FolderSync.fileName(device)
-        val (own, others) = withContext(Dispatchers.IO) { files.list().partition { it.name == name } }
-        val (ownText, texts) = withContext(Dispatchers.IO) { own.firstOrNull()?.let(files::read) to others.map { it to files.read(it) } }
+        val old = FolderSync.oldFileName(device)
+        val listed = withContext(Dispatchers.IO) { files.list(also = old) }
+        val own = listed.filter { it.name == name }
+        val (ownText, texts) = withContext(Dispatchers.IO) {
+            own.firstOrNull()?.let(files::read)?.let(cipher::open) to listed.filter { it.name != name && it.name != old }.map { it to files.read(it) }
+        }
+        val (opened, locked) = withContext(Dispatchers.IO) {
+            texts.mapNotNull { it.second }.let { all -> all.mapNotNull(cipher::open) to all.count(cipher::isLocked) }
+        }
         val result = engine.sync(
-            ownText, texts.mapNotNull { it.second }, Build.MODEL ?: "Android",
+            ownText, opened, Build.MODEL ?: "Android",
             history, if (settings) AppSettings.toJson() else null, AppSettings.changedAt,
         )
         if (result.historyChanged > 0) HistoryStore.reloadFromDatabase()
         result.settings?.let { runCatching { AppSettings.applyJson(it, changedAt = result.settingsChangedAt) } }
         devices = result.devices
-        result.content?.let { withContext(Dispatchers.IO) { files.write(own.firstOrNull(), name, it) } }
+        result.content?.let { withContext(Dispatchers.IO) { files.write(own.firstOrNull(), name, cipher.seal(it)) } }
+        listed.filter { it.name == old }.forEach { withContext(Dispatchers.IO) { files.delete(it) } }
         seen = signature(texts.filter { it.second != null }.map { it.first })
-        error = if (result.newerFiles > 0) L10n.string("Another device uses a newer version of AENHT. Update the app to sync with it.") else null
+        error = when {
+            locked > 0 -> L10n.string("Another device uses a different password for this folder. Set the same password on each device.")
+            result.newerFiles > 0 -> L10n.string("Another device uses a newer version of AENHT. Update the app to sync with it.")
+            else -> null
+        }
         val now = System.currentTimeMillis()
         lastSync = now
         prefs.edit().putLong("lastSync", now).apply()

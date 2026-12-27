@@ -30,7 +30,7 @@ data class FolderSyncResult(
  * Sync through a folder the devices share (iCloud Drive, a sync app…). Each
  * device writes only its own file and reads the others', so none ever
  * overwrites another's, however late the folder's changes arrive. The app
- * reads and writes the files; this merges them.
+ * reads, writes and encrypts the files; this merges them.
  */
 class FolderSync internal constructor(private val db: AenhtDatabase, private val now: () -> Long) {
     constructor(db: AenhtDatabase) : this(db, { Clock.System.now().toEpochMilliseconds() })
@@ -97,13 +97,16 @@ class FolderSync internal constructor(private val db: AenhtDatabase, private val
         private const val DAY = 86_400_000L
         private const val REFRESH_DAYS = 7
 
-        private const val PREFIX = "AENHT-sync-"
-        private const val SUFFIX = ".json"
+        private const val PREFIX = "sync-"
+        private const val SUFFIX = ".bin"
 
         /** The name of a device's file; [id] is the device's own random id. */
         fun fileName(id: String): String = PREFIX + id + SUFFIX
 
         /** Whether [name] is a device's file (a copy a sync app made of one counts: it is only read). */
         fun isSyncFile(name: String): Boolean = name.startsWith(PREFIX) && name.endsWith(SUFFIX)
+
+        /** The file a test build wrote for this device, readable by anyone: removed. */
+        fun oldFileName(id: String): String = "AENHT-sync-$id.json"
     }
 }

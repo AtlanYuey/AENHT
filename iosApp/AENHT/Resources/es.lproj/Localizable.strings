@@ -678,10 +678,14 @@
 "Sync Content" = "Qué sincronizar";
 "Reading History and Progress" = "Historial y progreso de lectura";
 "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "Sincroniza el historial y el progreso de lectura mediante una carpeta que comparten tus dispositivos, por ejemplo en iCloud Drive o la de una app de sincronización. Elige la misma carpeta en cada dispositivo.";
-"Anyone who can open the folder can see the reading history in it." = "Quien pueda abrir la carpeta puede ver el historial de lectura que contiene.";
 "The folder can't be opened. Choose it again." = "No se puede abrir la carpeta. Elígela de nuevo.";
 "Another device uses a newer version of AENHT. Update the app to sync with it." = "Otro dispositivo usa una versión más reciente de AENHT. Actualiza la app para sincronizar con él.";
 "Automatically: while the app is open and when it goes to the background." = "Automáticamente: mientras la app está abierta y al pasar a segundo plano.";
 "Stop Using This Folder" = "Dejar de usar esta carpeta";
 "Other Devices" = "Otros dispositivos";
 "None yet. Choose the same folder on another device; it can take a moment to show here." = "Ninguno todavía. Elige la misma carpeta en otro dispositivo; puede tardar un momento en aparecer aquí.";
+"Set Password" = "Establecer contraseña";
+"Change Password" = "Cambiar contraseña";
+"Remove Password" = "Quitar contraseña";
+"The files in the folder are always encrypted. Without a password, anyone with AENHT can still open them; with one, only devices with the same password can." = "Los archivos de la carpeta siempre están cifrados. Sin contraseña, cualquiera con AENHT puede abrirlos; con ella, solo los dispositivos con la misma contraseña.";
+"Another device uses a different password for this folder. Set the same password on each device." = "Otro dispositivo usa una contraseña distinta para esta carpeta. Establece la misma en cada dispositivo.";

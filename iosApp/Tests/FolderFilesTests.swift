@@ -35,6 +35,16 @@ final class FolderFilesTests: XCTestCase {
         XCTAssertNotEqual(try files.signature(except: "sync-a.json"), before)
     }
 
+    func testDeletesOnlyTheFileNamed() throws {
+        try files.write("mine", to: "sync-a.json")
+        try files.write("theirs", to: "sync-b.json")
+        try files.delete("sync-a.json")
+        try files.delete("sync-c.json")
+        let listing = try files.read(own: "sync-a.json")
+        XCTAssertNil(listing.own)
+        XCTAssertEqual(listing.others, ["theirs"])
+    }
+
     func testAFolderThatIsGoneIsAnError() throws {
         try FileManager.default.removeItem(at: folder)
         XCTAssertThrowsError(try files.read(own: "sync-a.json"))
