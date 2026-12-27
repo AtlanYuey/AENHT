@@ -616,12 +616,16 @@ class ScreenshotTest {
         val store = com.atlanyuey.aenht.core.ArtistStore
         fun settled(count: Int) {
             val end = System.currentTimeMillis() + 5_000
-            while (store.artists.size != count && System.currentTimeMillis() < end) { Thread.sleep(20); compose.mainClock.advanceTimeBy(50) }
+            while (store.artists.size != count && System.currentTimeMillis() < end) {
+                Thread.sleep(20)
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            }
             assertEquals(count, store.artists.size)
             compose.waitForIdle()
         }
-        store.artists.forEach { store.toggle(it.key, com.atlanyuey.aenht.shared.site.Site.NHENTAI) }
-        settled(0)
+        // The database of the tests before is closed after each of them: this one opens its own.
+        com.atlanyuey.aenht.core.AppDb.javaClass.getDeclaredField("db").apply { isAccessible = true }.set(com.atlanyuey.aenht.core.AppDb, null)
+        store.init(ApplicationProvider.getApplicationContext())
         store.toggle("group:sample circle", com.atlanyuey.aenht.shared.site.Site.EHENTAI)
         settled(1)
         val tabs = Tabs()
