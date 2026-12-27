@@ -31,7 +31,8 @@ jobs:
       # The newest released Xcode on the runner (not a beta), at least 27.
       - name: Select the newest Xcode
         run: |
-          XC=$(ls -d /Applications/Xcode_[0-9]*.app 2>/dev/null | grep -viE 'beta|rc' | sort -V | tail -1)
+          # A short name may be a link to a release candidate: the real name tells.
+          XC=$(for A in /Applications/Xcode_[0-9]*.app; do R=$(readlink "$A" || echo "$A"); echo "$R" | grep -qiE 'beta|candidate|_rc' || echo "$A"; done | sort -V | tail -1)
           if [ -z "$XC" ]; then echo "::error::No Xcode on this runner"; ls -d /Applications/Xcode*.app; exit 1; fi
           sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
