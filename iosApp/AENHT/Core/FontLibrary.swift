@@ -44,8 +44,9 @@ final class FontLibrary {
         downloaded = Set(Self.ayFonts.filter { FileManager.default.fileExists(atPath: file($0).path) }.map(\.id))
         let files = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
             .filter { $0.lastPathComponent.hasPrefix("import-") }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-        imported = Dictionary(grouping: files.compactMap { file in AppFont.family(of: file).map { ($0, file) } }, by: \.0)
-            .map { ImportedFont(family: $0.key, files: $0.value.map(\.1)) }
+        var families: [String: [URL]] = [:]
+        for file in files { if let family = AppFont.family(of: file) { families[family, default: []].append(file) } }
+        imported = families.map { ImportedFont(family: $0.key, files: $0.value) }
             .sorted { $0.family.localizedStandardCompare($1.family) == .orderedAscending }
     }
 
