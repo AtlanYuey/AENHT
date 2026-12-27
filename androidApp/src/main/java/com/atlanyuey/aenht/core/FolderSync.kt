@@ -131,7 +131,7 @@ object FolderSyncService {
         folderName = runCatching { TreeFiles(appContext, uri).name() }.getOrNull() ?: uri.lastPathSegment.orEmpty().substringAfterLast(':')
         devices = null; seen = null; error = null; lastSync = null
         prefs.edit().putString("tree", uri.toString()).putString("name", folderName).remove("lastSync").apply()
-        syncNow()
+        syncAgain()
         watch()
     }
 
@@ -149,10 +149,16 @@ object FolderSyncService {
     }
 
     fun changeAuto(value: Boolean) { auto = value; prefs.edit().putBoolean("auto", value).apply(); watch() }
-    fun changeHistory(value: Boolean) { history = value; prefs.edit().putBoolean("history", value).apply(); syncNow() }
-    fun changeSettings(value: Boolean) { settings = value; prefs.edit().putBoolean("settings", value).apply(); syncNow() }
+    fun changeHistory(value: Boolean) { history = value; prefs.edit().putBoolean("history", value).apply(); syncAgain() }
+    fun changeSettings(value: Boolean) { settings = value; prefs.edit().putBoolean("settings", value).apply(); syncAgain() }
 
     private fun unreachable() = L10n.string("The folder can't be opened. Choose it again.")
+
+    /** The folder or what is synced changed: a sync that runs already is followed by another. */
+    private fun syncAgain() {
+        val running = job?.takeIf { it.isActive }
+        if (running == null) syncNow() else AppScope.launch { running.join(); syncNow() }
+    }
 
     fun syncNow(): Job? {
         val tree = tree ?: return null

@@ -17,12 +17,14 @@ final class FolderSyncService {
     @ObservationIgnored private var watcher: Task<Void, Never>?
     /// The other devices' files as they were at the last sync.
     @ObservationIgnored private var seen: Set<String>?
+    /// The folder or what is synced changed during a sync: another follows it.
+    @ObservationIgnored private var again = false
 
     private var bookmark: Data?
     private(set) var folderName: String
     var auto: Bool { didSet { defaults.set(auto, forKey: "folderSyncAuto"); watch() } }
-    var history: Bool { didSet { defaults.set(history, forKey: "folderSyncHistory"); syncNow() } }
-    var settings: Bool { didSet { defaults.set(settings, forKey: "folderSyncSettings"); syncNow() } }
+    var history: Bool { didSet { defaults.set(history, forKey: "folderSyncHistory"); syncAgain() } }
+    var settings: Bool { didSet { defaults.set(settings, forKey: "folderSyncSettings"); syncAgain() } }
     private(set) var lastSync: Date?
     private(set) var syncing = false
     private(set) var error: String?
@@ -65,7 +67,7 @@ final class FolderSyncService {
         defaults.set(kept, forKey: "folderSyncBookmark")
         defaults.set(folderName, forKey: "folderSyncName")
         defaults.removeObject(forKey: "folderSyncLast")
-        syncNow()
+        syncAgain()
         watch()
     }
 
@@ -76,11 +78,18 @@ final class FolderSyncService {
         for key in ["folderSyncBookmark", "folderSyncName", "folderSyncLast"] { defaults.removeObject(forKey: key) }
     }
 
+    private func syncAgain() {
+        if syncing { again = true } else { syncNow() }
+    }
+
     func syncNow() {
         guard isConfigured, !syncing else { return }
         syncing = true
         SyncQueue.run { [self] in
-            defer { syncing = false }
+            defer {
+                syncing = false
+                if again { again = false; syncNow() }
+            }
             guard let files else { return }
             do { try await sync(files) } catch {
                 Diagnostics.shared.log(category: "folder", message: String(describing: type(of: error)))
