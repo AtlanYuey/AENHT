@@ -61,7 +61,7 @@ struct ArtistsView: View {
     }
 
     @ViewBuilder private func link(_ artist: FavoriteArtist) -> some View {
-        let name = tagStore.displayName(artist.name, type: artist.namespace)
+        let name = tagStore.displayName(artist.name, type: isGroup(artist) ? "group" : "artist")
         // On the site it was added from, unless that one is turned off.
         let added = SiteKind(rawValue: artist.site) ?? .nhentai
         let site = settings.enabledSites.contains(added) ? added : settings.enabledSites.first ?? .nhentai
@@ -73,9 +73,11 @@ struct ArtistsView: View {
         }
     }
 
+    private func isGroup(_ artist: FavoriteArtist) -> Bool { artist.key.hasPrefix("group:") }
+
     private func row(_ artist: FavoriteArtist, _ name: String) -> some View {
         LabeledContent {
-            Text(artist.namespace == "group" ? "Group" : "Artist")
+            Text(isGroup(artist) ? "Group" : "Artist")
         } label: {
             Text(verbatim: name).privacyText()
         }
