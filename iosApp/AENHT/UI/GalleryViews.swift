@@ -406,7 +406,7 @@ struct RatingBadge: View {
             }
             .font(.system(size: size, weight: .semibold))
             Text(String(format: "%.2f", rating))
-                .font(.system(size: size, weight: .semibold).monospacedDigit())
+                .font(AppFont.shared.fixed(size, .semibold).monospacedDigit())
                 .foregroundStyle(overlay ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
         }
         .accessibilityElement(children: .ignore)

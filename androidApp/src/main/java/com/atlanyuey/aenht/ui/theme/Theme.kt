@@ -124,8 +124,8 @@ val Inter = FontFamily(
 )
 
 /** The iOS Dynamic Type styles at the default size, in one font. */
-private class TypeStyles(family: FontFamily) {
-    private val make = { size: Float, line: Float, weight: FontWeight, tracking: Float ->
+private class TypeStyles(private val family: FontFamily) {
+    private fun style(size: Float, line: Float, weight: FontWeight = FontWeight.Normal, tracking: Float = 0f) =
         TextStyle(
             fontFamily = family,
             fontSize = size.sp,
@@ -133,9 +133,6 @@ private class TypeStyles(family: FontFamily) {
             fontWeight = weight,
             letterSpacing = tracking.em,
         )
-    }
-
-    private fun style(size: Float, line: Float, weight: FontWeight = FontWeight.Normal, tracking: Float = 0f) = make(size, line, weight, tracking)
 
     val largeTitle = style(34f, 41f, FontWeight.Bold, -0.012f)
     val title1 = style(28f, 34f, FontWeight.Bold, -0.01f)

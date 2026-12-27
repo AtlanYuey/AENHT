@@ -33,6 +33,12 @@ final class AppFont: @unchecked Sendable {
         return UIFont(descriptor: descriptor, size: size)
     }
 
+    /// The chosen font at a size of its own.
+    func fixed(_ size: CGFloat, _ weight: Font.Weight) -> Font {
+        guard let family else { return .system(size: size, weight: weight) }
+        return Font.custom(family, fixedSize: size).weight(weight)
+    }
+
     fileprivate func style(_ style: Font.TextStyle, _ size: CGFloat, _ weight: Font.Weight? = nil) -> Font {
         guard let family else { return .system(style) }
         let font = Font.custom(family, size: size, relativeTo: style)
