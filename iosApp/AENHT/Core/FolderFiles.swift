@@ -1,0 +1,110 @@
+import Foundation
+
+/// The sync files of a folder the user chose in the Files picker, read and
+/// written whole. The folder can be in iCloud Drive or another provider's:
+/// a file not on this device yet is fetched when it is read. Everything
+/// here can wait for that, so it is called off the main thread.
+struct FolderFiles {
+    struct Listing {
+        /// This device's file.
+        var own: String?
+        /// The other devices' files that could be read.
+        var others: [String] = []
+        /// Those files as they are now, to see later whether one changed.
+        var signature: Set<String> = []
+    }
+
+    let bookmark: Data
+    /// Whether a file of this name is one device's.
+    let isSyncFile: (String) -> Bool
+
+    /// Keeps the way to a folder just picked.
+    static func bookmark(for folder: URL) throws -> Data {
+        let access = folder.startAccessingSecurityScopedResource()
+        defer { if access { folder.stopAccessingSecurityScopedResource() } }
+        return try folder.bookmarkData()
+    }
+
+    private func withFolder<T>(_ body: (URL) throws -> T) throws -> T {
+        var stale = false
+        let folder = try URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &stale)
+        let access = folder.startAccessingSecurityScopedResource()
+        defer { if access { folder.stopAccessingSecurityScopedResource() } }
+        return try body(folder)
+    }
+
+    /// Runs [body] with a coordinated access that gives up after [seconds]
+    /// (a provider that is offline would hold it for good).
+    private static func coordinated(seconds: Double = 20, _ body: (NSFileCoordinator, NSErrorPointer) -> Void) throws {
+        let coordinator = NSFileCoordinator()
+        let timeout = DispatchWorkItem { coordinator.cancel() }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + seconds, execute: timeout)
+        defer { timeout.cancel() }
+        var error: NSError?
+        body(coordinator, &error)
+        if let error { throw error }
+    }
+
+    /// The real names of the sync files: one still in iCloud is listed as ".name.icloud".
+    private func names(in folder: URL) throws -> [String] {
+        let listed = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        let names = listed.map { url -> String in
+            let name = url.lastPathComponent
+            guard name.hasPrefix("."), name.hasSuffix(".icloud") else { return name }
+            return String(name.dropFirst().dropLast(".icloud".count))
+        }
+        return Set(names.filter(isSyncFile)).sorted()
+    }
+
+    private static func state(of file: URL) -> String {
+        let values = try? file.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+        return "\(file.lastPathComponent)|\(values?.contentModificationDate?.timeIntervalSince1970 ?? 0)|\(values?.fileSize ?? 0)"
+    }
+
+    private static func text(of file: URL) -> String? {
+        var text: String?
+        try? coordinated { coordinator, error in
+            coordinator.coordinate(readingItemAt: file, options: [], error: error) { text = try? String(contentsOf: $0, encoding: .utf8) }
+        }
+        return text
+    }
+
+    /// The other devices' files as they are now; asks iCloud for the newest.
+    func signature(except own: String) throws -> Set<String> {
+        try withFolder { folder in
+            Set(try names(in: folder).filter { $0 != own }.map { name in
+                let file = folder.appendingPathComponent(name)
+                try? FileManager.default.startDownloadingUbiquitousItem(at: file)
+                return Self.state(of: file)
+            })
+        }
+    }
+
+    func read(own: String) throws -> Listing {
+        try withFolder { folder in
+            var listing = Listing()
+            for name in try names(in: folder) {
+                let file = folder.appendingPathComponent(name)
+                if name == own {
+                    listing.own = Self.text(of: file)
+                } else if let text = Self.text(of: file) {
+                    listing.others.append(text)
+                    listing.signature.insert(Self.state(of: file))
+                }
+            }
+            return listing
+        }
+    }
+
+    func write(_ text: String, to name: String) throws {
+        try withFolder { folder in
+            var failure: Error?
+            try Self.coordinated { coordinator, error in
+                coordinator.coordinate(writingItemAt: folder.appendingPathComponent(name), options: .forReplacing, error: error) { url in
+                    do { try Data(text.utf8).write(to: url, options: .atomic) } catch { failure = error }
+                }
+            }
+            if let failure { throw failure }
+        }
+    }
+}

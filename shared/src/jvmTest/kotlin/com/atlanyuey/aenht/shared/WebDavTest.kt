@@ -78,4 +78,23 @@ class WebDavTest {
         b.sync(url, "user", "pw", "B", "{}", settingsChangedAt = 10)
         assertTrue(historyB.all().isEmpty())
     }
+
+    @Test
+    fun openingAGalleryKeepsThePageReadOnTheOtherDevice() = runTest {
+        val server = FakeServer()
+        var clock = 1_000_000L
+        val dbA = openInMemoryDatabase(); val dbB = openInMemoryDatabase()
+        val a = WebDavSync(dbA, buildHttpClient(server.engine)) { clock }
+        val b = WebDavSync(dbB, buildHttpClient(server.engine)) { clock }
+        val historyA = HistoryRepository(dbA) { clock++ }
+        val historyB = HistoryRepository(dbB) { clock++ }
+        val url = "https://dav.example.com"
+        historyA.record(GalleryKey.nh(1), "one", page = 80)
+        a.sync(url, "user", "pw", "A", "{}", settingsChangedAt = 1)
+        historyB.record(GalleryKey.nh(1), "one")
+        b.sync(url, "user", "pw", "B", "{}", settingsChangedAt = 1)
+        a.sync(url, "user", "pw", "A", "{}", settingsChangedAt = 1)
+        assertEquals(80, historyA.all().single().lastPage)
+        assertEquals(80, historyB.all().single().lastPage)
+    }
 }

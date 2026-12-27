@@ -41,6 +41,8 @@ targets:
       - path: Tests/ApplePencilSupportTests.swift
       - path: AENHT/Features/Reader/PageKeyMapping.swift
       - path: Tests/PageKeyMappingTests.swift
+      - path: AENHT/Core/FolderFiles.swift
+      - path: Tests/FolderFilesTests.swift
     dependencies:
       - package: Nuke
         product: Nuke

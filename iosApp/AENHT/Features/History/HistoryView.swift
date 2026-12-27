@@ -164,7 +164,7 @@ struct HistoryView: View {
         Task { @MainActor in
             var deleting = false
             do {
-                try await WebDavService.shared.history.delete(storageKey: key)
+                try await HistorySync.shared.repository.delete(storageKey: key)
                 try modelContext.save() // Keep unrelated pending progress out of deletion rollback.
                 deleting = true
                 if entry.modelContext != nil, entry.lastRead == readAt { modelContext.delete(entry) }
@@ -184,7 +184,7 @@ struct HistoryView: View {
             defer { clearing = false }
             var deleting = false
             do {
-                try await WebDavService.shared.history.clear()
+                try await HistorySync.shared.repository.clear()
                 try modelContext.save()
                 deleting = true
                 for (entry, readAt) in pending where entry.modelContext != nil && entry.lastRead == readAt { modelContext.delete(entry) }

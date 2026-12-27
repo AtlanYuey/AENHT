@@ -18,7 +18,7 @@
 </p>
 
 > [!WARNING]
-> Versión actual: 0.2.5. El proyecto está en desarrollo activo. Solo para personas de 18 años o más.
+> Versión actual: 0.2.6. El proyecto está en desarrollo activo. Solo para personas de 18 años o más.
 > Este proyecto no está afiliado a nhentai ni a E-Hentai.
 
 <p align="center">
@@ -65,7 +65,7 @@ Funciones comunes:
 - **Dispositivos externos:** Apple Pencil (doble toque, apretar), lápices Android —incluidos los Air actions del Galaxy S Pen—, lápices de Windows como el Surface Pen, y teclados o pasapáginas Bluetooth pasan páginas; sus ajustes aparecen cuando el dispositivo se conecta o se usa.
 - **Traducción:** etiquetas al chino; títulos y comentarios mediante IA, Microsoft Translator o traducción en el dispositivo.
 - **Filtros:** reglas compartidas de etiquetas, títulos y expresiones regulares.
-- **Sincronización:** WebDAV entre iOS y Android; iCloud para los ajustes de iOS.
+- **Sincronización:** una carpeta compartida (por ejemplo en iCloud Drive, sin servidor) o WebDAV entre iOS y Android, para seguir en la misma página en otro dispositivo; iCloud para los ajustes de iOS.
 - **Privacidad:** bloqueo de la aplicación, protección al pasar a segundo plano y registros de diagnóstico.
 - **Idiomas de interfaz:** 14.
 
@@ -236,11 +236,12 @@ En el selector de aplicaciones se pueden desenfocar solo imágenes, imágenes y 
 <details>
 <summary><b>Sincronización, copias de seguridad y otros ajustes</b></summary>
 
+- **Carpeta de sincronización** (desactivada por defecto): sincroniza el historial y el progreso de lectura, y si quieres los ajustes, mediante una carpeta que comparten tus dispositivos. iPhone y iPad pueden usar una de iCloud Drive, también con la app instalada por sideload; en Android, úsala con una app que sincronice carpetas.
 - WebDAV sincroniza ajustes, historial y copias de favoritos entre Android y iPhone. Compatible con Nextcloud, NAS y Jianguoyun con contraseña de aplicación; sincronización opcional al abrir o pasar a segundo plano.
 - Con ETag, se detectan cambios simultáneos antes de subir, se combinan y se reintenta. Si el conflicto persiste, se pide reintentar más tarde, sin sobrescribir. Los servidores sin ETag carecen de esta protección: evita sincronizar dos dispositivos a la vez.
 - Los favoritos sincronizados se ocultan hasta completar una lectura de los favoritos del sitio con la cuenta actual, evitando mostrar los de otra cuenta.
 - iCloud sincroniza ajustes con la cuenta Apple: entre iPhone/iPad o solo entre dispositivos del mismo tipo. La sincronización del número de columnas es opcional.
-- Exportación/importación de ajustes en archivo. La copia del sistema Android solo incluye ajustes; historial y favoritos dependen de WebDAV. Los archivos descargados son locales.
+- Exportación/importación de ajustes en archivo. La copia del sistema Android solo incluye ajustes; el historial puede guardarse en la carpeta de sincronización o en WebDAV, y los favoritos en WebDAV. Los archivos descargados son locales.
 - Comprobación de versión estable y de desarrollo. El diagnóstico registra fallos de solicitudes, traducción y sincronización de la sesión y elimina formatos reconocidos de tokens, cookies, claves y contraseñas. Revisa el contenido antes de compartirlo.
 - Apariencia del sistema, clara u oscura; colores de acento y barras que se ocultan al desplazarse, con opción de reducir la inferior a un botón.
 - Idiomas de la app: chino simplificado y tradicional, inglés, japonés, coreano, español, francés, alemán, italiano, portugués de Brasil, ruso, vietnamita, tailandés e indonesio.
@@ -274,6 +275,7 @@ Instala el APK directamente. Las versiones publicadas conservan el certificado p
 - Etiquetas al chino: **Apariencia › Traducir etiquetas al chino**.
 - Títulos/comentarios: **Perfil › Traducción › Añadir servicio de IA**. Elige proveedor, pega la clave, espera los modelos, prueba y ordena los servicios arrastrándolos.
 - Sin clave se utiliza traducción local. La primera vez se descargan idiomas: iOS lo solicita mediante el sistema y Android usa unos 30 MB por idioma.
+- Carpeta de sincronización: **Perfil › Carpeta de sincronización** y elige la misma carpeta en cada dispositivo.
 - WebDAV: **Perfil › Sincronización WebDAV**; introduce dirección y credenciales y conecta. Los datos se guardan en la carpeta `AENHT` del servidor.
 - iCloud: **Perfil › Sincronización con iCloud**. La firma necesita la capacidad iCloud; muchas firmas de instalación alternativa no la incluyen. Se puede usar exportación/importación de ajustes.
 

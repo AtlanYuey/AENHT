@@ -651,9 +651,24 @@ struct ReaderView: View {
         top?.present(controller, animated: true)
     }
 
+    /// The page the reader opened at, the one kept then, and whether another was read since.
+    private final class ReadingMark {
+        var opened: Int?
+        var kept: Int?
+        var turned = false
+    }
+
+    @State private var mark = ReadingMark()
+
+    /// Opened at its start, or where it was left, and no page turned: seen, not read (its page stays).
     private func recordPage() {
+        if mark.opened == nil {
+            mark.opened = page
+            mark.kept = modelContext.lastReadPage(key: source.item.uid)
+        }
+        if page != mark.opened || (page != 0 && page != mark.kept) { mark.turned = true }
         modelContext.recordHistory(item: source.item, title: source.title,
-                                   numPages: source.numPages, page: page)
+                                   numPages: source.numPages, page: mark.turned ? page : nil)
     }
 
     /// The reader's size in points (where a tap is, as a fraction of it).

@@ -671,3 +671,17 @@
 "Reader Settings goes on the left and Auto Read on the right, each in its own bubble beside the bar. Auto Read Button Side swaps them, or has them follow your hand (one alone goes on the side you tapped to show the controls). Reader Settings is also in the menu at the top right." = "Ajustes de leitura fica à esquerda e Leitura automática à direita, cada um em sua bolha ao lado da barra. Lado do botão de leitura automática troca os dois ou faz que sigam sua mão (um só fica do lado que você tocou para mostrar os controles). Ajustes de leitura também está no menu no canto superior direito.";
 "Keep Auto Read Button on Screen: when the controls hide, it stays in the bottom corner on its side." = "Manter o botão de leitura automática na tela: quando os controles somem, ele fica no canto inferior do seu lado.";
 "Button Placement: beside the bar (three bubbles in a row), above it, or in it. Automatic puts them beside it on a tablet and above it on a phone, where the slider needs the room; on a phone beside or in the bar, the pages left aren't shown." = "Posição dos botões: ao lado da barra (três bolhas em fila), acima ou dentro dela. Automático os coloca ao lado num tablet e acima num celular, onde o controle deslizante precisa de espaço; num celular, ao lado ou dentro da barra, as páginas restantes não aparecem.";
+"Sync Folder" = "Pasta de sincronização";
+"Folder" = "Pasta";
+"Choose Folder" = "Escolher pasta";
+"Change Folder" = "Trocar pasta";
+"Sync Content" = "O que sincronizar";
+"Reading History and Progress" = "Histórico e progresso de leitura";
+"Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "Sincroniza o histórico e o progresso de leitura por uma pasta que seus aparelhos compartilham, por exemplo no iCloud Drive ou a de um app de sincronização. Escolha a mesma pasta em cada aparelho.";
+"Anyone who can open the folder can see the reading history in it." = "Quem puder abrir a pasta pode ver o histórico de leitura nela.";
+"The folder can't be opened. Choose it again." = "Não foi possível abrir a pasta. Escolha-a de novo.";
+"Another device uses a newer version of AENHT. Update the app to sync with it." = "Outro aparelho usa uma versão mais nova do AENHT. Atualize o app para sincronizar com ele.";
+"Automatically: while the app is open and when it goes to the background." = "Automaticamente: com o app aberto e quando ele vai para segundo plano.";
+"Stop Using This Folder" = "Parar de usar esta pasta";
+"Other Devices" = "Outros aparelhos";
+"None yet. Choose the same folder on another device; it can take a moment to show here." = "Nenhum ainda. Escolha a mesma pasta em outro aparelho; pode demorar um pouco para aparecer aqui.";

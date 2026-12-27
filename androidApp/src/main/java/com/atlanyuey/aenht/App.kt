@@ -41,6 +41,7 @@ class App : Application(), SingletonImageLoader.Factory {
         com.atlanyuey.aenht.core.FavoritesStore.init(this)
         com.atlanyuey.aenht.core.TranslationService.init(this)
         com.atlanyuey.aenht.core.WebDavService.init(this)
+        com.atlanyuey.aenht.core.FolderSyncService.init(this)
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =

@@ -196,6 +196,13 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/screens/23_reader_idle.png")
     }
 
+    @Test fun folderSync() {
+        val tabs = Tabs()
+        tabs.home.push(com.atlanyuey.aenht.screens.FolderSyncScreen())
+        shoot("81_folder_sync", tabs)
+        compose.onNodeWithText("Choose Folder").assertExists()
+    }
+
     @Test fun readerScrub() {
         // Holding the slider: the page follows the finger, the pages around it show above.
         val tabs = Tabs()

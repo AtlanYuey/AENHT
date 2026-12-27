@@ -300,6 +300,8 @@ struct GalleryDetailView: View {
     // MARK: Actions
 
     private func actions(_ detail: GalleryDetail) -> some View {
+        // Read again when a sync brought a newer page.
+        _ = HistorySync.shared.revision
         let lastPage = modelContext.lastReadPage(detail.id) ?? 0
         let source = ReaderSource(detail: detail)
         return HStack(spacing: 12) {

@@ -25,6 +25,8 @@ final class HistoryEntry {
     /// E-Hentai: the cover's language badge and category label, for the card.
     var ehLanguage: String = ""
     var ehCategory: String = ""
+    /// When [lastPage] was read (nil: unknown, from before it was kept).
+    var pageRead: Date?
 
     init(key: String, gid: Int, site: String, token: String?, mediaID: String, title: String, thumbnail: String?,
          thumbWidth: Int, thumbHeight: Int, numPages: Int, tagIDs: [Int] = [],
@@ -62,7 +64,7 @@ final class HistoryEntry {
 }
 
 extension ModelContext {
-    /// Records that [gallery] was opened (and, when given, the page read).
+    /// Records that [gallery] was opened (and, when given, that [page] was read).
     func recordHistory(_ gallery: GalleryDetail, page: Int? = nil) {
         recordHistory(item: gallery.asItem, title: gallery.displayTitle,
                       numPages: gallery.numPages, page: page)
@@ -72,6 +74,8 @@ extension ModelContext {
         let key = item.uid
         let descriptor = FetchDescriptor<HistoryEntry>(predicate: #Predicate { $0.key == key })
         if let entry = try? fetch(descriptor).first {
+            // The page kept from before it had a time was read by then.
+            if entry.pageRead == nil, entry.lastPage > 0 { entry.pageRead = entry.lastRead }
             entry.lastRead = .now
             entry.title = title
             if numPages > 0 { entry.numPages = numPages }
@@ -79,7 +83,10 @@ extension ModelContext {
             if let rating = item.rating, rating > 0 { entry.rating = rating }
             if !item.ehKept.language.isEmpty { entry.ehLanguage = item.ehKept.language }
             if !item.ehKept.category.isEmpty { entry.ehCategory = item.ehKept.category }
-            if let page { entry.lastPage = page }
+            if let page {
+                entry.lastPage = page
+                entry.pageRead = entry.lastRead
+            }
         } else {
             insert(HistoryEntry(
                 key: key, gid: item.id, site: item.site.rawValue, token: item.token,
@@ -89,6 +96,7 @@ extension ModelContext {
                 tagIDs: item.tagIDs, lastPage: page ?? 0
             ))
             if let entry = try? fetch(descriptor).first {
+                if page != nil { entry.pageRead = entry.lastRead }
                 if let rating = item.rating, rating > 0 { entry.rating = rating }
                 entry.ehLanguage = item.ehKept.language
                 entry.ehCategory = item.ehKept.category

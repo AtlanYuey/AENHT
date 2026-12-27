@@ -109,8 +109,8 @@ struct RootView: View {
             if phase == .background { lock.onBackground() }
             if phase == .active { lock.unlock() }
             if phase == .active { checkClipboard() }
-            if phase == .active { WebDavService.shared.syncIfDue() }
-            if phase == .background { WebDavService.shared.syncIfDue(minutes: 1) }
+            if phase == .active { WebDavService.shared.syncIfDue(); FolderSyncService.shared.watch() }
+            if phase == .background { WebDavService.shared.syncIfDue(minutes: 0); FolderSyncService.shared.enterBackground() }
         }
         .alert("Open Gallery?", isPresented: Binding(
             get: { clipboardLink != nil },

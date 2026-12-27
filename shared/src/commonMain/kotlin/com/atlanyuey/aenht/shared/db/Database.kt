@@ -48,7 +48,25 @@ data class HistoryRecord(
     /** E-Hentai: the cover's language badge ("JP", "ZH"…) and category label, for the card. */
     @ColumnInfo(defaultValue = "") val language: String = "",
     @ColumnInfo(defaultValue = "") val category: String = "",
+    /**
+     * When [lastPage] was read (epoch milliseconds; 0: unknown, from before
+     * it was kept). Opening the gallery's page moves [readAt], not this.
+     */
+    @ColumnInfo(defaultValue = "0") val pageAt: Long = 0,
 ) {
+    /** When [lastPage] was read; for a record without it, the best guess (0: never read). */
+    val pageReadAt: Long get() = if (pageAt > 0) pageAt else if (lastPage > 0) readAt else 0
+
+    /**
+     * This record and another device's of the same gallery, as one: what was
+     * seen last, with the page that was read last.
+     */
+    fun mergedWith(other: HistoryRecord): HistoryRecord {
+        val latest = if (other.readAt > readAt) other else this
+        val page = if (other.pageReadAt > pageReadAt) other else this
+        return latest.copy(lastPage = page.lastPage, pageAt = page.pageReadAt)
+    }
+
     val galleryKey: GalleryKey get() = GalleryKey(Site.fromKey(site) ?: Site.NHENTAI, galleryId, token)
     val tagIdList: List<Int> get() = tagIds.split(',').mapNotNull { it.toIntOrNull() }
 }
@@ -181,8 +199,9 @@ interface TombstoneDao {
 
 @Database(
     entities = [HistoryRecord::class, SearchHistoryRecord::class, FavoriteRecord::class, Tombstone::class],
-    version = 4,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    version = 5,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5)],
 )
 @ConstructedBy(AenhtDatabaseConstructor::class)
 abstract class AenhtDatabase : RoomDatabase() {

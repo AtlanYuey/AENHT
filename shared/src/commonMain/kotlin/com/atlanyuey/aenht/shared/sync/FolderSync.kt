@@ -1,0 +1,109 @@
+package com.atlanyuey.aenht.shared.sync
+
+import com.atlanyuey.aenht.shared.app.Diagnostics
+import com.atlanyuey.aenht.shared.db.AenhtDatabase
+import com.atlanyuey.aenht.shared.db.Tombstone
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
+
+/** Another device seen in the sync folder. */
+data class FolderDevice(val name: String, val updatedAt: Long)
+
+/** What one folder sync changed here, and what to write to the folder. */
+data class FolderSyncResult(
+    /** This device's file, to be written; null when the one there is still right. */
+    val content: String?,
+    /** Another device's settings (JSON) when they are newer: the app applies them. */
+    val settings: String?,
+    val settingsChangedAt: Long,
+    val historyChanged: Int,
+    val devices: List<FolderDevice>,
+    /** Files written by a newer version of the app, left alone. */
+    val newerFiles: Int,
+)
+
+/**
+ * Sync through a folder the devices share (iCloud Drive, a sync app…). Each
+ * device writes only its own file and reads the others', so none ever
+ * overwrites another's, however late the folder's changes arrive. The app
+ * reads and writes the files; this merges them.
+ */
+class FolderSync internal constructor(private val db: AenhtDatabase, private val now: () -> Long) {
+    constructor(db: AenhtDatabase) : this(db, { Clock.System.now().toEpochMilliseconds() })
+
+    private val lock = Mutex()
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+
+    private fun decode(text: String): SyncFile? = runCatching { json.decodeFromString(SyncFile.serializer(), text) }.getOrNull()
+
+    /**
+     * [own] is this device's file as it is in the folder (null: none yet),
+     * [others] the other devices'. One that can't be read (still arriving)
+     * is passed over; the next sync reads it. [settings] is this device's
+     * settings as JSON, null when they aren't synced this way.
+     */
+    @Throws(CancellationException::class)
+    suspend fun sync(
+        own: String?, others: List<String>, device: String,
+        history: Boolean, settings: String?, settingsChangedAt: Long,
+    ): FolderSyncResult = lock.withLock {
+        val previous = own?.let(::decode)
+        val read = others.mapNotNull { text -> decode(text).also { if (it == null) Diagnostics.log("folder", "a file couldn't be read") } }
+        val (newer, known) = read.partition { it.version > SyncFile.VERSION }
+        // A device not seen for longer than deletions are remembered would bring deleted
+        // galleries back. Its history is only taken when there is nothing newer to go by.
+        val since = now() - SyncMerger.TOMBSTONE_DAYS * DAY
+        val fresh = known.filter { it.updatedAt >= since }
+        val used = if (previous != null || fresh.isNotEmpty()) fresh else known
+
+        var historyChanged = 0
+        if (history) {
+            val merger = SyncMerger(db, now)
+            // Deletions first, from every device: one's old copy must not undo another's.
+            val deletions = used.flatMap { it.tombstones }.filter { it.kind == Tombstone.HISTORY }
+            historyChanged += merger.merge(SyncFile(tombstones = deletions)).historyChanged
+            for (file in used) historyChanged += merger.merge(SyncFile(history = file.history)).historyChanged
+        }
+
+        val mine = settings?.let { text -> runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull() }
+        val newest = if (settings == null) null else used.filter { it.settings != null }.maxByOrNull { it.settingsChangedAt }
+            ?.takeIf { it.settingsChangedAt > settingsChangedAt }
+
+        val file = SyncFile(
+            device = device,
+            updatedAt = now(),
+            settings = newest?.settings ?: mine,
+            settingsChangedAt = if (settings == null) 0 else newest?.settingsChangedAt ?: settingsChangedAt,
+            history = if (history) db.history().all() else emptyList(),
+            tombstones = if (history) db.tombstones().all().filter { it.kind == Tombstone.HISTORY } else emptyList(),
+        )
+        // Written again when something changed, or now and then to show the device is in use.
+        val same = previous != null && previous.copy(updatedAt = file.updatedAt) == file && file.updatedAt - previous.updatedAt < REFRESH_DAYS * DAY
+        FolderSyncResult(
+            content = if (same) null else json.encodeToString(SyncFile.serializer(), file),
+            settings = newest?.settings?.toString(),
+            settingsChangedAt = newest?.settingsChangedAt ?: settingsChangedAt,
+            historyChanged = historyChanged,
+            devices = known.map { FolderDevice(it.device, it.updatedAt) }.sortedByDescending { it.updatedAt },
+            newerFiles = newer.size,
+        )
+    }
+
+    companion object {
+        private const val DAY = 86_400_000L
+        private const val REFRESH_DAYS = 7
+
+        private const val PREFIX = "AENHT-sync-"
+        private const val SUFFIX = ".json"
+
+        /** The name of a device's file; [id] is the device's own random id. */
+        fun fileName(id: String): String = PREFIX + id + SUFFIX
+
+        /** Whether [name] is a device's file (a copy a sync app made of one counts: it is only read). */
+        fun isSyncFile(name: String): Boolean = name.startsWith(PREFIX) && name.endsWith(SUFFIX)
+    }
+}

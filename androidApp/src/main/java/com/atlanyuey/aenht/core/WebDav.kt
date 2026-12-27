@@ -13,6 +13,11 @@ import com.atlanyuey.aenht.shared.sync.WebDavException
 import com.atlanyuey.aenht.shared.sync.WebDavSync
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** One sync at a time, WebDAV or folder: both change the same history. */
+internal val SyncLock = Mutex()
 
 /**
  * Sync through the user's own WebDAV server: settings, reading history and
@@ -50,7 +55,7 @@ object WebDavService {
         lastSync = prefs.getLong("lastSync", 0L).takeIf { it > 0 }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) = syncIfDue()
-            override fun onStop(owner: LifecycleOwner) = syncIfDue(minutes = 1)
+            override fun onStop(owner: LifecycleOwner) = syncIfDue(minutes = 0)
         })
     }
 
@@ -94,7 +99,8 @@ object WebDavService {
         job = AppScope.launch {
             syncing = true
             error = null
-            try {
+            try { SyncLock.withLock {
+                HistoryStore.flush()
                 val result = engine.sync(url, user, password, Build.MODEL ?: "Android", AppSettings.toJson(), AppSettings.changedAt)
                 result.settings?.let { runCatching { AppSettings.applyJson(it, changedAt = result.settingsChangedAt) } }
                 if (result.historyChanged > 0) HistoryStore.reloadFromDatabase()
@@ -102,10 +108,12 @@ object WebDavService {
                 val now = System.currentTimeMillis()
                 lastSync = now
                 prefs.edit().putLong("lastSync", now).apply()
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 error = message(e)
+                // What was merged before it failed shows too.
+                HistoryStore.reloadFromDatabase()
             } finally {
                 syncing = false
             }
@@ -114,7 +122,7 @@ object WebDavService {
     }
 
     /** Automatic sync, when the app opens or goes to the background, at most every few [minutes]. */
-    fun syncIfDue(minutes: Int = 5) {
+    fun syncIfDue(minutes: Int = 1) {
         if (!auto || !isConfigured) return
         val last = lastSync ?: 0L
         if (System.currentTimeMillis() - last >= minutes * 60_000L) syncNow()

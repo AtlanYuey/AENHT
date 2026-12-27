@@ -671,3 +671,17 @@
 "Reader Settings goes on the left and Auto Read on the right, each in its own bubble beside the bar. Auto Read Button Side swaps them, or has them follow your hand (one alone goes on the side you tapped to show the controls). Reader Settings is also in the menu at the top right." = "Leseeinstellungen liegen links und Automatisch lesen rechts, jede in ihrer eigenen Blase neben der Leiste. Seite der Taste für automatisches Lesen tauscht sie oder lässt sie deiner Hand folgen (eine allein geht auf die Seite, auf die du getippt hast, um die Steuerung zu zeigen). Die Leseeinstellungen sind auch im Menü oben rechts.";
 "Keep Auto Read Button on Screen: when the controls hide, it stays in the bottom corner on its side." = "Taste für automatisches Lesen immer zeigen: Wird die Steuerung ausgeblendet, bleibt sie in der unteren Ecke ihrer Seite.";
 "Button Placement: beside the bar (three bubbles in a row), above it, or in it. Automatic puts them beside it on a tablet and above it on a phone, where the slider needs the room; on a phone beside or in the bar, the pages left aren't shown." = "Position der Tasten: neben der Leiste (drei Blasen in einer Reihe), darüber oder darin. Automatisch legt sie auf einem Tablet daneben und auf einem Telefon darüber, wo der Schieberegler den Platz braucht; auf einem Telefon neben oder in der Leiste werden die restlichen Seiten nicht gezeigt.";
+"Sync Folder" = "Sync-Ordner";
+"Folder" = "Ordner";
+"Choose Folder" = "Ordner wählen";
+"Change Folder" = "Ordner ändern";
+"Sync Content" = "Was synchronisiert wird";
+"Reading History and Progress" = "Leseverlauf und Fortschritt";
+"Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "Synchronisiert Leseverlauf und Fortschritt über einen Ordner, den deine Geräte teilen, zum Beispiel in iCloud Drive oder den einer Sync-App. Wähle auf jedem Gerät denselben Ordner.";
+"Anyone who can open the folder can see the reading history in it." = "Wer den Ordner öffnen kann, kann den Leseverlauf darin sehen.";
+"The folder can't be opened. Choose it again." = "Der Ordner lässt sich nicht öffnen. Wähle ihn erneut.";
+"Another device uses a newer version of AENHT. Update the app to sync with it." = "Ein anderes Gerät nutzt eine neuere Version von AENHT. Aktualisiere die App, um damit zu synchronisieren.";
+"Automatically: while the app is open and when it goes to the background." = "Automatisch: solange die App offen ist und wenn sie in den Hintergrund geht.";
+"Stop Using This Folder" = "Diesen Ordner nicht mehr verwenden";
+"Other Devices" = "Andere Geräte";
+"None yet. Choose the same folder on another device; it can take a moment to show here." = "Noch keine. Wähle denselben Ordner auf einem anderen Gerät; es kann einen Moment dauern, bis es hier erscheint.";

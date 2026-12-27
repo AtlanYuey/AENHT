@@ -373,8 +373,15 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
     private fun step(base: Int, forward: Boolean): Int =
         spreads?.step(base, if (forward) 1 else -1) ?: (if (forward) base + 1 else base - 1)
 
+    /** The page kept when the reader opened, and whether another was read since. */
+    private val openedAt = page
+    private val keptAtOpen = HistoryStore.lastReadPage(source.summary.key)
+    private var turned = false
+
+    /** Opened at its start, or where it was left, and no page turned: seen, not read (its page stays). */
     private fun record() {
-        HistoryStore.record(source.summary, page)
+        if (page != openedAt || (openedAt != 0 && openedAt != keptAtOpen)) turned = true
+        HistoryStore.record(source.summary, if (turned) page else null)
     }
 
     /** Turns to [target] as Tap to Turn says; a spread fade starts at [at] (fractions of the screen; the middle without). */

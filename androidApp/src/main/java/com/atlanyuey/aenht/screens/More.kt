@@ -230,6 +230,7 @@ class MoreScreen : Screen() {
                 SettingsNav(tr("Reading"), Icons.Book, Color(0xFFFF9500), key = "reading", selected = selected, open = open) { ReadingScreen() }
                 SettingsNav(tr("General"), Icons.Gear, Color(0xFF8E8E93), key = "general", selected = selected, open = open) { GeneralScreen() }
                 SettingsNav(tr("WebDAV Sync"), Icons.Cloud, Color(0xFF5AC8FA), key = "webdav", selected = selected, open = open) { WebDavScreen() }
+                SettingsNav(tr("Sync Folder"), Icons.Folder, Color(0xFF007AFF), key = "folder", selected = selected, open = open) { FolderSyncScreen() }
                 SettingsNav(tr("Settings Backup"), Icons.CloudUpload, Color(0xFF32ADE6), last = true, key = "backup",
                     selected = selected, open = open) { BackupScreen() }
             }
@@ -326,7 +327,15 @@ class OverviewScreen(private val open: (String, Screen) -> Unit) : Screen() {
                     webDav.lastSync == null -> tr("Not synced yet")
                     else -> java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
                         .format(java.util.Date(webDav.lastSync!!))
-                }, chevron = true, last = true, onClick = { open("webdav", WebDavScreen()) })
+                }, chevron = true, onClick = { open("webdav", WebDavScreen()) })
+                val folder = com.atlanyuey.aenht.core.FolderSyncService
+                ListRow(tr("Sync Folder"), value = when {
+                    !folder.isConfigured -> tr("Not set up")
+                    folder.error != null -> folder.error
+                    folder.lastSync == null -> tr("Not synced yet")
+                    else -> java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                        .format(java.util.Date(folder.lastSync!!))
+                }, chevron = true, last = true, onClick = { open("folder", FolderSyncScreen()) })
             }
             section {
                 ListRow(tr("Version"), value = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", chevron = true, last = true,

@@ -367,6 +367,8 @@ struct EhGalleryView: View {
 
     private func actions(_ detail: EhGalleryDetail) -> some View {
         let card = model.card ?? GalleryItem(ehDetail: detail, preview: nil)
+        // Read again when a sync brought a newer page.
+        _ = HistorySync.shared.revision
         let lastPage = modelContext.lastReadPage(key: card.uid) ?? 0
         let record = downloads.record(uid: card.uid)
         return HStack(spacing: 12) {

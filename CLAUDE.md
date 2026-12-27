@@ -15,17 +15,17 @@
 
 ## Keep everything on the newest versions
 
-The owner wants the newest stable versions everywhere. At the start of each
-piece of work, check upstream and update what has a newer stable release:
+The owner wants the newest versions everywhere. At the start of each
+piece of work, check upstream (the web too) and update what has a newer release:
 
 - Android: AGP, Kotlin, Gradle wrapper, every library in
   `gradle/libs.versions.toml` (Maven Central, Google Maven), compileSdk /
-  targetSdk (newest stable platform, minor levels included), NDK, CMake, ncnn.
-- iOS: Xcode and the iOS SDK in CI (the newest released Xcode on GitHub's
+  targetSdk (newest platform, minor levels included), NDK, CMake, ncnn.
+- iOS: Xcode and the iOS SDK in CI (the newest Xcode on GitHub's
   runners: check `actions/runner-images`), Swift packages (Nuke).
 - CI: JDK (newest LTS), GitHub Actions versions, runner images.
 
-Stable releases only (no alpha, beta or RC). Never raise the minimum OS
+Releases and release candidates, whichever is newer; no alphas or betas. Never raise the minimum OS
 versions (Android `minSdk`, iOS deployment target) just to follow: users on
 older systems must keep working. Build and run the tests after each update.
 

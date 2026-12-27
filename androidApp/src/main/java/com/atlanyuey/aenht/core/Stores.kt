@@ -124,14 +124,17 @@ object HistoryStore {
         }
     }
 
-    /** Reads the history again (after WebDAV sync changed it). */
+    /** Waits for what was read so far to be in the database (before a sync reads it there). */
+    suspend fun flush() = writes.withLock { }
+
+    /** Reads the history again (after a sync changed it). */
     suspend fun reloadFromDatabase() {
         val loaded = writes.withLock { runCatching { repo.all() }.getOrNull() } ?: return
         entries.clear()
         entries.addAll(loaded.map { HistoryEntry.from(it) })
     }
 
-    /** Records that a gallery of either site was opened (or read up to [page]). */
+    /** Records that a gallery of either site was opened (or read, now at [page]). */
     fun record(item: GallerySummary, page: Int? = null) {
         val key = item.key
         val index = entries.indexOfFirst { it.key == key }
@@ -158,7 +161,7 @@ object HistoryStore {
         write {
             repo.record(
                 entry.key, entry.title, entry.mediaId, entry.thumbnail,
-                entry.thumbWidth, entry.thumbHeight, entry.numPages, entry.lastPage, entry.tagIds, entry.rating,
+                entry.thumbWidth, entry.thumbHeight, entry.numPages, page, entry.tagIds, entry.rating,
                 entry.language, entry.category,
             )
         }

@@ -18,7 +18,7 @@
 </p>
 
 > [!WARNING]
-> Current version: 0.2.5. The project is actively developed. For adults aged 18 and over only.
+> Current version: 0.2.6. The project is actively developed. For adults aged 18 and over only.
 > This project is not affiliated with nhentai or E-Hentai.
 
 <p align="center">
@@ -65,7 +65,7 @@ Features shared by both sites:
 - **External devices:** Apple Pencil (double-tap, squeeze), Android styluses including Galaxy S Pen Air actions, Windows pens such as Surface Pen, and keyboards or Bluetooth page turners turn pages; their settings appear once a device is connected or used.
 - **Translation:** Chinese tag translations; titles and comments through AI services, Microsoft Translator, or on-device translation.
 - **Filtering:** shared tag, title, and regular-expression rules.
-- **Sync:** WebDAV between iOS and Android, plus iCloud settings sync on iOS.
+- **Sync:** A shared folder (such as one in iCloud Drive, no server needed) or WebDAV between iOS and Android, so another device goes on from the same page; plus iCloud settings sync on iOS.
 - **Privacy:** app lock, background privacy modes, and diagnostic logs.
 - **Interface languages:** 14.
 
@@ -237,11 +237,12 @@ The app switcher can blur images only, blur images and text, blur the whole app,
 <details>
 <summary><b>Sync, backups, and other settings</b></summary>
 
+- **Sync Folder** (off by default) syncs the reading history and progress, and optionally the settings, through a folder your devices share. An iPhone and an iPad can use one in iCloud Drive, sideloaded copies included; on Android, use it with an app that syncs folders.
 - WebDAV syncs settings, history, and favorite copies between Android and iPhone. Nextcloud, NAS servers, and Jianguoyun with an app password are supported, with optional sync on opening/backgrounding.
 - With server ETag support, uploads check for concurrent changes and merge before retrying. Persistent conflicts ask you to retry later instead of overwriting. Servers without ETags lack this protection; avoid simultaneous sync there.
 - Synchronized favorite copies stay hidden until this device has fully fetched the signed-in account's website favorites, preventing another account's copies from appearing.
 - iCloud synchronizes iOS settings through the Apple account. Share across iPhone/iPad or only the same device category; column-count sync is optional.
-- Export/import settings as a file. Android system backup includes settings only. History and favorite copies rely on WebDAV; downloaded files stay local.
+- Export/import settings as a file. Android system backup includes settings only. History can be kept in the sync folder or WebDAV, favorite copies in WebDAV; downloaded files stay local.
 - Check the latest release and development build. Diagnostic logs cover failed requests, translation, and sync in the current session, removing recognized token, cookie, key, and password formats. Review before sharing.
 - System/light/dark appearance, accent colors, and optional collapsing top/bottom bars, including a compact bottom button.
 - App-specific language selection: Simplified/Traditional Chinese, English, Japanese, Korean, Spanish, French, German, Italian, Brazilian Portuguese, Russian, Vietnamese, Thai, and Indonesian.
@@ -275,6 +276,7 @@ Install the Android APK directly. Release APKs use a consistent signing certific
 - Chinese tag translation: **Appearance › Translate Tags to Chinese**.
 - Titles/comments: **Me › Translation › Add AI Service**. Choose a provider, paste a key, wait for models, test translation, and drag services into the desired fallback order.
 - Without a key, on-device translation is used. First use downloads language packs; iOS prompts through the system, and Android packs are about 30 MB per language.
+- Sync Folder: **Me › Sync Folder**, then choose the same folder on each device.
 - WebDAV: **Me › WebDAV Sync**, enter server URL and credentials, then connect. Data is stored in the server's `AENHT` folder.
 - iCloud: **Me › iCloud Sync**. Signing must include the iCloud capability; sideloaded signatures often do not. Settings file export/import is an alternative.
 

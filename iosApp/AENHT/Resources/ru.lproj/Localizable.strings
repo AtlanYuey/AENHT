@@ -671,3 +671,17 @@
 "Reader Settings goes on the left and Auto Read on the right, each in its own bubble beside the bar. Auto Read Button Side swaps them, or has them follow your hand (one alone goes on the side you tapped to show the controls). Reader Settings is also in the menu at the top right." = "Настройки чтения слева, автолистание справа, каждая кнопка в своём пузыре рядом с панелью. «Сторона кнопки автолистания» меняет их местами или заставляет следовать за рукой (одна кнопка — на той стороне, где вы коснулись, чтобы показать элементы управления). Настройки чтения есть и в меню справа вверху.";
 "Keep Auto Read Button on Screen: when the controls hide, it stays in the bottom corner on its side." = "Всегда показывать кнопку автолистания: когда элементы управления скрываются, она остаётся в нижнем углу со своей стороны.";
 "Button Placement: beside the bar (three bubbles in a row), above it, or in it. Automatic puts them beside it on a tablet and above it on a phone, where the slider needs the room; on a phone beside or in the bar, the pages left aren't shown." = "Расположение кнопок: рядом с панелью (три пузыря в ряд), над ней или в ней. «Автоматически» — рядом на планшете и над панелью на телефоне, где ползунку нужно место; на телефоне рядом с панелью или в ней число оставшихся страниц не показывается.";
+"Sync Folder" = "Папка синхронизации";
+"Folder" = "Папка";
+"Choose Folder" = "Выбрать папку";
+"Change Folder" = "Сменить папку";
+"Sync Content" = "Что синхронизировать";
+"Reading History and Progress" = "История и прогресс чтения";
+"Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "Синхронизирует историю и прогресс чтения через общую папку ваших устройств, например в iCloud Drive или в приложении для синхронизации. Выберите одну и ту же папку на каждом устройстве.";
+"Anyone who can open the folder can see the reading history in it." = "Любой, кто может открыть папку, увидит в ней историю чтения.";
+"The folder can't be opened. Choose it again." = "Не удаётся открыть папку. Выберите её снова.";
+"Another device uses a newer version of AENHT. Update the app to sync with it." = "На другом устройстве более новая версия AENHT. Обновите приложение, чтобы синхронизироваться с ним.";
+"Automatically: while the app is open and when it goes to the background." = "Автоматически: пока приложение открыто и при переходе в фон.";
+"Stop Using This Folder" = "Больше не использовать эту папку";
+"Other Devices" = "Другие устройства";
+"None yet. Choose the same folder on another device; it can take a moment to show here." = "Пока нет. Выберите ту же папку на другом устройстве; оно может появиться здесь не сразу.";

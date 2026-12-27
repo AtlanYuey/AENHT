@@ -671,3 +671,17 @@
 "Reader Settings goes on the left and Auto Read on the right, each in its own bubble beside the bar. Auto Read Button Side swaps them, or has them follow your hand (one alone goes on the side you tapped to show the controls). Reader Settings is also in the menu at the top right." = "読書設定は左、自動めくりは右に、それぞれ別の吹き出しとしてバーの横に置かれます。「自動めくりボタンの位置」で左右を入れ替えたり、手の側に合わせたりできます（片方だけならコントロールを表示するためにタップした側）。読書設定は右上のメニューにもあります。";
 "Keep Auto Read Button on Screen: when the controls hide, it stays in the bottom corner on its side." = "自動めくりボタンを常に表示：コントロールが隠れると、ボタンはその側の下の隅に残ります。";
 "Button Placement: beside the bar (three bubbles in a row), above it, or in it. Automatic puts them beside it on a tablet and above it on a phone, where the slider needs the room; on a phone beside or in the bar, the pages left aren't shown." = "ボタンの位置：バーの横（3 つの吹き出しが一列に並ぶ）、バーの上、バーの中。「自動」はタブレットではバーの横、スマートフォンではバーの上（スライダーの幅を確保するため）。スマートフォンでバーの横や中を選ぶと、残りページ数は表示されません。";
+"Sync Folder" = "同期フォルダ";
+"Folder" = "フォルダ";
+"Choose Folder" = "フォルダを選択";
+"Change Folder" = "フォルダを変更";
+"Sync Content" = "同期する内容";
+"Reading History and Progress" = "閲覧履歴と進み具合";
+"Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "iCloud Drive のフォルダや同期アプリのフォルダなど、デバイス間で共有するフォルダを通じて閲覧履歴と進み具合を同期します。各デバイスで同じフォルダを選んでください。";
+"Anyone who can open the folder can see the reading history in it." = "このフォルダを開ける人は、中の閲覧履歴を見ることができます。";
+"The folder can't be opened. Choose it again." = "フォルダを開けません。もう一度選んでください。";
+"Another device uses a newer version of AENHT. Update the app to sync with it." = "別のデバイスの AENHT のほうが新しいバージョンです。アプリを更新すると同期できます。";
+"Automatically: while the app is open and when it goes to the background." = "自動同期：アプリを開いている間と、バックグラウンドに移るとき。";
+"Stop Using This Folder" = "このフォルダの使用をやめる";
+"Other Devices" = "ほかのデバイス";
+"None yet. Choose the same folder on another device; it can take a moment to show here." = "まだありません。別のデバイスで同じフォルダを選んでください。ここに表示されるまで少し時間がかかることがあります。";

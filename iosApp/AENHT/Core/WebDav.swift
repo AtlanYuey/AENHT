@@ -13,9 +13,8 @@ enum AppModel {
 }
 
 /// Sync through the user's own WebDAV server: settings, reading history and
-/// the favorites copy (the shared WebDavSync does the merging). The history
-/// lives in SwiftData here, so it is copied into the shared database before
-/// a sync and the merged result is written back. The address and user are
+/// the favorites copy (the shared WebDavSync does the merging). HistorySync
+/// brings the history in and out. The address and user are
 /// kept on this device, the password in the Keychain; none of them is
 /// exported or synced.
 @MainActor
@@ -25,7 +24,6 @@ final class WebDavService {
 
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private lazy var engine = WebDavSync(db: IosDatabase.shared.shared)
-    @ObservationIgnored lazy var history = HistoryRepository(db: IosDatabase.shared.shared)
 
     private(set) var url: String
     private(set) var user: String
@@ -92,13 +90,13 @@ final class WebDavService {
         guard isConfigured, !syncing, let password else { return }
         syncing = true
         error = nil
-        Task {
+        SyncQueue.run { [self] in
             defer { syncing = false }
+            // What is read while the sync waits for the server isn't in its answer:
+            // those entries are newer than this moment and are kept.
+            let started = Date()
             do {
-                // What is read while the sync waits for the server isn't in its answer:
-                // those entries are newer than this moment and are kept.
-                let started = Date()
-                try await pushHistory()
+                try await HistorySync.shared.push()
                 let settings = AppSettings.shared
                 let json = (try? JSONSerialization.data(withJSONObject: settings.syncedSnapshot(), options: [.sortedKeys]))
                     .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
@@ -109,79 +107,22 @@ final class WebDavService {
                     settings.apply(values, fromSync: true)
                     settings.setChangedAt(result.settingsChangedAt)
                 }
-                if result.historyChanged > 0 { try await pullHistory(since: started) }
+                try await HistorySync.shared.pull(since: started)
                 if result.favoritesAdded > 0 { await FavoritesStore.shared.imported() }
                 lastSync = .now
                 defaults.set(lastSync, forKey: "webdavLastSync")
             } catch {
                 self.error = message(error)
+                // What was merged before it failed shows too.
+                try? await HistorySync.shared.pull(since: started)
             }
         }
     }
 
     /// Automatic sync, when the app opens or goes to the background, at most every few [minutes].
-    func syncIfDue(minutes: Double = 5) {
+    func syncIfDue(minutes: Double = 1) {
         guard auto, isConfigured else { return }
         if let lastSync, Date.now.timeIntervalSince(lastSync) < minutes * 60 { return }
         syncNow()
-    }
-
-    // MARK: History (SwiftData ⇄ shared database)
-
-    private func pushHistory() async throws {
-        let entries = try AppModel.container.mainContext.fetch(FetchDescriptor<HistoryEntry>())
-        let records = entries.map { e in
-            HistoryRecord(
-                key: e.key, site: e.site, galleryId: Int64(e.gid), token: e.token, mediaId: e.mediaID, title: e.title,
-                thumbnail: e.thumbnail, thumbWidth: Int32(e.thumbWidth), thumbHeight: Int32(e.thumbHeight),
-                numPages: Int32(e.numPages), lastPage: Int32(e.lastPage),
-                readAt: Int64(e.lastRead.timeIntervalSince1970 * 1000),
-                tagIds: e.tagIDs.map(String.init).joined(separator: ","),
-                rating: e.rating, language: e.ehLanguage, category: e.ehCategory
-            )
-        }
-        try await history.put(records: records)
-    }
-
-    /// Brings the merged history back. An entry that isn't in it was deleted
-    /// on another device, unless it was read after the sync began (`start`).
-    private func pullHistory(since start: Date) async throws {
-        let records = try await history.all()
-        let context = AppModel.container.mainContext
-        let entries = try context.fetch(FetchDescriptor<HistoryEntry>())
-        let kept = Set(records.map(\.key))
-        var byKey: [String: HistoryEntry] = [:]
-        for e in entries {
-            if kept.contains(e.key) { byKey[e.key] = e } else if e.lastRead < start { context.delete(e) }
-        }
-        for r in records {
-            let date = Date(timeIntervalSince1970: Double(r.readAt) / 1000)
-            let tags = r.tagIds.split(separator: ",").compactMap { Int($0) }
-            if let e = byKey[r.key] {
-                guard date > e.lastRead else { continue }
-                e.lastRead = date
-                e.lastPage = Int(r.lastPage)
-                if !r.title.isEmpty { e.title = r.title }
-                if r.numPages > 0 { e.numPages = Int(r.numPages) }
-                if !tags.isEmpty { e.tagIDs = tags }
-                if r.rating > 0 { e.rating = r.rating }
-                if !r.language.isEmpty { e.ehLanguage = r.language }
-                if !r.category.isEmpty { e.ehCategory = r.category }
-            } else {
-                context.insert(HistoryEntry(
-                    key: r.key, gid: Int(r.galleryId), site: r.site, token: r.token, mediaID: r.mediaId, title: r.title,
-                    thumbnail: r.thumbnail, thumbWidth: Int(r.thumbWidth), thumbHeight: Int(r.thumbHeight),
-                    numPages: Int(r.numPages), tagIDs: tags, lastPage: Int(r.lastPage), lastRead: date
-                ))
-                let addedKey = r.key
-                if let added = try? context.fetch(FetchDescriptor<HistoryEntry>(predicate: #Predicate { $0.key == addedKey })).first {
-                    added.rating = r.rating
-                    added.ehLanguage = r.language
-                    added.ehCategory = r.category
-                }
-                byKey[r.key] = nil
-            }
-        }
-        try context.save()
     }
 }

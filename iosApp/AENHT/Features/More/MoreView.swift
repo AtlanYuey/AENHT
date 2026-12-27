@@ -5,7 +5,7 @@ import UIKit
 /// The Me page's entries: on a wide screen (an iPad held sideways) they are
 /// the left column and open in the right one (MoreTab).
 enum MorePage: Hashable {
-    case overview, accounts, downloads, applePencil, tabletLayout, sites, filters, translation, appearance, reading, general, iCloud, webDav, language, about
+    case overview, accounts, downloads, applePencil, tabletLayout, sites, filters, translation, appearance, reading, general, iCloud, webDav, folder, language, about
 
     /// The page an entry opens; [selection] lets the overview open the others.
     @MainActor @ViewBuilder
@@ -24,6 +24,7 @@ enum MorePage: Hashable {
         case .general: GeneralSettingsView()
         case .iCloud: SyncSettingsView()
         case .webDav: WebDavSettingsView()
+        case .folder: FolderSyncSettingsView()
         case .language: LanguageSettingsView()
         case .about: AboutView()
         }
@@ -123,6 +124,7 @@ struct MoreView: View {
             row(.general) { SettingsLabel("General", systemImage: "gearshape.fill", color: .gray) }
             row(.iCloud) { SettingsLabel("iCloud Sync", systemImage: "icloud.fill", color: .cyan) }
             row(.webDav) { SettingsLabel("WebDAV Sync", systemImage: "externaldrive.fill.badge.icloud", color: .blue) }
+            row(.folder) { SettingsLabel("Sync Folder", systemImage: "folder.fill", color: .indigo) }
         }
 
         Section {

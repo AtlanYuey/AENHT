@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build:
     name: Build IPA
-    # GitHub's Xcode 27 image (Xcode 27.0–27.2, iOS 27 SDKs); the newest Xcode
+    # GitHub's Xcode 27 image (iOS 27 SDKs); the newest Xcode
     # on it is selected below. The app still runs from iOS 18 (its deployment target).
     runs-on: xcode-27
     timeout-minutes: 60
@@ -28,11 +28,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # The newest released Xcode on the runner (not a beta), at least 27.
+      # The newest Xcode on the runner, a release candidate included (not a beta), at least 27.
       - name: Select the newest Xcode
         run: |
-          # A short name may be a link to a release candidate: the real name tells.
-          XC=$(for A in /Applications/Xcode_[0-9]*.app; do R=$(readlink "$A" || echo "$A"); echo "$R" | grep -qiE 'beta|candidate|_rc' || echo "$A"; done | sort -V | tail -1)
+          # A short name may be a link to a beta: the real name tells.
+          XC=$(for A in /Applications/Xcode_[0-9]*.app; do
+            (readlink "$A" || echo "$A") | grep -qi beta || echo "$A"
+          done | sort -V | tail -1)
           if [ -z "$XC" ]; then echo "::error::No Xcode on this runner"; ls -d /Applications/Xcode*.app; exit 1; fi
           sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version

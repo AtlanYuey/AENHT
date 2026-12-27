@@ -1,0 +1,213 @@
+package com.atlanyuey.aenht.core
+
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.net.Uri
+import android.os.Build
+import android.provider.DocumentsContract
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.atlanyuey.aenht.shared.sync.FolderDevice
+import com.atlanyuey.aenht.shared.sync.FolderSync
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** The files of a folder the user chose (a document tree), read and written whole. */
+internal class TreeFiles(private val context: Context, private val tree: Uri) {
+    data class File(val uri: Uri, val name: String, val modified: Long, val size: Long)
+
+    private val root: Uri = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+
+    fun name(): String? = context.contentResolver.query(root, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
+        ?.use { if (it.moveToFirst()) it.getString(0) else null }
+
+    fun list(): List<File> {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val columns = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED, DocumentsContract.Document.COLUMN_SIZE,
+        )
+        val cursor = context.contentResolver.query(children, columns, null, null, null) ?: throw java.io.IOException("The folder can't be listed")
+        return cursor.use {
+            buildList {
+                while (it.moveToNext()) {
+                    val name = it.getString(1) ?: continue
+                    if (FolderSync.isSyncFile(name)) add(File(DocumentsContract.buildDocumentUriUsingTree(tree, it.getString(0)), name, it.getLong(2), it.getLong(3)))
+                }
+            }
+        }
+    }
+
+    fun read(file: File): String? =
+        runCatching { context.contentResolver.openInputStream(file.uri)?.use { it.readBytes().decodeToString() } }.getOrNull()
+
+    fun write(existing: File?, name: String, text: String) {
+        val uri = existing?.uri ?: DocumentsContract.createDocument(context.contentResolver, root, "application/json", name)
+            ?: throw java.io.IOException("The file can't be made")
+        val out = context.contentResolver.openOutputStream(uri, "wt") ?: throw java.io.IOException("The file can't be written")
+        out.use { it.write(text.encodeToByteArray()) }
+    }
+}
+
+/**
+ * Sync through a folder the user's devices share (see the shared
+ * FolderSync). Off until a folder is chosen. The folder and what is synced
+ * are kept on this device and aren't part of the settings that are exported
+ * or synced.
+ */
+object FolderSyncService {
+    private lateinit var prefs: SharedPreferences
+    private lateinit var appContext: Context
+    private val engine: FolderSync by lazy { FolderSync(AppDb.get(appContext)) }
+
+    private var tree by mutableStateOf<Uri?>(null)
+    var folderName by mutableStateOf("")
+        private set
+    var auto by mutableStateOf(true)
+        private set
+    var history by mutableStateOf(true)
+        private set
+    var settings by mutableStateOf(false)
+        private set
+    var lastSync by mutableStateOf<Long?>(null)
+        private set
+    var syncing by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    /** The other devices found in the folder; null until it was read. */
+    var devices by mutableStateOf<List<FolderDevice>?>(null)
+        private set
+
+    private var job: Job? = null
+    private var watcher: Job? = null
+    /** The other devices' files as they were at the last sync. */
+    private var seen: Set<Triple<String, Long, Long>>? = null
+
+    val isConfigured: Boolean get() = tree != null
+
+    fun init(context: Context) {
+        appContext = context.applicationContext
+        prefs = context.getSharedPreferences("folder_sync", Context.MODE_PRIVATE)
+        tree = prefs.getString("tree", null)?.let(Uri::parse)
+        folderName = prefs.getString("name", "") ?: ""
+        auto = prefs.getBoolean("auto", true)
+        history = prefs.getBoolean("history", true)
+        settings = prefs.getBoolean("settings", false)
+        lastSync = prefs.getLong("lastSync", 0L).takeIf { it > 0 }
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) = watch()
+            override fun onStop(owner: LifecycleOwner) {
+                watcher?.cancel()
+                if (auto) syncNow()
+            }
+        })
+    }
+
+    /** This device's own random id, for the name of its file. */
+    private val device: String
+        get() = prefs.getString("device", null) ?: java.util.UUID.randomUUID().toString().replace("-", "").take(12)
+            .also { prefs.edit().putString("device", it).apply() }
+
+    /** Uses [uri], a folder picked in the system's picker, and syncs. */
+    fun choose(uri: Uri) {
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        val before = tree
+        val kept = runCatching { appContext.contentResolver.takePersistableUriPermission(uri, flags) }
+        if (kept.isFailure) { error = unreachable(); return }
+        if (before != null && before != uri) release(before)
+        tree = uri
+        folderName = runCatching { TreeFiles(appContext, uri).name() }.getOrNull() ?: uri.lastPathSegment.orEmpty().substringAfterLast(':')
+        devices = null; seen = null; error = null; lastSync = null
+        prefs.edit().putString("tree", uri.toString()).putString("name", folderName).remove("lastSync").apply()
+        syncNow()
+        watch()
+    }
+
+    private fun release(uri: Uri) {
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        runCatching { appContext.contentResolver.releasePersistableUriPermission(uri, flags) }
+    }
+
+    /** Stops using the folder (the files in it stay). */
+    fun stop() {
+        job?.cancel(); watcher?.cancel()
+        tree?.let(::release)
+        tree = null; folderName = ""; lastSync = null; error = null; devices = null; seen = null
+        prefs.edit().remove("tree").remove("name").remove("lastSync").apply()
+    }
+
+    fun changeAuto(value: Boolean) { auto = value; prefs.edit().putBoolean("auto", value).apply(); watch() }
+    fun changeHistory(value: Boolean) { history = value; prefs.edit().putBoolean("history", value).apply(); syncNow() }
+    fun changeSettings(value: Boolean) { settings = value; prefs.edit().putBoolean("settings", value).apply(); syncNow() }
+
+    private fun unreachable() = L10n.string("The folder can't be opened. Choose it again.")
+
+    fun syncNow(): Job? {
+        val tree = tree ?: return null
+        if (job?.isActive == true) return job
+        job = AppScope.launch {
+            syncing = true
+            try { SyncLock.withLock { sync(TreeFiles(appContext, tree)) } }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                com.atlanyuey.aenht.shared.app.Diagnostics.log("folder", e.javaClass.simpleName)
+                error = unreachable()
+            } finally { syncing = false }
+        }
+        return job
+    }
+
+    private suspend fun sync(files: TreeFiles) {
+        HistoryStore.flush()
+        val name = FolderSync.fileName(device)
+        val (own, others) = withContext(Dispatchers.IO) { files.list().partition { it.name == name } }
+        val (ownText, texts) = withContext(Dispatchers.IO) { own.firstOrNull()?.let(files::read) to others.map { it to files.read(it) } }
+        val result = engine.sync(
+            ownText, texts.mapNotNull { it.second }, Build.MODEL ?: "Android",
+            history, if (settings) AppSettings.toJson() else null, AppSettings.changedAt,
+        )
+        if (result.historyChanged > 0) HistoryStore.reloadFromDatabase()
+        result.settings?.let { runCatching { AppSettings.applyJson(it, changedAt = result.settingsChangedAt) } }
+        devices = result.devices
+        result.content?.let { withContext(Dispatchers.IO) { files.write(own.firstOrNull(), name, it) } }
+        seen = signature(texts.filter { it.second != null }.map { it.first })
+        error = if (result.newerFiles > 0) L10n.string("Another device uses a newer version of AENHT. Update the app to sync with it.") else null
+        val now = System.currentTimeMillis()
+        lastSync = now
+        prefs.edit().putLong("lastSync", now).apply()
+    }
+
+    private fun signature(files: List<TreeFiles.File>) = files.map { Triple(it.name, it.modified, it.size) }.toSet()
+
+    /** While the app is open: syncs at once, then whenever another device's file changes. */
+    private fun watch() {
+        watcher?.cancel()
+        val tree = tree ?: return
+        if (!auto) return
+        watcher = AppScope.launch {
+            syncNow()?.join()
+            while (isActive) {
+                delay(WATCH_MILLIS)
+                val name = FolderSync.fileName(device)
+                val now = withContext(Dispatchers.IO) {
+                    runCatching { signature(TreeFiles(appContext, tree).list().filter { it.name != name }) }.getOrNull()
+                }
+                if (now != null && now != seen) syncNow()?.join()
+            }
+        }
+    }
+
+    private const val WATCH_MILLIS = 30_000L
+}

@@ -671,3 +671,17 @@
 "Reader Settings goes on the left and Auto Read on the right, each in its own bubble beside the bar. Auto Read Button Side swaps them, or has them follow your hand (one alone goes on the side you tapped to show the controls). Reader Settings is also in the menu at the top right." = "閱讀設定在左，自動閱讀在右，各自一個氣泡放在進度列兩側。「自動閱讀按鈕位置」可以把兩者對調，或改成跟隨手的位置（只開一個時放在點出控制列的那一側）。右上角的選單裡也有閱讀設定。";
 "Keep Auto Read Button on Screen: when the controls hide, it stays in the bottom corner on its side." = "自動閱讀按鈕常駐顯示：控制列隱藏後，按鈕留在它那一側的右下角（或左下角）。";
 "Button Placement: beside the bar (three bubbles in a row), above it, or in it. Automatic puts them beside it on a tablet and above it on a phone, where the slider needs the room; on a phone beside or in the bar, the pages left aren't shown." = "按鈕位置：欄兩側（三個氣泡排成一行）、欄上方或欄內。「自動」在平板上放在欄兩側，在手機上放在欄上方（給進度條留出空間）；手機上選欄兩側或欄內時，不顯示剩餘頁數。";
+"Sync Folder" = "同步資料夾";
+"Folder" = "資料夾";
+"Choose Folder" = "選擇資料夾";
+"Change Folder" = "更換資料夾";
+"Sync Content" = "同步內容";
+"Reading History and Progress" = "閱讀歷史和進度";
+"Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "透過幾台裝置共用的資料夾同步閱讀歷史和進度，例如 iCloud 雲碟裡的資料夾，或同步軟體管理的資料夾。在每台裝置上選擇同一個資料夾。";
+"Anyone who can open the folder can see the reading history in it." = "能開啟這個資料夾的人，都能看到裡面的閱讀歷史。";
+"The folder can't be opened. Choose it again." = "無法開啟這個資料夾，請重新選擇。";
+"Another device uses a newer version of AENHT. Update the app to sync with it." = "另一台裝置上的 AENHT 版本較新，請更新 App 後再與它同步。";
+"Automatically: while the app is open and when it goes to the background." = "自動同步：App 開啟期間，以及切到背景時。";
+"Stop Using This Folder" = "停用這個資料夾";
+"Other Devices" = "其他裝置";
+"None yet. Choose the same folder on another device; it can take a moment to show here." = "還沒有。在另一台裝置上選擇同一個資料夾，稍等片刻就會顯示在這裡。";

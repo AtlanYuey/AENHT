@@ -66,6 +66,7 @@ struct MoreOverview: View {
     @Environment(DownloadManager.self) private var downloads
     @State private var favorites = FavoritesStore.shared
     @State private var webDav = WebDavService.shared
+    @State private var folder = FolderSyncService.shared
     @State private var iCloud = SettingsSync.shared
     @State private var usage: Int64?
     @Query private var history: [HistoryEntry]
@@ -121,6 +122,9 @@ struct MoreOverview: View {
                 entry(.webDav) {
                     LabeledContent("WebDAV Sync", value: webDavStatus)
                 }
+                entry(.folder) {
+                    LabeledContent("Sync Folder", value: folderStatus)
+                }
             }
 
             Section {
@@ -174,6 +178,10 @@ struct MoreOverview: View {
 
     private var webDavStatus: String {
         webDav.isConfigured ? (webDav.error ?? synced(webDav.lastSync)) : String(localized: "Not set up")
+    }
+
+    private var folderStatus: String {
+        folder.isConfigured ? (folder.error ?? synced(folder.lastSync)) : String(localized: "Not set up")
     }
 
     private var version: String {

@@ -35,6 +35,7 @@ class HistoryRepository internal constructor(private val db: AenhtDatabase, priv
         category: String = "",
     ): HistoryRecord {
         val previous = db.history().get(key.storageKey)
+        val time = now()
         val record = HistoryRecord(
             key = key.storageKey,
             site = key.site.key,
@@ -47,11 +48,12 @@ class HistoryRepository internal constructor(private val db: AenhtDatabase, priv
             thumbHeight = if (thumbHeight > 0) thumbHeight else previous?.thumbHeight ?: 0,
             numPages = if (numPages > 0) numPages else previous?.numPages ?: 0,
             lastPage = page ?: previous?.lastPage ?: 0,
-            readAt = now(),
+            readAt = time,
             tagIds = tagIds.takeIf { it.isNotEmpty() }?.joinToString(",") ?: previous?.tagIds ?: "",
             rating = if (rating > 0) rating else previous?.rating ?: 0.0,
             language = language.ifEmpty { previous?.language ?: "" },
             category = category.ifEmpty { previous?.category ?: "" },
+            pageAt = if (page != null) time else previous?.pageReadAt ?: 0,
         )
         db.history().upsert(record)
         return record
@@ -59,17 +61,18 @@ class HistoryRepository internal constructor(private val db: AenhtDatabase, priv
 
     /**
      * Copies history kept elsewhere (the iOS app's own store) in, before a
-     * WebDAV sync: a record replaces the one here only when it was read later.
+     * sync, merged with the ones here.
      */
     @Throws(CancellationException::class)
     suspend fun put(records: List<HistoryRecord>) {
         for (record in records) {
             val mine = db.history().get(record.key)
-            if (mine == null || record.readAt > mine.readAt) db.history().upsert(record)
+            val merged = mine?.mergedWith(record) ?: record
+            if (merged != mine) db.history().upsert(merged)
         }
     }
 
-    /** Deletes by storage key ("nh:1", "eh:2:token"), remembering it for WebDAV sync. */
+    /** Deletes by storage key ("nh:1", "eh:2:token"), remembering it for sync. */
     @Throws(CancellationException::class)
     suspend fun delete(storageKey: String) {
         db.useWriterConnection { writer -> writer.immediateTransaction {
