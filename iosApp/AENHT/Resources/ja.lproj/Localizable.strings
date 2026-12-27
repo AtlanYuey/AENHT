@@ -676,7 +676,6 @@
 "Choose Folder" = "フォルダを選択";
 "Change Folder" = "フォルダを変更";
 "Sync Content" = "同期する内容";
-"Reading History and Progress" = "閲覧履歴と進み具合";
 "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "iCloud Drive のフォルダや同期アプリのフォルダなど、デバイス間で共有するフォルダを通じて閲覧履歴と進み具合を同期します。各デバイスで同じフォルダを選んでください。";
 "The folder can't be opened. Choose it again." = "フォルダを開けません。もう一度選んでください。";
 "Another device uses a newer version of AENHT. Update the app to sync with it." = "別のデバイスの AENHT のほうが新しいバージョンです。アプリを更新すると同期できます。";
@@ -704,3 +703,11 @@
 "TTF, OTF or TTC files. Choose all the weights of a font together; a variable font has them in one file." = "TTF、OTF、TTC ファイルに対応。複数のウェイトがあるときはまとめて選べます。バリアブルフォントは 1 ファイルで済みます。";
 "The font couldn't be downloaded. Check the network and try again." = "フォントをダウンロードできませんでした。ネットワークを確認してもう一度お試しください。";
 "This file isn't a font that can be used." = "このファイルは使用できるフォントではありません。";
+"Favorite Artists" = "お気に入りの作者";
+"Add to Favorite Artists" = "作者をお気に入りに追加";
+"Remove from Favorite Artists" = "作者をお気に入りから削除";
+"No Favorite Artists" = "お気に入りの作者はまだいません";
+"Tap the heart in an artist's list of galleries, or touch and hold an artist or group on a gallery's page." = "作者の作品一覧でハートをタップするか、作品ページで作者やサークルを長押しします。";
+"Artist" = "作者";
+"Group" = "サークル";
+"Reading History, Progress and Favorite Artists" = "閲覧履歴、進み具合、お気に入りの作者";

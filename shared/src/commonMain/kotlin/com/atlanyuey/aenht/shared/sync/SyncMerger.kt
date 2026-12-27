@@ -1,6 +1,7 @@
 package com.atlanyuey.aenht.shared.sync
 
 import com.atlanyuey.aenht.shared.db.AenhtDatabase
+import com.atlanyuey.aenht.shared.db.FavoriteArtist
 import com.atlanyuey.aenht.shared.db.FavoriteRecord
 import com.atlanyuey.aenht.shared.db.HistoryRecord
 import com.atlanyuey.aenht.shared.db.Tombstone
@@ -18,6 +19,7 @@ internal data class SyncFile(
     val history: List<HistoryRecord> = emptyList(),
     val favorites: List<FavoriteRecord> = emptyList(),
     val tombstones: List<Tombstone> = emptyList(),
+    val artists: List<FavoriteArtist> = emptyList(),
 ) {
     companion object {
         /** The newest file format this version reads and writes. */
@@ -62,6 +64,12 @@ internal class SyncMerger(private val db: AenhtDatabase, private val now: () -> 
             f.site !in sitesHere && (removedFavorites[f.key] ?: 0L) < f.favoritedAt
         }
         if (added.isNotEmpty()) favorites.upsert(added)
+
+        val removedArtists = tombstones.filter { it.kind == Tombstone.ARTIST }.associate { it.key to it.deletedAt }
+        val artists = db.artists()
+        val known = artists.all().associateBy { it.key }
+        known.values.filter { (removedArtists[it.key] ?: 0L) >= it.addedAt }.forEach { artists.delete(it.key) }
+        artists.upsert(remote.artists.filter { it.addedAt > maxOf(removedArtists[it.key] ?: 0L, known[it.key]?.addedAt ?: 0L) })
         return Merged(historyChanged, added.size)
     }
 

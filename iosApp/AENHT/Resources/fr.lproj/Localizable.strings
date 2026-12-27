@@ -676,7 +676,6 @@
 "Choose Folder" = "Choisir un dossier";
 "Change Folder" = "Changer de dossier";
 "Sync Content" = "Contenu synchronisé";
-"Reading History and Progress" = "Historique et progression de lecture";
 "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "Synchronise l’historique et la progression de lecture par un dossier que vos appareils partagent, par exemple dans iCloud Drive ou celui d’une app de synchronisation. Choisissez le même dossier sur chaque appareil.";
 "The folder can't be opened. Choose it again." = "Impossible d’ouvrir le dossier. Choisissez-le à nouveau.";
 "Another device uses a newer version of AENHT. Update the app to sync with it." = "Un autre appareil utilise une version plus récente d’AENHT. Mettez l’app à jour pour synchroniser avec lui.";
@@ -704,3 +703,11 @@
 "TTF, OTF or TTC files. Choose all the weights of a font together; a variable font has them in one file." = "Fichiers TTF, OTF ou TTC. Choisissez ensemble toutes les graisses d’une police ; une police variable les réunit en un seul fichier.";
 "The font couldn't be downloaded. Check the network and try again." = "Impossible de télécharger la police. Vérifiez le réseau et réessayez.";
 "This file isn't a font that can be used." = "Ce fichier n’est pas une police utilisable.";
+"Favorite Artists" = "Artistes favoris";
+"Add to Favorite Artists" = "Ajouter aux artistes favoris";
+"Remove from Favorite Artists" = "Retirer des artistes favoris";
+"No Favorite Artists" = "Aucun artiste favori";
+"Tap the heart in an artist's list of galleries, or touch and hold an artist or group on a gallery's page." = "Touchez le cœur dans la liste des galeries d’un artiste, ou maintenez le doigt sur un artiste ou un groupe sur la page d’une galerie.";
+"Artist" = "Artiste";
+"Group" = "Groupe";
+"Reading History, Progress and Favorite Artists" = "Historique, progression et artistes favoris";

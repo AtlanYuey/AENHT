@@ -219,6 +219,7 @@ The app switcher can blur images only, blur images and text, blur the whole app,
 
 - Account favorites are copied locally and combined by favorite time for offline browsing. nhentai supplies no favorite timestamps: the initial order is preserved, and newly discovered favorites receive timestamps afterward.
 - Filter favorites by site or E-Hentai's ten folders, choose which folders appear under All, and search favorites. Favorite/unfavorite actions roll back if the request fails. Favorites reload when their tab is opened (unless scrolled down). Select several to remove them, on the site too.
+- Favorite artists and groups: tap the heart in their list of galleries, or touch and hold the tag on a gallery's page. **Favorites › Favorite Artists** (tap the title) lists them for both sites, without logging in; they sync with the reading history.
 - Combined history is grouped by date, with site filters, search, reading progress, and multi-select deletion.
 - Downloads from both sites are grouped by status, with multi-selection, pause, resume, deletion, and CBZ export through sharing or the file/download folder.
 - Configure concurrent galleries/pages, retries, page delays, and original-image downloading. History and downloads offer card and list layouts.

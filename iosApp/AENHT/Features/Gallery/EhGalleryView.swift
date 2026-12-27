@@ -501,7 +501,8 @@ struct EhGalleryView: View {
                         .padding(.horizontal)
                     TagRow(items: Bridge.shared.tags(detail: detail, namespace: namespace).map { tag in
                         let name = tagStore.displayName(tag.name, type: namespace)
-                        return TagRowItem(id: tag.full, name: name, route: EhSearchRoute(query: tag.query, title: name), copy: tag.full)
+                        return TagRowItem(id: tag.full, name: name, route: EhSearchRoute(query: tag.query, title: name), copy: tag.full,
+                                           artist: ArtistStore.key(namespace, tag.name), site: .ehentai)
                     })
                 }
             }
@@ -774,6 +775,7 @@ struct EhListView: View {
         SearchResults(query: route.query, site: $site)
             .navigationTitle(route.title)
             .navigationBarTitleDisplayMode(.inline)
+            .artistHeart(query: route.query, site: site)
     }
 }
 

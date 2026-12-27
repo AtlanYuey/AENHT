@@ -676,7 +676,6 @@
 "Choose Folder" = "Escolher pasta";
 "Change Folder" = "Trocar pasta";
 "Sync Content" = "O que sincronizar";
-"Reading History and Progress" = "Histórico e progresso de leitura";
 "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "Sincroniza o histórico e o progresso de leitura por uma pasta que seus aparelhos compartilham, por exemplo no iCloud Drive ou a de um app de sincronização. Escolha a mesma pasta em cada aparelho.";
 "The folder can't be opened. Choose it again." = "Não foi possível abrir a pasta. Escolha-a de novo.";
 "Another device uses a newer version of AENHT. Update the app to sync with it." = "Outro aparelho usa uma versão mais nova do AENHT. Atualize o app para sincronizar com ele.";
@@ -704,3 +703,11 @@
 "TTF, OTF or TTC files. Choose all the weights of a font together; a variable font has them in one file." = "Arquivos TTF, OTF ou TTC. Escolha juntos todos os pesos de uma fonte; uma fonte variável tem todos em um só arquivo.";
 "The font couldn't be downloaded. Check the network and try again." = "Não foi possível baixar a fonte. Verifique a rede e tente de novo.";
 "This file isn't a font that can be used." = "Este arquivo não é uma fonte que possa ser usada.";
+"Favorite Artists" = "Artistas favoritos";
+"Add to Favorite Artists" = "Adicionar aos artistas favoritos";
+"Remove from Favorite Artists" = "Remover dos artistas favoritos";
+"No Favorite Artists" = "Nenhum artista favorito";
+"Tap the heart in an artist's list of galleries, or touch and hold an artist or group on a gallery's page." = "Toque no coração na lista de galerias de um artista ou mantenha pressionado um artista ou grupo na página de uma galeria.";
+"Artist" = "Artista";
+"Group" = "Grupo";
+"Reading History, Progress and Favorite Artists" = "Histórico, progresso e artistas favoritos";

@@ -8,6 +8,7 @@ struct FavoritesView: View {
     @Environment(UserSession.self) private var session
     @Environment(EhSession.self) private var ehSession
     @Environment(AppSettings.self) private var settings
+    @Environment(\.openArtists) private var openArtists
     @State private var site: SiteKind? = AppSettings.shared.site(AppSettings.shared.favoritesSite)
     @State private var ehFolder: Int?
     @State private var nhFeed: GalleryFeed
@@ -276,6 +277,8 @@ struct FavoritesView: View {
                 Divider()
                 Button("E-Hentai Folders Shown in All", systemImage: "folder") { pickFolders = true }
             }
+            Divider()
+            Button("Favorite Artists", systemImage: "person") { openArtists?() }
     }
 
     private var subtitle: String {

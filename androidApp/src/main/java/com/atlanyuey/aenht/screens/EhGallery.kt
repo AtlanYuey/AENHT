@@ -598,7 +598,11 @@ class EhGalleryScreen(private val gid: Long, private val token: String, private 
                         style = Type.subheadline.copy(fontWeight = FontWeight.SemiBold),
                         color = AppTheme.colors.secondaryLabel,
                     )
-                    TagRow(tags.map { it to TagStore.displayName(it.name, it.namespace) }) { tag: EhTag ->
+                    TagRow(
+                        tags.map { it to TagStore.displayName(it.name, it.namespace) },
+                        artist = { com.atlanyuey.aenht.core.ArtistStore.key(it.namespace, it.name) },
+                        site = com.atlanyuey.aenht.shared.site.Site.EHENTAI,
+                    ) { tag: EhTag ->
                         // The same results page as nhentai's tag searches, on E-Hentai first.
                         navigator.push(SearchResultsScreen(tag.query, TagStore.displayName(tag.name, tag.namespace), com.atlanyuey.aenht.shared.site.Site.EHENTAI))
                     }

@@ -676,7 +676,6 @@
 "Choose Folder" = "Chọn thư mục";
 "Change Folder" = "Đổi thư mục";
 "Sync Content" = "Nội dung đồng bộ";
-"Reading History and Progress" = "Lịch sử và tiến độ đọc";
 "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "Đồng bộ lịch sử và tiến độ đọc qua một thư mục mà các thiết bị của bạn dùng chung, ví dụ trong iCloud Drive hoặc thư mục của một ứng dụng đồng bộ. Hãy chọn cùng một thư mục trên mỗi thiết bị.";
 "The folder can't be opened. Choose it again." = "Không mở được thư mục. Hãy chọn lại.";
 "Another device uses a newer version of AENHT. Update the app to sync with it." = "Một thiết bị khác dùng phiên bản AENHT mới hơn. Hãy cập nhật ứng dụng để đồng bộ.";
@@ -704,3 +703,11 @@
 "TTF, OTF or TTC files. Choose all the weights of a font together; a variable font has them in one file." = "Tệp TTF, OTF hoặc TTC. Hãy chọn cùng lúc mọi độ đậm của phông chữ; phông chữ biến thiên chứa tất cả trong một tệp.";
 "The font couldn't be downloaded. Check the network and try again." = "Không tải được phông chữ. Hãy kiểm tra mạng rồi thử lại.";
 "This file isn't a font that can be used." = "Tệp này không phải là phông chữ dùng được.";
+"Favorite Artists" = "Tác giả yêu thích";
+"Add to Favorite Artists" = "Thêm vào tác giả yêu thích";
+"Remove from Favorite Artists" = "Xóa khỏi tác giả yêu thích";
+"No Favorite Artists" = "Chưa có tác giả yêu thích";
+"Tap the heart in an artist's list of galleries, or touch and hold an artist or group on a gallery's page." = "Chạm vào trái tim trong danh sách tác phẩm của tác giả, hoặc nhấn giữ tác giả hay nhóm trên trang tác phẩm.";
+"Artist" = "Tác giả";
+"Group" = "Nhóm";
+"Reading History, Progress and Favorite Artists" = "Lịch sử, tiến độ và tác giả yêu thích";

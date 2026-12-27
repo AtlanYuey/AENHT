@@ -676,7 +676,6 @@
 "Choose Folder" = "Pilih Folder";
 "Change Folder" = "Ganti Folder";
 "Sync Content" = "Yang Disinkronkan";
-"Reading History and Progress" = "Riwayat dan Progres Baca";
 "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "Menyinkronkan riwayat dan progres baca lewat folder yang dipakai bersama perangkat Anda, misalnya di iCloud Drive atau folder aplikasi sinkronisasi. Pilih folder yang sama di setiap perangkat.";
 "The folder can't be opened. Choose it again." = "Folder tidak bisa dibuka. Pilih lagi.";
 "Another device uses a newer version of AENHT. Update the app to sync with it." = "Perangkat lain memakai versi AENHT yang lebih baru. Perbarui aplikasi untuk menyinkronkan.";
@@ -704,3 +703,11 @@
 "TTF, OTF or TTC files. Choose all the weights of a font together; a variable font has them in one file." = "File TTF, OTF, atau TTC. Pilih semua ketebalan satu font sekaligus; font variabel memuat semuanya dalam satu file.";
 "The font couldn't be downloaded. Check the network and try again." = "Font tidak bisa diunduh. Periksa jaringan lalu coba lagi.";
 "This file isn't a font that can be used." = "File ini bukan font yang bisa digunakan.";
+"Favorite Artists" = "Artis Favorit";
+"Add to Favorite Artists" = "Tambahkan ke Artis Favorit";
+"Remove from Favorite Artists" = "Hapus dari Artis Favorit";
+"No Favorite Artists" = "Belum Ada Artis Favorit";
+"Tap the heart in an artist's list of galleries, or touch and hold an artist or group on a gallery's page." = "Ketuk ikon hati di daftar galeri artis, atau tekan lama artis atau grup di halaman galeri.";
+"Artist" = "Artis";
+"Group" = "Grup";
+"Reading History, Progress and Favorite Artists" = "Riwayat, Progres, dan Artis Favorit";

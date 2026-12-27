@@ -35,7 +35,7 @@ class FolderSyncScreen : Screen() {
             }
             if (service.isConfigured) {
                 section("Sync Content") {
-                    ToggleRow(tr("Reading History and Progress"), service.history, { service.changeHistory(it) })
+                    ToggleRow(tr("Reading History, Progress and Favorite Artists"), service.history, { service.changeHistory(it) })
                     ToggleRow(tr("Settings"), service.settings, { service.changeSettings(it) }, last = true)
                 }
                 section("Password", footer = {

@@ -64,9 +64,9 @@ class FolderSync internal constructor(private val db: AenhtDatabase, private val
         if (history) {
             val merger = SyncMerger(db, now)
             // Deletions first, from every device: one's old copy must not undo another's.
-            val deletions = used.flatMap { it.tombstones }.filter { it.kind == Tombstone.HISTORY }
+            val deletions = used.flatMap { it.tombstones }.filter { it.kind in KINDS }
             historyChanged += merger.merge(SyncFile(tombstones = deletions)).historyChanged
-            for (file in used) historyChanged += merger.merge(SyncFile(history = file.history)).historyChanged
+            for (file in used) historyChanged += merger.merge(SyncFile(history = file.history, artists = file.artists)).historyChanged
         }
 
         val mine = settings?.let { text -> runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull() }
@@ -79,7 +79,8 @@ class FolderSync internal constructor(private val db: AenhtDatabase, private val
             settings = newest?.settings ?: mine,
             settingsChangedAt = if (settings == null) 0 else newest?.settingsChangedAt ?: settingsChangedAt,
             history = if (history) db.history().all() else emptyList(),
-            tombstones = if (history) db.tombstones().all().filter { it.kind == Tombstone.HISTORY } else emptyList(),
+            tombstones = if (history) db.tombstones().all().filter { it.kind in KINDS } else emptyList(),
+            artists = if (history) db.artists().all() else emptyList(),
         )
         // Written again when something changed, or now and then to show the device is in use.
         val same = previous != null && previous.copy(updatedAt = file.updatedAt) == file && file.updatedAt - previous.updatedAt < REFRESH_DAYS * DAY
@@ -96,6 +97,7 @@ class FolderSync internal constructor(private val db: AenhtDatabase, private val
     companion object {
         private const val DAY = 86_400_000L
         private const val REFRESH_DAYS = 7
+        private val KINDS = setOf(Tombstone.HISTORY, Tombstone.ARTIST)
 
         private const val PREFIX = "sync-"
         private const val SUFFIX = ".bin"

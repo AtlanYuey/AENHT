@@ -676,7 +676,6 @@
  "Choose Folder",
  "Change Folder",
  "Sync Content",
- "Reading History and Progress",
  "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device.",
  "The folder can't be opened. Choose it again.",
  "Another device uses a newer version of AENHT. Update the app to sync with it.",
@@ -703,5 +702,13 @@
  "Import Font Files",
  "TTF, OTF or TTC files. Choose all the weights of a font together; a variable font has them in one file.",
  "The font couldn't be downloaded. Check the network and try again.",
- "This file isn't a font that can be used."
+ "This file isn't a font that can be used.",
+ "Favorite Artists",
+ "Add to Favorite Artists",
+ "Remove from Favorite Artists",
+ "No Favorite Artists",
+ "Tap the heart in an artist's list of galleries, or touch and hold an artist or group on a gallery's page.",
+ "Artist",
+ "Group",
+ "Reading History, Progress and Favorite Artists"
 ]

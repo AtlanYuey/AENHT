@@ -277,6 +277,7 @@ struct SearchResultsView: View {
         SearchResults(query: route.query, site: $site)
             .navigationTitle(route.title ?? route.query)
             .navigationBarTitleDisplayMode(.inline)
+            .artistHeart(query: route.query, site: site)
     }
 }
 

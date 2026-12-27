@@ -21,7 +21,7 @@ struct FolderSyncSettingsView: View {
 
             if service.isConfigured {
                 Section("Sync Content") {
-                    Toggle("Reading History and Progress", isOn: $service.history)
+                    Toggle("Reading History, Progress and Favorite Artists", isOn: $service.history)
                     Toggle("Settings", isOn: $service.settings)
                 }
                 Section {

@@ -14,6 +14,7 @@ import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
 import androidx.room.Upsert
 import androidx.sqlite.SQLiteDriver
+import com.atlanyuey.aenht.shared.eh.EhTag
 import com.atlanyuey.aenht.shared.site.GalleryKey
 import com.atlanyuey.aenht.shared.site.Site
 import kotlinx.coroutines.Dispatchers
@@ -113,6 +114,41 @@ data class FavoriteRecord(
     @ColumnInfo(defaultValue = "") val category: String = "",
 )
 
+/**
+ * An artist or group the user favorited, one for both sites: [key] is
+ * "artist:name" or "group:name"; [site] is where it was added.
+ */
+@Serializable
+@Entity(tableName = "favorite_artists")
+data class FavoriteArtist(
+    @androidx.room.PrimaryKey val key: String,
+    val site: String,
+    /** Epoch milliseconds. */
+    val addedAt: Long,
+) {
+    /** "artist" or "group". */
+    val namespace: String get() = key.substringBefore(':')
+    val name: String get() = key.substringAfter(':')
+
+    /** The search for this artist's galleries on [site]. */
+    fun query(site: Site): String = if (site == Site.EHENTAI) EhTag(namespace, name).query else "$namespace:\"$name\""
+}
+
+@Dao
+interface FavoriteArtistDao {
+    @Query("SELECT * FROM favorite_artists ORDER BY addedAt DESC")
+    fun observeAll(): Flow<List<FavoriteArtist>>
+
+    @Query("SELECT * FROM favorite_artists ORDER BY addedAt DESC")
+    suspend fun all(): List<FavoriteArtist>
+
+    @Upsert
+    suspend fun upsert(records: List<FavoriteArtist>)
+
+    @Query("DELETE FROM favorite_artists WHERE `key` = :key")
+    suspend fun delete(key: String)
+}
+
 @Dao
 interface HistoryDao {
     @Query("SELECT * FROM history ORDER BY readAt DESC")
@@ -173,7 +209,7 @@ interface FavoriteDao {
 /**
  * Something deleted on this device, so that WebDAV sync doesn't bring it
  * back from another device: [kind] "history" (a gallery's history entry;
- * [key] "*" for clearing all) or "favorite" (a local favorite).
+ * [key] "*" for clearing all), "favorite" (a local favorite) or "artist".
  */
 @Serializable
 @Entity(tableName = "sync_tombstones", primaryKeys = ["kind", "key"])
@@ -181,6 +217,7 @@ data class Tombstone(val kind: String, val key: String, val deletedAt: Long) {
     companion object {
         const val HISTORY = "history"
         const val FAVORITE = "favorite"
+        const val ARTIST = "artist"
         const val ALL = "*"
     }
 }
@@ -198,10 +235,10 @@ interface TombstoneDao {
 }
 
 @Database(
-    entities = [HistoryRecord::class, SearchHistoryRecord::class, FavoriteRecord::class, Tombstone::class],
-    version = 5,
+    entities = [HistoryRecord::class, SearchHistoryRecord::class, FavoriteRecord::class, Tombstone::class, FavoriteArtist::class],
+    version = 6,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
-        AutoMigration(from = 4, to = 5)],
+        AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6)],
 )
 @ConstructedBy(AenhtDatabaseConstructor::class)
 abstract class AenhtDatabase : RoomDatabase() {
@@ -209,6 +246,7 @@ abstract class AenhtDatabase : RoomDatabase() {
     abstract fun searchHistory(): SearchHistoryDao
     abstract fun favorites(): FavoriteDao
     abstract fun tombstones(): TombstoneDao
+    abstract fun artists(): FavoriteArtistDao
 
     companion object {
         const val FILE_NAME = "aenht.db"

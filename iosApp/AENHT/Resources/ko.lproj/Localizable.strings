@@ -676,7 +676,6 @@
 "Choose Folder" = "폴더 선택";
 "Change Folder" = "폴더 변경";
 "Sync Content" = "동기화 항목";
-"Reading History and Progress" = "읽기 기록과 진행 상황";
 "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "iCloud Drive의 폴더나 동기화 앱이 관리하는 폴더처럼 기기들이 함께 쓰는 폴더로 읽기 기록과 진행 상황을 동기화합니다. 각 기기에서 같은 폴더를 선택하세요.";
 "The folder can't be opened. Choose it again." = "폴더를 열 수 없습니다. 다시 선택하세요.";
 "Another device uses a newer version of AENHT. Update the app to sync with it." = "다른 기기의 AENHT 버전이 더 최신입니다. 앱을 업데이트하면 동기화할 수 있습니다.";
@@ -704,3 +703,11 @@
 "TTF, OTF or TTC files. Choose all the weights of a font together; a variable font has them in one file." = "TTF, OTF, TTC 파일을 지원합니다. 굵기가 여러 개면 함께 선택하세요. 가변 서체는 파일 하나면 됩니다.";
 "The font couldn't be downloaded. Check the network and try again." = "서체를 다운로드하지 못했습니다. 네트워크를 확인하고 다시 시도하세요.";
 "This file isn't a font that can be used." = "사용할 수 있는 서체 파일이 아닙니다.";
+"Favorite Artists" = "즐겨찾는 작가";
+"Add to Favorite Artists" = "작가 즐겨찾기에 추가";
+"Remove from Favorite Artists" = "작가 즐겨찾기에서 제거";
+"No Favorite Artists" = "즐겨찾는 작가가 없습니다";
+"Tap the heart in an artist's list of galleries, or touch and hold an artist or group on a gallery's page." = "작가의 작품 목록에서 하트를 탭하거나 작품 페이지에서 작가나 그룹을 길게 누르세요.";
+"Artist" = "작가";
+"Group" = "그룹";
+"Reading History, Progress and Favorite Artists" = "읽기 기록, 진행 상황, 즐겨찾는 작가";

@@ -556,7 +556,8 @@ private struct TagsSection: View {
                             .padding(.horizontal)
                         TagRow(items: detail.tags(in: group).map { tag in
                             TagRowItem(id: "\(tag.id)", name: tagStore.displayName(tag.name, type: tag.type), count: tag.count,
-                                       route: SearchRoute(query: tag.query, title: tag.name), copy: tag.name)
+                                       route: SearchRoute(query: tag.query, title: tag.name), copy: tag.name,
+                                       artist: ArtistStore.key(tag.type, tag.name))
                         })
                     }
                 }
@@ -574,6 +575,9 @@ struct TagRowItem<Route: Hashable>: Identifiable {
     let route: Route
     /// What Copy puts on the clipboard.
     let copy: String
+    /// An artist's or group's key: it can be favorited.
+    var artist: String? = nil
+    var site: SiteKind = .nhentai
 }
 
 /// One line of tags that scrolls sideways. When they don't fit, a button at
@@ -649,11 +653,12 @@ struct TagRow<Route: Hashable>: View {
     private var chips: some View {
         ForEach(Array(items.enumerated()), id: \.offset) { index, item in
             NavigationLink(value: item.route) {
-                TagChip(name: item.name, count: item.count)
+                TagChip(name: item.name, count: item.count, favorite: item.artist.map(ArtistStore.shared.contains) ?? false)
                     .privacyText()
             }
             .buttonStyle(.plain)
             .contextMenu {
+                if let artist = item.artist { ArtistFavoriteButton(key: artist, site: item.site) }
                 Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = item.copy }
             }
             .matchedGeometryEffect(id: index, in: namespace)
@@ -664,9 +669,12 @@ struct TagRow<Route: Hashable>: View {
 struct TagChip: View {
     let name: String
     var count: Int? = nil
+    /// A favorite artist or group.
+    var favorite = false
 
     var body: some View {
         HStack(spacing: 5) {
+            if favorite { Image(systemName: "heart.fill").font(.caption).foregroundStyle(.pink) }
             Text(name)
                 .font(.subheadline)
             if let count, count > 0 {

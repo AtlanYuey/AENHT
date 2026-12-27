@@ -676,7 +676,6 @@
 "Choose Folder" = "選擇資料夾";
 "Change Folder" = "更換資料夾";
 "Sync Content" = "同步內容";
-"Reading History and Progress" = "閱讀歷史和進度";
 "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "透過幾台裝置共用的資料夾同步閱讀歷史和進度，例如 iCloud 雲碟裡的資料夾，或同步軟體管理的資料夾。在每台裝置上選擇同一個資料夾。";
 "The folder can't be opened. Choose it again." = "無法開啟這個資料夾，請重新選擇。";
 "Another device uses a newer version of AENHT. Update the app to sync with it." = "另一台裝置上的 AENHT 版本較新，請更新 App 後再與它同步。";
@@ -704,3 +703,11 @@
 "TTF, OTF or TTC files. Choose all the weights of a font together; a variable font has them in one file." = "支援 TTF、OTF、TTC 檔案。一套字體有多個字重時可以一起選；可變字體只要一個檔案。";
 "The font couldn't be downloaded. Check the network and try again." = "字體下載失敗。請檢查網路後再試。";
 "This file isn't a font that can be used." = "這個檔案不是可用的字體。";
+"Favorite Artists" = "收藏的作者";
+"Add to Favorite Artists" = "收藏作者";
+"Remove from Favorite Artists" = "取消收藏作者";
+"No Favorite Artists" = "還沒有收藏作者";
+"Tap the heart in an artist's list of galleries, or touch and hold an artist or group on a gallery's page." = "在作者的作品列表裡點心形，或在作品頁長按作者、團體。";
+"Artist" = "作者";
+"Group" = "團體";
+"Reading History, Progress and Favorite Artists" = "閱讀記錄、進度和收藏的作者";

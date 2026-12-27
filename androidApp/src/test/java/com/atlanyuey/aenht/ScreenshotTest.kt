@@ -55,6 +55,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 
 /** Renders the main screens with sample data (no network) to build/screens/. */
@@ -608,6 +609,37 @@ class ScreenshotTest {
         val tabs = Tabs()
         tabs.home.push(com.atlanyuey.aenht.screens.SearchResultsScreen("500001", null))
         shoot("20_search_number", tabs)
+    }
+
+    /** The heart over an artist's galleries adds the artist; Favorites' title menu lists them. */
+    @Test fun favoriteArtists() {
+        val store = com.atlanyuey.aenht.core.ArtistStore
+        fun settled(count: Int) {
+            val end = System.currentTimeMillis() + 5_000
+            while (store.artists.size != count && System.currentTimeMillis() < end) { Thread.sleep(20); compose.mainClock.advanceTimeBy(50) }
+            assertEquals(count, store.artists.size)
+            compose.waitForIdle()
+        }
+        store.artists.forEach { store.toggle(it.key, com.atlanyuey.aenht.shared.site.Site.NHENTAI) }
+        settled(0)
+        store.toggle("group:sample circle", com.atlanyuey.aenht.shared.site.Site.EHENTAI)
+        settled(1)
+        val tabs = Tabs()
+        tabs.home.push(com.atlanyuey.aenht.screens.SearchResultsScreen("artist:\"sample\"", "sample"))
+        shoot("83_artist_results", tabs)
+        compose.onNodeWithContentDescription("Add to Favorite Artists").performClick()
+        settled(2)
+        compose.onNodeWithContentDescription("Remove from Favorite Artists").assertExists()
+        compose.onRoot().captureRoboImage("build/screens/83_artist_results.png")
+        assertEquals(listOf("artist:sample", "group:sample circle"), store.artists.map { it.key })
+        compose.onAllNodesWithText("Favorites")[0].performClick()
+        compose.mainClock.advanceTimeBy(1000); compose.waitForIdle()
+        tabs.favorites.push(com.atlanyuey.aenht.screens.ArtistsScreen())
+        compose.mainClock.advanceTimeBy(1500); compose.waitForIdle()
+        compose.onNodeWithText("sample circle").assertExists()
+        compose.onRoot().captureRoboImage("build/screens/84_artists.png")
+        store.artists.forEach { store.toggle(it.key, com.atlanyuey.aenht.shared.site.Site.NHENTAI) }
+        settled(0)
     }
 
     @Test fun searchHistory() {

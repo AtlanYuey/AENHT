@@ -106,6 +106,7 @@ final class HistorySync {
             }
         }
         try context.save()
+        await ArtistStore.shared.reload()
         if changed { revision += 1 }
     }
 }

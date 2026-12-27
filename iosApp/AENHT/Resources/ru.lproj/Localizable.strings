@@ -676,7 +676,6 @@
 "Choose Folder" = "Выбрать папку";
 "Change Folder" = "Сменить папку";
 "Sync Content" = "Что синхронизировать";
-"Reading History and Progress" = "История и прогресс чтения";
 "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "Синхронизирует историю и прогресс чтения через общую папку ваших устройств, например в iCloud Drive или в приложении для синхронизации. Выберите одну и ту же папку на каждом устройстве.";
 "The folder can't be opened. Choose it again." = "Не удаётся открыть папку. Выберите её снова.";
 "Another device uses a newer version of AENHT. Update the app to sync with it." = "На другом устройстве более новая версия AENHT. Обновите приложение, чтобы синхронизироваться с ним.";
@@ -704,3 +703,11 @@
 "TTF, OTF or TTC files. Choose all the weights of a font together; a variable font has them in one file." = "Файлы TTF, OTF или TTC. Выбирайте все начертания шрифта вместе; в вариативном шрифте они в одном файле.";
 "The font couldn't be downloaded. Check the network and try again." = "Не удалось загрузить шрифт. Проверьте сеть и повторите попытку.";
 "This file isn't a font that can be used." = "Этот файл не является подходящим шрифтом.";
+"Favorite Artists" = "Избранные авторы";
+"Add to Favorite Artists" = "Добавить в избранные авторы";
+"Remove from Favorite Artists" = "Удалить из избранных авторов";
+"No Favorite Artists" = "Нет избранных авторов";
+"Tap the heart in an artist's list of galleries, or touch and hold an artist or group on a gallery's page." = "Нажмите сердце в списке галерей автора или удерживайте автора либо группу на странице галереи.";
+"Artist" = "Автор";
+"Group" = "Группа";
+"Reading History, Progress and Favorite Artists" = "История, прогресс и избранные авторы";

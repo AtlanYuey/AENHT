@@ -138,6 +138,7 @@ class WebDavSync internal constructor(private val db: AenhtDatabase, private val
                     history = db.history().all(),
                     favorites = db.favorites().all(),
                     tombstones = db.tombstones().all(),
+                    artists = db.artists().all(),
                 )
                 // Weak ETags can't be used with If-Match. A server without strong ETags
                 // gets a plain upload: on it, two devices syncing at the same moment

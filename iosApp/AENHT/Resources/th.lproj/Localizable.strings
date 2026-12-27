@@ -676,7 +676,6 @@
 "Choose Folder" = "เลือกโฟลเดอร์";
 "Change Folder" = "เปลี่ยนโฟลเดอร์";
 "Sync Content" = "สิ่งที่ซิงค์";
-"Reading History and Progress" = "ประวัติและความคืบหน้าการอ่าน";
 "Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device." = "ซิงค์ประวัติและความคืบหน้าการอ่านผ่านโฟลเดอร์ที่อุปกรณ์ของคุณใช้ร่วมกัน เช่น ใน iCloud Drive หรือโฟลเดอร์ของแอปซิงค์ เลือกโฟลเดอร์เดียวกันบนทุกอุปกรณ์";
 "The folder can't be opened. Choose it again." = "เปิดโฟลเดอร์ไม่ได้ โปรดเลือกใหม่";
 "Another device uses a newer version of AENHT. Update the app to sync with it." = "อุปกรณ์อื่นใช้ AENHT เวอร์ชันใหม่กว่า โปรดอัปเดตแอปเพื่อซิงค์";
@@ -704,3 +703,11 @@
 "TTF, OTF or TTC files. Choose all the weights of a font together; a variable font has them in one file." = "ไฟล์ TTF, OTF หรือ TTC เลือกทุกน้ำหนักของแบบอักษรพร้อมกัน แบบอักษรแปรผันมีครบในไฟล์เดียว";
 "The font couldn't be downloaded. Check the network and try again." = "ดาวน์โหลดแบบอักษรไม่ได้ โปรดตรวจสอบเครือข่ายแล้วลองอีกครั้ง";
 "This file isn't a font that can be used." = "ไฟล์นี้ไม่ใช่แบบอักษรที่ใช้ได้";
+"Favorite Artists" = "ศิลปินที่ชื่นชอบ";
+"Add to Favorite Artists" = "เพิ่มในศิลปินที่ชื่นชอบ";
+"Remove from Favorite Artists" = "ลบจากศิลปินที่ชื่นชอบ";
+"No Favorite Artists" = "ยังไม่มีศิลปินที่ชื่นชอบ";
+"Tap the heart in an artist's list of galleries, or touch and hold an artist or group on a gallery's page." = "แตะหัวใจในรายการแกลเลอรีของศิลปิน หรือแตะค้างที่ศิลปินหรือกลุ่มในหน้าแกลเลอรี";
+"Artist" = "ศิลปิน";
+"Group" = "กลุ่ม";
+"Reading History, Progress and Favorite Artists" = "ประวัติ ความคืบหน้า และศิลปินที่ชื่นชอบ";

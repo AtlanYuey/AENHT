@@ -627,7 +627,7 @@ class GalleryScreen(private val galleryId: Int, private val preview: GalleryItem
                         style = Type.subheadline.copy(fontWeight = FontWeight.SemiBold),
                         color = AppTheme.colors.secondaryLabel,
                     )
-                    TagRow(d.tags(group).map { it to TagStore.displayName(it.name, it.type) }, count = { it.count }) { tag ->
+                    TagRow(d.tags(group).map { it to TagStore.displayName(it.name, it.type) }, count = { it.count }, artist = { com.atlanyuey.aenht.core.ArtistStore.key(it.type, it.name) }) { tag ->
                         navigator.push(SearchResultsScreen(tag.query, tag.name))
                     }
                 }
@@ -969,7 +969,12 @@ internal fun CommentComposer(draft: String, onDraft: (String) -> Unit, posting: 
  * the end of the line shows them all, wrapped onto as many lines as needed.
  */
 @Composable
-internal fun <T> TagRow(tags: List<Pair<T, String>>, count: (T) -> Int? = { null }, onTag: (T) -> Unit) {
+internal fun <T> TagRow(
+    tags: List<Pair<T, String>>, count: (T) -> Int? = { null },
+    /** An artist's or group's key, to favorite it with a long press. */
+    artist: (T) -> String? = { null }, site: com.atlanyuey.aenht.shared.site.Site = com.atlanyuey.aenht.shared.site.Site.NHENTAI,
+    onTag: (T) -> Unit,
+) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     // Width of the tags on one line, measured without the button so that
     // showing it can't change the answer.
@@ -980,7 +985,7 @@ internal fun <T> TagRow(tags: List<Pair<T, String>>, count: (T) -> Int? = { null
     val fade = 18.dp
     val buttonSpace = margin + buttonSize + 8.dp
     val chips: @Composable () -> Unit = {
-        tags.forEach { (tag, name) -> TagChip(name, count(tag)) { onTag(tag) } }
+        tags.forEach { (tag, name) -> TagChip(name, count(tag), artist(tag), site) { onTag(tag) } }
     }
     BoxWithConstraints(Modifier.fillMaxWidth().animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))) {
         val overflows = tagsWidth > 0 && with(density) { tagsWidth.toDp() } + margin * 2 > maxWidth + 0.5.dp

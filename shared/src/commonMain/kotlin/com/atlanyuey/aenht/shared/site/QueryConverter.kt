@@ -66,6 +66,13 @@ object QueryConverter {
         return Result(out.joinToString(" "), categories, dropped)
     }
 
+    /** The artist or group ("artist:name") [query] searches for and nothing else; null for any other search. */
+    fun artistKey(query: String): String? {
+        val term = terms(query).singleOrNull()?.takeIf { !it.negated } ?: return null
+        val namespace = (ehShort[term.namespace] ?: term.namespace).takeIf { it == "artist" || it == "group" } ?: return null
+        return "$namespace:${term.value.lowercase()}"
+    }
+
     /** E-Hentai → nhentai (categories other than the query are not carried over). */
     fun ehToNh(query: String): Result {
         val out = mutableListOf<String>()

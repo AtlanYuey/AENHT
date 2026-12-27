@@ -748,19 +748,34 @@ fun EmptyState(
     }
 }
 
-/** A tag capsule (gallery page). */
+/** A tag capsule (gallery page). An [artist] (its key) can be favorited with a long press, and shows a heart then. */
 @Composable
-fun TagChip(name: String, count: Int?, onClick: () -> Unit) {
+fun TagChip(name: String, count: Int?, artist: String? = null, site: Site = Site.NHENTAI, onClick: () -> Unit) {
     val colors = AppTheme.colors
+    val anchor = rememberAnchor()
+    val overlays = LocalOverlays.current
+    val favorite = artist != null && com.atlanyuey.aenht.core.ArtistStore.contains(artist)
+    val action = tr(if (favorite) "Remove from Favorite Artists" else "Add to Favorite Artists")
     Row(
         Modifier
             .clip(Capsule())
             .background(colors.tertiaryFill)
-            .combinedClickable(onClick = onClick)
+            .anchor(anchor)
+            .combinedClickable(
+                onLongClick = artist?.let { key ->
+                    {
+                        overlays.menu(anchor.bounds, listOf(listOf(
+                            MenuItem(action, if (favorite) Icons.HeartFill else Icons.Heart) { com.atlanyuey.aenht.core.ArtistStore.toggle(key, site) },
+                        )))
+                    }
+                },
+                onClick = onClick,
+            )
             .padding(horizontal = 12.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (favorite) AppIcon(Icons.HeartFill, null, tint = colors.pink, size = 14.dp)
         Txt(name, Modifier.privacyText(), style = Type.subheadline, maxLines = 1)
         if (count != null && count > 0) {
             Txt(compactCount(count), style = Type.caption1, color = colors.secondaryLabel, maxLines = 1)
