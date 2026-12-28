@@ -6,10 +6,13 @@ import UIKit
 /// signed for another id than its bundle id: then nothing is handed over
 /// (Open does nothing). The pickers name the id the app is signed for instead.
 enum FilePickerIdentity {
-    /// Before the first picker; does nothing when both ids are the same.
-    @MainActor static func apply() {
-        guard let signed = signedIdentifier(), signed != Bundle.main.bundleIdentifier else { return }
-        use(signed)
+    /// Before the first picker; does nothing when both ids are the same. Returns
+    /// what was found, for the log (never the ids).
+    @MainActor static func apply() -> String {
+        guard let signed = signedIdentifier() else { return "no signed id" }
+        guard signed != Bundle.main.bundleIdentifier else { return "same id" }
+        let kind = signed.hasSuffix("*") ? "wildcard id" : "other id"
+        return use(signed) ? kind : kind + ", not set"
     }
 
     /// Names [identifier] in every picker from now on. False when the system has no such setting.
@@ -36,7 +39,7 @@ enum FilePickerIdentity {
         return nil
     }
 
-    /// The id in this app's signature, without the team; nil when it has none or it is for any id.
+    /// The id in this app's signature, without the team; nil when it has none.
     static func signedIdentifier() -> String? {
         typealias Create = @convention(c) (CFAllocator?) -> Unmanaged<CFTypeRef>?
         typealias Copy = @convention(c) (CFTypeRef, CFString, UnsafeMutableRawPointer?) -> Unmanaged<CFTypeRef>?
@@ -48,10 +51,10 @@ enum FilePickerIdentity {
         return (value as? String).flatMap(identifier(of:))
     }
 
-    /// "TEAM.com.example.app" → "com.example.app".
+    /// "TEAM.com.example.app" → "com.example.app"; one signed for any id ("TEAM.*") is known by "*".
     static func identifier(of applicationIdentifier: String) -> String? {
         guard let dot = applicationIdentifier.firstIndex(of: ".") else { return nil }
         let id = String(applicationIdentifier[applicationIdentifier.index(after: dot)...])
-        return id.isEmpty || id.hasSuffix("*") ? nil : id
+        return id.isEmpty ? nil : id
     }
 }

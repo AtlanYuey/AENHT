@@ -5,8 +5,7 @@ import XCTest
 final class FilePickerIdentityTests: XCTestCase {
     func testIdentifierWithoutTheTeam() {
         XCTAssertEqual(FilePickerIdentity.identifier(of: "ABCDE12345.com.example.app"), "com.example.app")
-        XCTAssertNil(FilePickerIdentity.identifier(of: "ABCDE12345.*"))
-        XCTAssertNil(FilePickerIdentity.identifier(of: "ABCDE12345.com.example.*"))
+        XCTAssertEqual(FilePickerIdentity.identifier(of: "ABCDE12345.*"), "*")
         XCTAssertNil(FilePickerIdentity.identifier(of: "ABCDE12345"))
         _ = FilePickerIdentity.signedIdentifier()
     }

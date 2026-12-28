@@ -16,7 +16,8 @@ struct AENHTApp: App {
         // Dark Mode, black in Light, not the accent. iOS 26 draws them in UIKit,
         // with UIKit's tint, so SwiftUI's tint doesn't reach them.
         UINavigationBar.appearance().tintColor = .label
-        FilePickerIdentity.apply()
+        let signed = FilePickerIdentity.apply()
+        if signed != "same id" { Diagnostics.shared.log(category: "picker", message: signed) }
         FontLibrary.shared.start()
         ImageSetup.configure()
         Connectivity.shared.start()
