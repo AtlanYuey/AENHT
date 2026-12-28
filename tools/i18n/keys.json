@@ -710,5 +710,6 @@
  "Tap the heart in an artist's list of galleries, or touch and hold an artist or group on a gallery's page.",
  "Artist",
  "Group",
- "Reading History, Progress and Favorite Artists"
+ "Reading History, Progress and Favorite Artists",
+ "If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead."
 ]

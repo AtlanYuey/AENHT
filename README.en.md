@@ -238,7 +238,7 @@ The app switcher can blur images only, blur images and text, blur the whole app,
 <details>
 <summary><b>Sync, backups, and other settings</b></summary>
 
-- **Sync Folder** (off by default) syncs the reading history and progress, and optionally the settings, through a folder your devices share. The files are encrypted, and you can set a password. An iPhone and an iPad can use one in iCloud Drive, sideloaded copies included; on Android, use it with an app that syncs folders.
+- **Sync Folder** (off by default) syncs the reading history and progress, and optionally the settings, through a folder your devices share. The files are encrypted, and you can set a password. An iPhone and an iPad can use one in iCloud Drive; on Android, use it with an app that syncs folders.
 - WebDAV syncs settings, history, and favorite copies between Android and iPhone. Nextcloud, NAS servers, and Jianguoyun with an app password are supported, with optional sync on opening/backgrounding.
 - With server ETag support, uploads check for concurrent changes and merge before retrying. Persistent conflicts ask you to retry later instead of overwriting. Servers without ETags lack this protection; avoid simultaneous sync there.
 - Synchronized favorite copies stay hidden until this device has fully fetched the signed-in account's website favorites, preventing another account's copies from appearing.
@@ -278,7 +278,7 @@ Install the Android APK directly. Release APKs use a consistent signing certific
 - Chinese tag translation: **Appearance › Translate Tags to Chinese**.
 - Titles/comments: **Me › Translation › Add AI Service**. Choose a provider, paste a key, wait for models, test translation, and drag services into the desired fallback order.
 - Without a key, on-device translation is used. First use downloads language packs; iOS prompts through the system, and Android packs are about 30 MB per language.
-- Sync Folder: **Me › Sync Folder**, then choose the same folder on each device.
+- Sync Folder: **Me › Sync Folder**, then choose the same folder on each device. When you sign the iOS app yourself, sign it with the certificate's bundle ID; if nothing happens when you tap Open, WebDAV works too.
 - WebDAV: **Me › WebDAV Sync**, enter server URL and credentials, then connect. Data is stored in the server's `AENHT` folder.
 - iCloud: **Me › iCloud Sync**. Signing must include the iCloud capability; sideloaded signatures often do not. Settings file export/import is an alternative.
 

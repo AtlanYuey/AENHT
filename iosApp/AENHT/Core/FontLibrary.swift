@@ -112,8 +112,6 @@ final class FontLibrary {
         var first: String?
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for file in files {
-            let access = file.startAccessingSecurityScopedResource()
-            defer { if access { file.stopAccessingSecurityScopedResource() } }
             let temp = folder.appendingPathComponent("new-\(UUID().uuidString)")
             defer { try? FileManager.default.removeItem(at: temp) }
             guard (try? FileManager.default.copyItem(at: file, to: temp)) != nil,

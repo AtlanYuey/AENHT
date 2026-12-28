@@ -60,8 +60,8 @@ struct FontSettingsView: View {
         }
         .navigationTitle("Font")
         .navigationBarTitleDisplayMode(.inline)
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.font], allowsMultipleSelection: true) { result in
-            if case .success(let files) = result, !files.isEmpty, !fonts.add(files) { message = Self.unusable }
+        .fileCopyImporter(isPresented: $importing, types: [.font], multiple: true) { files in
+            if !fonts.add(files) { message = Self.unusable }
         }
         .alert("Font", isPresented: Binding { message != nil } set: { if !$0 { message = nil } }) {
             Button("OK") {}

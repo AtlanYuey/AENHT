@@ -711,4 +711,5 @@ T = [
     "Artista",
     "Gruppo",
     "Cronologia, progressi e artisti preferiti",
+    "Se toccando Apri non succede nulla, firma di nuovo l’app con l’ID bundle del certificato oppure usa la sincronizzazione WebDAV.",
 ]

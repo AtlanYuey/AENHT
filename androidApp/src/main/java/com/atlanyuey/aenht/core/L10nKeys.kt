@@ -717,10 +717,11 @@ object L10nKeys {
         "Artist" to R.string.l_709,
         "Group" to R.string.l_710,
         "Reading History, Progress and Favorite Artists" to R.string.l_711,
-        "Settings Backup" to R.string.l_712,
-        "Save the settings as a file and import it on another device. The file also works with the iOS app." to R.string.l_713,
-        "Android's own backup also keeps these settings." to R.string.l_714,
-        "When you return to the app, offer to open an nhentai link found on the clipboard." to R.string.l_715,
-        "Recent searches show when you start a search. When this is off, new searches aren't saved and the list is hidden." to R.string.l_716,
+        "If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead." to R.string.l_712,
+        "Settings Backup" to R.string.l_713,
+        "Save the settings as a file and import it on another device. The file also works with the iOS app." to R.string.l_714,
+        "Android's own backup also keeps these settings." to R.string.l_715,
+        "When you return to the app, offer to open an nhentai link found on the clipboard." to R.string.l_716,
+        "Recent searches show when you start a search. When this is off, new searches aren't saved and the list is hidden." to R.string.l_717,
     )
 }

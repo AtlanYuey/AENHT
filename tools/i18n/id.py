@@ -711,4 +711,5 @@ T = [
     "Artis",
     "Grup",
     "Riwayat, Progres, dan Artis Favorit",
+    "Jika tidak terjadi apa-apa saat mengetuk Buka, tanda tangani ulang aplikasi dengan Bundle ID sertifikat, atau gunakan Sinkronisasi WebDAV.",
 ]

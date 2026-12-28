@@ -237,7 +237,7 @@ En el selector de aplicaciones se pueden desenfocar solo imágenes, imágenes y 
 <details>
 <summary><b>Sincronización, copias de seguridad y otros ajustes</b></summary>
 
-- **Carpeta de sincronización** (desactivada por defecto): sincroniza el historial y el progreso de lectura, y si quieres los ajustes, mediante una carpeta que comparten tus dispositivos. Los archivos están cifrados y puedes poner una contraseña. iPhone y iPad pueden usar una de iCloud Drive, también con la app instalada por sideload; en Android, úsala con una app que sincronice carpetas.
+- **Carpeta de sincronización** (desactivada por defecto): sincroniza el historial y el progreso de lectura, y si quieres los ajustes, mediante una carpeta que comparten tus dispositivos. Los archivos están cifrados y puedes poner una contraseña. iPhone y iPad pueden usar una de iCloud Drive; en Android, úsala con una app que sincronice carpetas.
 - WebDAV sincroniza ajustes, historial y copias de favoritos entre Android y iPhone. Compatible con Nextcloud, NAS y Jianguoyun con contraseña de aplicación; sincronización opcional al abrir o pasar a segundo plano.
 - Con ETag, se detectan cambios simultáneos antes de subir, se combinan y se reintenta. Si el conflicto persiste, se pide reintentar más tarde, sin sobrescribir. Los servidores sin ETag carecen de esta protección: evita sincronizar dos dispositivos a la vez.
 - Los favoritos sincronizados se ocultan hasta completar una lectura de los favoritos del sitio con la cuenta actual, evitando mostrar los de otra cuenta.
@@ -277,7 +277,7 @@ Instala el APK directamente. Las versiones publicadas conservan el certificado p
 - Etiquetas al chino: **Apariencia › Traducir etiquetas al chino**.
 - Títulos/comentarios: **Perfil › Traducción › Añadir servicio de IA**. Elige proveedor, pega la clave, espera los modelos, prueba y ordena los servicios arrastrándolos.
 - Sin clave se utiliza traducción local. La primera vez se descargan idiomas: iOS lo solicita mediante el sistema y Android usa unos 30 MB por idioma.
-- Carpeta de sincronización: **Perfil › Carpeta de sincronización** y elige la misma carpeta en cada dispositivo.
+- Carpeta de sincronización: **Perfil › Carpeta de sincronización** y elige la misma carpeta en cada dispositivo. Si firmas tú la app de iOS, usa el ID de paquete del certificado; si no pasa nada al tocar Abrir, también puedes usar WebDAV.
 - WebDAV: **Perfil › Sincronización WebDAV**; introduce dirección y credenciales y conecta. Los datos se guardan en la carpeta `AENHT` del servidor.
 - iCloud: **Perfil › Sincronización con iCloud**. La firma necesita la capacidad iCloud; muchas firmas de instalación alternativa no la incluyen. Se puede usar exportación/importación de ajustes.
 

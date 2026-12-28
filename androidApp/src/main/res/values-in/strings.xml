@@ -712,9 +712,10 @@
     <string name="l_709">Artis</string>
     <string name="l_710">Grup</string>
     <string name="l_711">Riwayat, Progres, dan Artis Favorit</string>
-    <string name="l_712">Cadangan Pengaturan</string>
-    <string name="l_713">Simpan pengaturan sebagai file lalu impor di perangkat lain. File ini juga dapat digunakan di app iOS.</string>
-    <string name="l_714">Cadangan bawaan Android juga menyimpan pengaturan ini.</string>
-    <string name="l_715">Saat Anda kembali ke app, tawarkan untuk membuka tautan nhentai yang ada di papan klip.</string>
-    <string name="l_716">Pencarian terbaru muncul saat Anda mulai mencari. Jika dinonaktifkan, pencarian baru tidak disimpan dan daftarnya disembunyikan.</string>
+    <string name="l_712">Jika tidak terjadi apa-apa saat mengetuk Buka, tanda tangani ulang aplikasi dengan Bundle ID sertifikat, atau gunakan Sinkronisasi WebDAV.</string>
+    <string name="l_713">Cadangan Pengaturan</string>
+    <string name="l_714">Simpan pengaturan sebagai file lalu impor di perangkat lain. File ini juga dapat digunakan di app iOS.</string>
+    <string name="l_715">Cadangan bawaan Android juga menyimpan pengaturan ini.</string>
+    <string name="l_716">Saat Anda kembali ke app, tawarkan untuk membuka tautan nhentai yang ada di papan klip.</string>
+    <string name="l_717">Pencarian terbaru muncul saat Anda mulai mencari. Jika dinonaktifkan, pencarian baru tidak disimpan dan daftarnya disembunyikan.</string>
 </resources>

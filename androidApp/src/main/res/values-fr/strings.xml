@@ -712,9 +712,10 @@
     <string name="l_709">Artiste</string>
     <string name="l_710">Groupe</string>
     <string name="l_711">Historique, progression et artistes favoris</string>
-    <string name="l_712">Sauvegarde des réglages</string>
-    <string name="l_713">Enregistrez les réglages dans un fichier et importez-le sur un autre appareil. Le fichier fonctionne aussi avec l’app iOS.</string>
-    <string name="l_714">La sauvegarde d’Android conserve aussi ces réglages.</string>
-    <string name="l_715">Lorsque vous revenez dans l’app, propose d’ouvrir un lien nhentai présent dans le presse-papiers.</string>
-    <string name="l_716">Les recherches récentes s’affichent quand vous lancez une recherche. Si l’option est désactivée, les nouvelles recherches ne sont pas enregistrées et la liste est masquée.</string>
+    <string name="l_712">Si rien ne se passe en touchant Ouvrir, signez à nouveau l’app avec l’identifiant de bundle du certificat, ou utilisez la synchronisation WebDAV.</string>
+    <string name="l_713">Sauvegarde des réglages</string>
+    <string name="l_714">Enregistrez les réglages dans un fichier et importez-le sur un autre appareil. Le fichier fonctionne aussi avec l’app iOS.</string>
+    <string name="l_715">La sauvegarde d’Android conserve aussi ces réglages.</string>
+    <string name="l_716">Lorsque vous revenez dans l’app, propose d’ouvrir un lien nhentai présent dans le presse-papiers.</string>
+    <string name="l_717">Les recherches récentes s’affichent quand vous lancez une recherche. Si l’option est désactivée, les nouvelles recherches ne sont pas enregistrées et la liste est masquée.</string>
 </resources>

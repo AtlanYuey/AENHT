@@ -712,9 +712,10 @@
     <string name="l_709">Artista</string>
     <string name="l_710">Grupo</string>
     <string name="l_711">Histórico, progresso e artistas favoritos</string>
-    <string name="l_712">Backup dos ajustes</string>
-    <string name="l_713">Salve os ajustes em um arquivo e importe-o em outro dispositivo. O arquivo também funciona no app para iOS.</string>
-    <string name="l_714">O backup do próprio Android também guarda esses ajustes.</string>
-    <string name="l_715">Ao voltar para o app, oferece abrir um link do nhentai que esteja na área de transferência.</string>
-    <string name="l_716">As buscas recentes aparecem quando você começa uma busca. Quando desativado, as novas buscas não são salvas e a lista fica oculta.</string>
+    <string name="l_712">Se nada acontecer ao tocar em Abrir, assine o app novamente com o ID do pacote do certificado ou use a sincronização WebDAV.</string>
+    <string name="l_713">Backup dos ajustes</string>
+    <string name="l_714">Salve os ajustes em um arquivo e importe-o em outro dispositivo. O arquivo também funciona no app para iOS.</string>
+    <string name="l_715">O backup do próprio Android também guarda esses ajustes.</string>
+    <string name="l_716">Ao voltar para o app, oferece abrir um link do nhentai que esteja na área de transferência.</string>
+    <string name="l_717">As buscas recentes aparecem quando você começa uma busca. Quando desativado, as novas buscas não são salvas e a lista fica oculta.</string>
 </resources>

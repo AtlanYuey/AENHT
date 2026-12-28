@@ -711,3 +711,4 @@
 "Artist" = "ศิลปิน";
 "Group" = "กลุ่ม";
 "Reading History, Progress and Favorite Artists" = "ประวัติ ความคืบหน้า และศิลปินที่ชื่นชอบ";
+"If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead." = "หากแตะเปิดแล้วไม่มีอะไรเกิดขึ้น ให้ลงนามแอปใหม่ด้วย Bundle ID ของใบรับรอง หรือใช้การซิงค์ WebDAV แทน";

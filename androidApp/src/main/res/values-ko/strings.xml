@@ -712,9 +712,10 @@
     <string name="l_709">작가</string>
     <string name="l_710">그룹</string>
     <string name="l_711">읽기 기록, 진행 상황, 즐겨찾는 작가</string>
-    <string name="l_712">설정 백업</string>
-    <string name="l_713">설정을 파일로 저장하고 다른 기기에서 가져올 수 있습니다. 이 파일은 iOS 앱에서도 사용할 수 있습니다.</string>
-    <string name="l_714">Android 기본 백업에도 이 설정이 포함됩니다.</string>
-    <string name="l_715">앱으로 돌아왔을 때 클립보드에 nhentai 링크가 있으면 열지 물어봅니다.</string>
-    <string name="l_716">검색을 시작하면 최근 검색어가 표시됩니다. 끄면 새 검색어가 저장되지 않고 목록도 숨겨집니다.</string>
+    <string name="l_712">‘열기’를 탭해도 반응이 없으면 인증서의 번들 ID로 앱을 다시 서명하거나 WebDAV 동기화를 사용하세요.</string>
+    <string name="l_713">설정 백업</string>
+    <string name="l_714">설정을 파일로 저장하고 다른 기기에서 가져올 수 있습니다. 이 파일은 iOS 앱에서도 사용할 수 있습니다.</string>
+    <string name="l_715">Android 기본 백업에도 이 설정이 포함됩니다.</string>
+    <string name="l_716">앱으로 돌아왔을 때 클립보드에 nhentai 링크가 있으면 열지 물어봅니다.</string>
+    <string name="l_717">검색을 시작하면 최근 검색어가 표시됩니다. 끄면 새 검색어가 저장되지 않고 목록도 숨겨집니다.</string>
 </resources>

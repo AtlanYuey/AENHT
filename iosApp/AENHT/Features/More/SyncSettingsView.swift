@@ -56,8 +56,8 @@ struct SyncSettingsView: View {
         }
         .navigationTitle("iCloud Sync")
         .navigationBarTitleDisplayMode(.inline)
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
-            importSettings(result)
+        .fileCopyImporter(isPresented: $importing, types: [.json]) { files in
+            if let file = files.first { importSettings(file) }
         }
         .alert("Import Settings", isPresented: Binding(
             get: { message != nil },
@@ -69,12 +69,9 @@ struct SyncSettingsView: View {
         }
     }
 
-    private func importSettings(_ result: Result<URL, Error>) {
+    private func importSettings(_ file: URL) {
         do {
-            let url = try result.get()
-            let access = url.startAccessingSecurityScopedResource()
-            defer { if access { url.stopAccessingSecurityScopedResource() } }
-            let data = try Data(contentsOf: url)
+            let data = try Data(contentsOf: file)
             guard let values = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                 throw CocoaError(.fileReadCorruptFile)
             }

@@ -711,3 +711,4 @@
 "Artist" = "Artis";
 "Group" = "Grup";
 "Reading History, Progress and Favorite Artists" = "Riwayat, Progres, dan Artis Favorit";
+"If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead." = "Jika tidak terjadi apa-apa saat mengetuk Buka, tanda tangani ulang aplikasi dengan Bundle ID sertifikat, atau gunakan Sinkronisasi WebDAV.";

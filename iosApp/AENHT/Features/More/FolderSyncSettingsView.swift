@@ -5,6 +5,12 @@ struct FolderSyncSettingsView: View {
     @State private var service = FolderSyncService.shared
     @State private var choosing = false
     @State private var password = ""
+    @State private var cancelled = false
+
+    /// Whether this copy may be signed so that iOS gives it no folder.
+    private var needsSigning: Bool {
+        AppSignature.current == .other || (cancelled && AppSignature.current != .same)
+    }
 
     var body: some View {
         @Bindable var service = service
@@ -16,6 +22,10 @@ struct FolderSyncSettingsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Syncs the reading history and progress through a folder your devices share, for example in iCloud Drive or one kept by a sync app. Choose the same folder on each device.")
                     if !service.isConfigured, let error = service.error { Text(error).foregroundStyle(.red) }
+                    if !service.isConfigured, needsSigning {
+                        Text("If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead.")
+                            .foregroundStyle(.orange)
+                    }
                 }
             }
 
@@ -82,6 +92,8 @@ struct FolderSyncSettingsView: View {
             case .success(let folder): service.choose(folder)
             case .failure(let error): if (error as? CocoaError)?.code != .userCancelled { service.choiceFailed() }
             }
+        } onCancellation: {
+            cancelled = true
         }
     }
 }

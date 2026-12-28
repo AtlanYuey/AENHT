@@ -711,3 +711,4 @@
 "Artist" = "작가";
 "Group" = "그룹";
 "Reading History, Progress and Favorite Artists" = "읽기 기록, 진행 상황, 즐겨찾는 작가";
+"If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead." = "‘열기’를 탭해도 반응이 없으면 인증서의 번들 ID로 앱을 다시 서명하거나 WebDAV 동기화를 사용하세요.";

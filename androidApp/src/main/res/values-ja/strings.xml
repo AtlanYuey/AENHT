@@ -712,9 +712,10 @@
     <string name="l_709">作者</string>
     <string name="l_710">サークル</string>
     <string name="l_711">閲覧履歴、進み具合、お気に入りの作者</string>
-    <string name="l_712">設定のバックアップ</string>
-    <string name="l_713">設定をファイルとして保存し、別のデバイスで読み込めます。このファイルは iOS 版でも使えます。</string>
-    <string name="l_714">Android 標準のバックアップにもこれらの設定が含まれます。</string>
-    <string name="l_715">アプリに戻ったとき、クリップボードに nhentai のリンクがあれば開くか確認します。</string>
-    <string name="l_716">検索を始めると最近の検索が表示されます。オフにすると新しい検索は保存されず、一覧も表示されません。</string>
+    <string name="l_712">「開く」をタップしても反応がないときは、証明書のバンドルIDで署名し直すか、WebDAV同期を使ってください。</string>
+    <string name="l_713">設定のバックアップ</string>
+    <string name="l_714">設定をファイルとして保存し、別のデバイスで読み込めます。このファイルは iOS 版でも使えます。</string>
+    <string name="l_715">Android 標準のバックアップにもこれらの設定が含まれます。</string>
+    <string name="l_716">アプリに戻ったとき、クリップボードに nhentai のリンクがあれば開くか確認します。</string>
+    <string name="l_717">検索を始めると最近の検索が表示されます。オフにすると新しい検索は保存されず、一覧も表示されません。</string>
 </resources>

@@ -712,9 +712,10 @@
     <string name="l_709">作者</string>
     <string name="l_710">团体</string>
     <string name="l_711">阅读历史、进度和收藏的作者</string>
-    <string name="l_712">设置备份</string>
-    <string name="l_713">把设置存成文件，再在其他设备上导入。这个文件也可以导入 iOS 版。</string>
-    <string name="l_714">Android 系统自带的备份也会保存这些设置。</string>
-    <string name="l_715">回到 App 时，如果剪贴板里有 nhentai 链接，提示是否打开。</string>
-    <string name="l_716">开始搜索时会显示最近的搜索。关闭后不再保存新的搜索，列表也会隐藏。</string>
+    <string name="l_712">如果点「打开」没有反应，请用证书的 Bundle ID 重新签名安装，或改用 WebDAV 同步。</string>
+    <string name="l_713">设置备份</string>
+    <string name="l_714">把设置存成文件，再在其他设备上导入。这个文件也可以导入 iOS 版。</string>
+    <string name="l_715">Android 系统自带的备份也会保存这些设置。</string>
+    <string name="l_716">回到 App 时，如果剪贴板里有 nhentai 链接，提示是否打开。</string>
+    <string name="l_717">开始搜索时会显示最近的搜索。关闭后不再保存新的搜索，列表也会隐藏。</string>
 </resources>

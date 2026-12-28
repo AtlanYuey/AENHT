@@ -711,3 +711,4 @@
 "Artist" = "Tác giả";
 "Group" = "Nhóm";
 "Reading History, Progress and Favorite Artists" = "Lịch sử, tiến độ và tác giả yêu thích";
+"If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead." = "Nếu chạm Mở mà không có phản hồi, hãy ký lại ứng dụng bằng Bundle ID của chứng chỉ, hoặc dùng đồng bộ WebDAV.";

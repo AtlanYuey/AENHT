@@ -20,7 +20,7 @@ settings:
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: minimal
     MARKETING_VERSION: "0.2.7"
-    CURRENT_PROJECT_VERSION: "39"
+    CURRENT_PROJECT_VERSION: "40"
     AENHT_PRERELEASE: ""
     ENABLE_USER_SCRIPT_SANDBOXING: NO
     DEAD_CODE_STRIPPING: YES
@@ -43,8 +43,8 @@ targets:
       - path: Tests/PageKeyMappingTests.swift
       - path: AENHT/Core/FolderFiles.swift
       - path: Tests/FolderFilesTests.swift
-      - path: AENHT/Core/FilePickerIdentity.swift
-      - path: Tests/FilePickerIdentityTests.swift
+      - path: AENHT/Core/AppSignature.swift
+      - path: Tests/AppSignatureTests.swift
       - path: AENHT/Core/FolderCipher.swift
       - path: Tests/FolderCipherTests.swift
       - path: AENHT/Core/AppFont.swift

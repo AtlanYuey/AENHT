@@ -711,3 +711,4 @@
 "Artist" = "Автор";
 "Group" = "Группа";
 "Reading History, Progress and Favorite Artists" = "История, прогресс и избранные авторы";
+"If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead." = "Если при нажатии «Открыть» ничего не происходит, подпишите приложение заново с Bundle ID сертификата или используйте синхронизацию WebDAV.";

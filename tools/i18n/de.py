@@ -711,4 +711,5 @@ T = [
     "Künstler",
     "Gruppe",
     "Verlauf, Fortschritt und Lieblingskünstler",
+    "Wenn beim Tippen auf „Öffnen“ nichts passiert, signiere die App erneut mit der Bundle-ID des Zertifikats oder nutze stattdessen die WebDAV-Synchronisierung.",
 ]
