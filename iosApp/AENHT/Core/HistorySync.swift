@@ -40,8 +40,10 @@ final class HistorySync {
     static let shared = HistorySync()
 
     @ObservationIgnored lazy var repository = HistoryRepository(db: IosDatabase.shared.shared)
-    /// Goes up when a sync changed the history (pages showing a gallery's progress read it).
+    /// Goes up when a sync changed the history or a gallery was added to it (pages showing a gallery's progress read it).
     private(set) var revision = 0
+
+    func entryAdded() { revision += 1 }
 
     func push() async throws {
         let entries = try AppModel.container.mainContext.fetch(FetchDescriptor<HistoryEntry>())

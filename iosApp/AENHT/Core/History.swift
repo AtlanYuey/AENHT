@@ -101,6 +101,8 @@ extension ModelContext {
                 entry.ehLanguage = item.ehKept.language
                 entry.ehCategory = item.ehKept.category
             }
+            // A page that found no entry before (its Read button) looks again, and follows this one.
+            Task { @MainActor in HistorySync.shared.entryAdded() }
         }
         try? save()
     }
