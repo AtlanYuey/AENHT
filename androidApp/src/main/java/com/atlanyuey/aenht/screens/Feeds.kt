@@ -871,8 +871,13 @@ class FavoritesScreen : Screen(), TabRoot {
                 if (current == null) FavoritesStore.sync() else feed.reload()
             }
             refreshAction = refresh
+            val removeOne = tr("Remove from Favorites")
             PullToRefresh(pulling, refresh, topInset = padding.calculateTopPadding()) {
               CompositionLocalProvider(
+                  LocalGalleryMenuItems provides { item ->
+                      if (removing) emptyList()
+                      else listOf(MenuItem(removeOne, Icons.Trash, destructive = true) { removeChosen(listOf(item)) { error -> overlays.alert(removeFailed, error) } })
+                  },
                   LocalGallerySelection provides chosen,
                   LocalGallerySelect provides { item -> if (!removing) selection = GallerySelection().also { it.toggle(item) } },
               ) {

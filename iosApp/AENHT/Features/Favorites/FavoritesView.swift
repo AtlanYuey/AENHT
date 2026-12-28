@@ -210,6 +210,11 @@ struct FavoritesView: View {
                 }
             }
         }
+        .environment(\.galleryMenuItems) { item in
+            AnyView(Button("Remove from Favorites", systemImage: "trash", role: .destructive) {
+                Task { await removeChosen([item]) }
+            }.disabled(removing))
+        }
         .environment(\.gallerySelection, selection)
         .environment(\.gallerySelect) { item in if !removing { selection = GallerySelection(item) } }
         // While choosing: the selection bar takes the tab bar's place.
