@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import Shared
+import SwiftData
 import UIKit
 
 /// Sync through a folder the user's devices share, for example in iCloud
@@ -17,8 +18,9 @@ final class FolderSyncService {
     @ObservationIgnored private var watcher: Task<Void, Never>?
     /// The other devices' files as they were at the last sync.
     @ObservationIgnored private var seen: Set<String>?
-    /// The folder or what is synced changed during a sync: another follows it.
+    /// Something changed during a sync: another follows it.
     @ObservationIgnored private var again = false
+    @ObservationIgnored private let pace = FolderPace()
 
     /// Kept while the password stays the same (its key takes a moment to work out).
     @ObservationIgnored private var cipher: FolderCipher?
@@ -125,6 +127,7 @@ final class FolderSyncService {
             }
             guard let files else { return }
             do { try await sync(files) } catch {
+                pace.failed(now: Self.milliseconds)
                 Diagnostics.shared.log(category: "folder", message: String(describing: type(of: error)))
                 if isConfigured { self.error = Self.unreachable }
             }
@@ -137,8 +140,23 @@ final class FolderSyncService {
         }
     }
 
+    private static var milliseconds: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
+
+    /// Changes when something that is synced changes on this device.
+    private func localState() -> String {
+        let context = AppModel.container.mainContext
+        var newest = FetchDescriptor<HistoryEntry>(sortBy: [SortDescriptor(\.lastRead, order: .reverse)])
+        newest.fetchLimit = 1
+        let read = (try? context.fetch(newest))?.first?.lastRead.timeIntervalSince1970 ?? 0
+        let count = (try? context.fetchCount(FetchDescriptor<HistoryEntry>())) ?? 0
+        let artists = ArtistStore.shared.artists
+        let reading = history ? "\(count)|\(read)|\(artists.count)|\(artists.map(\.addedAt).max() ?? 0)" : ""
+        return reading + (settings ? "|\(AppSettings.shared.changedAt)" : "")
+    }
+
     private func sync(_ files: FolderFiles) async throws {
         let name = fileName
+        let local = localState()
         let old = FolderSync.companion.oldFileName(id: device)
         let cipher = try currentCipher()
         let listing = try await Self.offMain { try files.read(own: name) }
@@ -164,6 +182,8 @@ final class FolderSyncService {
         if let content = result.content { try await Self.offMain { try files.write(cipher.seal(content), to: name) } }
         try? await Self.offMain { try files.delete(old) }
         seen = listing.signature
+        pace.done(local: local)
+        if listing.unread > 0 { pace.failed(now: Self.milliseconds) }
         error = locked > 0
             ? String(localized: "Another device uses a different password for this folder. Set the same password on each device.")
             : result.newerFiles > 0 ? String(localized: "Another device uses a newer version of AENHT. Update the app to sync with it.") : nil
@@ -171,17 +191,19 @@ final class FolderSyncService {
         defaults.set(lastSync, forKey: "folderSyncLast")
     }
 
-    /// While the app is open: syncs at once, then whenever another device's file changes.
+    /// While the app is open: syncs at once, then whenever another device's file or something here changes.
     func watch() {
         watcher?.cancel()
         guard auto, isConfigured else { return }
         watcher = Task {
             syncNow()
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(30))
+                try? await Task.sleep(for: .seconds(Int(FolderPace.companion.LOOK_SECONDS)))
                 guard !Task.isCancelled, let files, !syncing else { continue }
                 let name = fileName
-                if let now = try? await Self.offMain({ try files.signature(except: name) }), now != seen, !Task.isCancelled { syncNow() }
+                let now = try? await Self.offMain { try files.signature(except: name) }
+                guard !Task.isCancelled, !syncing else { continue }
+                if pace.isDue(local: localState(), othersChanged: now != nil && now != seen, now: Self.milliseconds) { syncNow() }
             }
         }
     }
@@ -189,6 +211,6 @@ final class FolderSyncService {
     /// The app goes to the background: what was read is put in the folder.
     func enterBackground() {
         watcher?.cancel()
-        if auto { syncNow() }
+        if auto { syncAgain() }
     }
 }

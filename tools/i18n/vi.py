@@ -712,4 +712,5 @@ T = [
     "Nhóm",
     "Lịch sử, tiến độ và tác giả yêu thích",
     "Nếu chạm Mở mà không có phản hồi, hãy ký lại ứng dụng bằng Bundle ID của chứng chỉ, hoặc dùng đồng bộ WebDAV.",
+    "Ngừng dùng thư mục này? Các tệp trong đó vẫn được giữ lại.",
 ]

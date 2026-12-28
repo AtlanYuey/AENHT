@@ -712,4 +712,5 @@ T = [
     "Grupo",
     "Histórico, progresso e artistas favoritos",
     "Se nada acontecer ao tocar em Abrir, assine o app novamente com o ID do pacote do certificado ou use a sincronização WebDAV.",
+    "Parar de usar esta pasta? Os arquivos nela são mantidos.",
 ]

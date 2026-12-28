@@ -10,8 +10,10 @@ struct FolderFiles {
         var own: String?
         /// The other devices' files that could be read.
         var others: [String] = []
-        /// Those files as they are now, to see later whether one changed.
+        /// Those files as they were read, to see later whether one changed.
         var signature: Set<String> = []
+        /// Files that couldn't be read now.
+        var unread = 0
     }
 
     let bookmark: Data
@@ -57,8 +59,9 @@ struct FolderFiles {
     }
 
     private static func state(of file: URL) -> String {
-        let values = try? file.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
-        return "\(file.lastPathComponent)|\(values?.contentModificationDate?.timeIntervalSince1970 ?? 0)|\(values?.fileSize ?? 0)"
+        // In iCloud, the newest version can still be on its way: it counts as a change when it is here.
+        let values = try? file.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey, .ubiquitousItemDownloadingStatusKey])
+        return "\(file.lastPathComponent)|\(values?.contentModificationDate?.timeIntervalSince1970 ?? 0)|\(values?.fileSize ?? 0)|\(values?.ubiquitousItemDownloadingStatus?.rawValue ?? "")"
     }
 
     private static func text(of file: URL) -> String? {
@@ -87,10 +90,14 @@ struct FolderFiles {
                 let file = folder.appendingPathComponent(name)
                 if name == own {
                     listing.own = Self.text(of: file)
-                } else if let text = Self.text(of: file) {
-                    listing.others.append(text)
-                    listing.signature.insert(Self.state(of: file))
+                    continue
                 }
+                // From before it is read: a change while it is being read shows at the next look.
+                let state = Self.state(of: file)
+                if let text = Self.text(of: file) {
+                    listing.others.append(text)
+                    listing.signature.insert(state)
+                } else { listing.unread += 1 }
             }
             return listing
         }

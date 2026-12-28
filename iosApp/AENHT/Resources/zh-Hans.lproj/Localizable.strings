@@ -755,3 +755,4 @@
 "Group" = "团体";
 "Reading History, Progress and Favorite Artists" = "阅读历史、进度和收藏的作者";
 "If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead." = "如果点「打开」没有反应，请用证书的 Bundle ID 重新签名安装，或改用 WebDAV 同步。";
+"Stop using this folder? The files in it stay." = "要停用这个文件夹吗？里面的文件会保留。";

@@ -712,3 +712,4 @@
 "Group" = "Grupo";
 "Reading History, Progress and Favorite Artists" = "Historial, progreso y artistas favoritos";
 "If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead." = "Si no pasa nada al tocar Abrir, vuelve a firmar la app con el ID de paquete del certificado o usa la sincronización WebDAV.";
+"Stop using this folder? The files in it stay." = "¿Dejar de usar esta carpeta? Los archivos que contiene se conservan.";

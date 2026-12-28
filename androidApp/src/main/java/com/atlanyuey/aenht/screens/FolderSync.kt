@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.atlanyuey.aenht.core.FolderSyncService
 import com.atlanyuey.aenht.core.tr
@@ -22,6 +23,7 @@ class FolderSyncScreen : Screen() {
     @Composable
     override fun Content() {
         val service = FolderSyncService
+        val overlays = LocalOverlays.current
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let(service::choose) }
         GroupedListScreen(tr("Sync Folder")) {
             section(footer = {
@@ -56,7 +58,11 @@ class FolderSyncScreen : Screen() {
                 }) {
                     ToggleRow(tr("Sync Automatically"), service.auto, { service.changeAuto(it) })
                     ButtonRow(if (service.syncing) tr("Syncing…") else tr("Sync Now"), { service.syncNow() }, enabled = !service.syncing)
-                    ButtonRow(tr("Stop Using This Folder"), { service.stop() }, destructive = true, last = true)
+                    val anchor = rememberAnchor()
+                    val stop = tr("Stop Using This Folder")
+                    val stopTitle = tr("Stop using this folder? The files in it stay.")
+                    ButtonRow(stop, { overlays.confirm(anchor.bounds, stopTitle, stop) { service.stop() } }, destructive = true, last = true,
+                        modifier = Modifier.anchor(anchor))
                 }
                 service.devices?.let { devices ->
                     section("Other Devices", footer = {

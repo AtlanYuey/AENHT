@@ -712,4 +712,5 @@ T = [
     "Groupe",
     "Historique, progression et artistes favoris",
     "Si rien ne se passe en touchant Ouvrir, signez à nouveau l’app avec l’identifiant de bundle du certificat, ou utilisez la synchronisation WebDAV.",
+    "Ne plus utiliser ce dossier ? Les fichiers qu’il contient sont conservés.",
 ]

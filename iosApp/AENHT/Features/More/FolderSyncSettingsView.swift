@@ -6,6 +6,7 @@ struct FolderSyncSettingsView: View {
     @State private var choosing = false
     @State private var password = ""
     @State private var cancelled = false
+    @State private var confirmStop = false
 
     /// Whether this copy may be signed so that iOS gives it no folder.
     private var needsSigning: Bool {
@@ -60,7 +61,10 @@ struct FolderSyncSettingsView: View {
                         }
                     }
                     .disabled(service.syncing)
-                    Button("Stop Using This Folder", role: .destructive) { service.stop() }
+                    Button("Stop Using This Folder", role: .destructive) { confirmStop = true }
+                        .confirmationDialog("Stop using this folder? The files in it stay.", isPresented: $confirmStop, titleVisibility: .visible) {
+                            Button("Stop Using This Folder", role: .destructive) { service.stop() }
+                        }
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Automatically: while the app is open and when it goes to the background.")

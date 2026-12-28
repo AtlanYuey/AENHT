@@ -25,7 +25,6 @@ import com.atlanyuey.aenht.shared.sync.FolderSync
 import com.atlanyuey.aenht.ui.RootView
 import com.atlanyuey.aenht.ui.Tabs
 import com.atlanyuey.aenht.ui.theme.AppTheme
-import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -48,8 +47,8 @@ class DeviceFolderSyncTest {
         ParcelFileDescriptor.AutoCloseInputStream(fd).readBytes().decodeToString()
     }
 
-    private fun until(what: String, done: () -> Boolean) {
-        val end = System.currentTimeMillis() + 20_000
+    private fun until(what: String, seconds: Int = 20, done: () -> Boolean) {
+        val end = System.currentTimeMillis() + seconds * 1000
         while (!done()) { assertTrue(what, System.currentTimeMillis() < end); Thread.sleep(100) }
     }
 
@@ -99,9 +98,11 @@ class DeviceFolderSyncTest {
 
         Thread.sleep(20)
         instrumentation.runOnMainSync { HistoryStore.record(GallerySummary.from(GalleryItem(740001, numPages = 100)), 50) }
-        sync()
-        val text = runBlocking { files.read(files.list().first { it.name == own.name }) }.orEmpty().let { FolderCipher(null).open(it) }.orEmpty()
-        assertTrue("this device's file has the new page", text.contains("\"lastPage\":50"))
+        // Without Sync Now, while the app stays open.
+        until("this device's file has the new page", seconds = 45) {
+            files.read(files.list().first { it.name == own.name }).orEmpty().let { FolderCipher(null).open(it) }.orEmpty().contains("\"lastPage\":50")
+        }
+        until("that sync ends") { !FolderSyncService.syncing }
         assertEquals("two devices, two files", 2, files.list().size)
 
         // With a password the other device's file is locked, and this one's opens only with it.

@@ -13,6 +13,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.atlanyuey.aenht.shared.sync.FolderDevice
+import com.atlanyuey.aenht.shared.sync.FolderPace
 import com.atlanyuey.aenht.shared.sync.FolderSync
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -102,6 +103,7 @@ object FolderSyncService {
     private var watcher: Job? = null
     /** The other devices' files as they were at the last sync. */
     private var seen: Set<Triple<String, Long, Long>>? = null
+    private val pace = FolderPace()
 
     val isConfigured: Boolean get() = tree != null
 
@@ -120,7 +122,7 @@ object FolderSyncService {
             override fun onStart(owner: LifecycleOwner) = watch()
             override fun onStop(owner: LifecycleOwner) {
                 watcher?.cancel()
-                if (auto) syncNow()
+                if (auto) syncAgain()
             }
         })
     }
@@ -182,8 +184,9 @@ object FolderSyncService {
 
     private fun unreachable() = L10n.string("The folder can't be opened. Choose it again.")
 
-    /** The folder or what is synced changed: a sync that runs already is followed by another. */
+    /** Something changed: a sync that runs already is followed by another. */
     private fun syncAgain() {
+        if (tree == null) return
         val running = job?.takeIf { it.isActive }
         if (running == null) syncNow() else AppScope.launch { running.join(); syncNow() }
     }
@@ -197,13 +200,22 @@ object FolderSyncService {
             catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 com.atlanyuey.aenht.shared.app.Diagnostics.log("folder", e.javaClass.simpleName)
+                pace.failed(System.currentTimeMillis())
                 error = unreachable()
             } finally { syncing = false }
         }
         return job
     }
 
+    /** Changes when something that is synced changes on this device. */
+    private fun localState(): String {
+        val artists = ArtistStore.artists
+        val reading = if (history) "${HistoryStore.entries.size}|${HistoryStore.entries.maxOfOrNull { it.lastRead }}|${artists.size}|${artists.maxOfOrNull { it.addedAt }}" else ""
+        return reading + if (settings) "|${AppSettings.changedAt}" else ""
+    }
+
     private suspend fun sync(files: TreeFiles) {
+        val local = localState()
         HistoryStore.flush()
         val cipher = currentCipher()
         val name = FolderSync.fileName(device)
@@ -226,6 +238,8 @@ object FolderSyncService {
         result.content?.let { withContext(Dispatchers.IO) { files.write(own.firstOrNull(), name, cipher.seal(it)) } }
         listed.filter { it.name == old }.forEach { withContext(Dispatchers.IO) { files.delete(it) } }
         seen = signature(texts.filter { it.second != null }.map { it.first })
+        pace.done(local)
+        if (texts.any { it.second == null }) pace.failed(System.currentTimeMillis())
         error = when {
             locked > 0 -> L10n.string("Another device uses a different password for this folder. Set the same password on each device.")
             result.newerFiles > 0 -> L10n.string("Another device uses a newer version of AENHT. Update the app to sync with it.")
@@ -238,7 +252,7 @@ object FolderSyncService {
 
     private fun signature(files: List<TreeFiles.File>) = files.map { Triple(it.name, it.modified, it.size) }.toSet()
 
-    /** While the app is open: syncs at once, then whenever another device's file changes. */
+    /** While the app is open: syncs at once, then whenever another device's file or something here changes. */
     private fun watch() {
         watcher?.cancel()
         val tree = tree ?: return
@@ -246,15 +260,13 @@ object FolderSyncService {
         watcher = AppScope.launch {
             syncNow()?.join()
             while (isActive) {
-                delay(WATCH_MILLIS)
+                delay(FolderPace.LOOK_SECONDS * 1000L)
                 val name = FolderSync.fileName(device)
                 val now = withContext(Dispatchers.IO) {
                     runCatching { signature(TreeFiles(appContext, tree).list().filter { it.name != name }) }.getOrNull()
                 }
-                if (now != null && now != seen) syncNow()?.join()
+                if (pace.isDue(localState(), now != null && now != seen, System.currentTimeMillis())) syncNow()?.join()
             }
         }
     }
-
-    private const val WATCH_MILLIS = 30_000L
 }

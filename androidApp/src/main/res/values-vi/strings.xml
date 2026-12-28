@@ -713,9 +713,10 @@
     <string name="l_710">Nhóm</string>
     <string name="l_711">Lịch sử, tiến độ và tác giả yêu thích</string>
     <string name="l_712">Nếu chạm Mở mà không có phản hồi, hãy ký lại ứng dụng bằng Bundle ID của chứng chỉ, hoặc dùng đồng bộ WebDAV.</string>
-    <string name="l_713">Sao lưu cài đặt</string>
-    <string name="l_714">Lưu cài đặt thành tệp rồi nhập trên thiết bị khác. Tệp này cũng dùng được với bản iOS.</string>
-    <string name="l_715">Bản sao lưu của Android cũng lưu các cài đặt này.</string>
-    <string name="l_716">Khi quay lại ứng dụng, đề nghị mở liên kết nhentai có trong bộ nhớ tạm.</string>
-    <string name="l_717">Các tìm kiếm gần đây hiện khi bạn bắt đầu tìm. Khi tắt, tìm kiếm mới không được lưu và danh sách bị ẩn.</string>
+    <string name="l_713">Ngừng dùng thư mục này? Các tệp trong đó vẫn được giữ lại.</string>
+    <string name="l_714">Sao lưu cài đặt</string>
+    <string name="l_715">Lưu cài đặt thành tệp rồi nhập trên thiết bị khác. Tệp này cũng dùng được với bản iOS.</string>
+    <string name="l_716">Bản sao lưu của Android cũng lưu các cài đặt này.</string>
+    <string name="l_717">Khi quay lại ứng dụng, đề nghị mở liên kết nhentai có trong bộ nhớ tạm.</string>
+    <string name="l_718">Các tìm kiếm gần đây hiện khi bạn bắt đầu tìm. Khi tắt, tìm kiếm mới không được lưu và danh sách bị ẩn.</string>
 </resources>
