@@ -15,6 +15,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.atlanyuey.aenht.shared.sync.FolderDevice
 import com.atlanyuey.aenht.shared.sync.FolderPace
 import com.atlanyuey.aenht.shared.sync.FolderSync
+import com.atlanyuey.aenht.shared.sync.SyncAccount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -87,6 +88,9 @@ object FolderSyncService {
         private set
     var settings by mutableStateOf(false)
         private set
+    /** Only with a password. */
+    var accounts by mutableStateOf(false)
+        private set
     var hasPassword by mutableStateOf(false)
         private set
     var lastSync by mutableStateOf<Long?>(null)
@@ -117,6 +121,7 @@ object FolderSyncService {
         settings = prefs.getBoolean("settings", false)
         secrets.init(context, "folder_keys")
         hasPassword = prefs.getBoolean("hasPassword", false)
+        accounts = hasPassword && prefs.getBoolean("accounts", false)
         lastSync = prefs.getLong("lastSync", 0L).takeIf { it > 0 }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) = watch()
@@ -152,7 +157,8 @@ object FolderSyncService {
         val text = value.trim()
         if (!secrets.putAll(mapOf("password" to text))) return
         hasPassword = text.isNotEmpty()
-        prefs.edit().putBoolean("hasPassword", hasPassword).apply()
+        if (!hasPassword) accounts = false
+        prefs.edit().putBoolean("hasPassword", hasPassword).putBoolean("accounts", accounts).apply()
         cipher = null
         syncAgain()
     }
@@ -174,13 +180,20 @@ object FolderSyncService {
         job?.cancel(); watcher?.cancel()
         tree?.let(::release)
         tree = null; folderName = ""; lastSync = null; error = null; devices = null; seen = null
-        secrets["password"] = null; hasPassword = false; cipher = null
-        prefs.edit().remove("tree").remove("name").remove("lastSync").remove("hasPassword").apply()
+        secrets["password"] = null; hasPassword = false; accounts = false; cipher = null
+        prefs.edit().remove("accounts").remove("tree").remove("name").remove("lastSync").remove("hasPassword").apply()
     }
 
     fun changeAuto(value: Boolean) { auto = value; prefs.edit().putBoolean("auto", value).apply(); watch() }
     fun changeHistory(value: Boolean) { history = value; prefs.edit().putBoolean("history", value).apply(); syncAgain() }
     fun changeSettings(value: Boolean) { settings = value; prefs.edit().putBoolean("settings", value).apply(); syncAgain() }
+
+    fun changeAccounts(value: Boolean) {
+        accounts = value && hasPassword
+        if (accounts) AccountBook.allowRemoved()
+        prefs.edit().putBoolean("accounts", accounts).apply()
+        syncAgain()
+    }
 
     private fun unreachable() = L10n.string("The folder can't be opened. Choose it again.")
 
@@ -211,11 +224,12 @@ object FolderSyncService {
     private fun localState(): String {
         val artists = ArtistStore.artists
         val reading = if (history) "${HistoryStore.entries.size}|${HistoryStore.entries.maxOfOrNull { it.lastRead }}|${artists.size}|${artists.maxOfOrNull { it.addedAt }}" else ""
-        return reading + if (settings) "|${AppSettings.changedAt}" else ""
+        return reading + (if (settings) "|${AppSettings.changedAt}" else "") + if (accounts) "|${AccountBook.accounts.hashCode()}" else ""
     }
 
     private suspend fun sync(files: TreeFiles) {
         val local = localState()
+        val withAccounts = accounts && hasPassword
         HistoryStore.flush()
         val cipher = currentCipher()
         val name = FolderSync.fileName(device)
@@ -231,9 +245,11 @@ object FolderSyncService {
         val result = engine.sync(
             ownText, opened, Build.MODEL ?: "Android",
             history, if (settings) AppSettings.toJson() else null, AppSettings.changedAt,
+            if (withAccounts) AccountBook.accounts.map { SyncAccount(it.id, it.site, it.name, it.avatar, it.values) } else null,
         )
         if (result.historyChanged > 0) HistoryStore.reloadFromDatabase()
         result.settings?.let { runCatching { AppSettings.applyJson(it, changedAt = result.settingsChangedAt) } }
+        if (withAccounts && accounts) AccountBook.receive(result.accounts.map { SavedAccount(it.id, it.site, it.name, it.avatar, it.values) })
         devices = result.devices
         result.content?.let { withContext(Dispatchers.IO) { files.write(own.firstOrNull(), name, cipher.seal(it)) } }
         listed.filter { it.name == old }.forEach { withContext(Dispatchers.IO) { files.delete(it) } }

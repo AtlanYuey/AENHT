@@ -713,3 +713,4 @@
 "Reading History, Progress and Favorite Artists" = "Historial, progreso y artistas favoritos";
 "If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead." = "Si no pasa nada al tocar Abrir, vuelve a firmar la app con el ID de paquete del certificado o usa la sincronización WebDAV.";
 "Stop using this folder? The files in it stay." = "¿Dejar de usar esta carpeta? Los archivos que contiene se conservan.";
+"Accounts are synced only when the folder has a password: E-Hentai logins and nhentai API keys. Other nhentai logins aren't. Logging out only affects this device." = "Las cuentas solo se sincronizan si la carpeta tiene contraseña: inicios de sesión de E-Hentai y claves API de nhentai. Los demás inicios de sesión de nhentai no. Cerrar sesión solo afecta a este dispositivo.";

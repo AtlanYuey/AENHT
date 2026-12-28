@@ -20,6 +20,8 @@ internal data class SyncFile(
     val favorites: List<FavoriteRecord> = emptyList(),
     val tombstones: List<Tombstone> = emptyList(),
     val artists: List<FavoriteArtist> = emptyList(),
+    /** Only in a sync folder's file with a password. */
+    val accounts: List<SyncAccount> = emptyList(),
 ) {
     companion object {
         /** The newest file format this version reads and writes. */

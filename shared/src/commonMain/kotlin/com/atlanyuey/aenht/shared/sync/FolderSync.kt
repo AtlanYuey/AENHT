@@ -3,8 +3,11 @@ package com.atlanyuey.aenht.shared.sync
 import com.atlanyuey.aenht.shared.app.Diagnostics
 import com.atlanyuey.aenht.shared.db.AenhtDatabase
 import com.atlanyuey.aenht.shared.db.Tombstone
+import com.atlanyuey.aenht.shared.nh.API_KEY_PREFIX
+import com.atlanyuey.aenht.shared.site.Site
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlin.coroutines.cancellation.CancellationException
@@ -12,6 +15,18 @@ import kotlin.time.Clock
 
 /** Another device seen in the sync folder. */
 data class FolderDevice(val name: String, val updatedAt: Long)
+
+/** A saved login of a site; [values] are its credentials. */
+@Serializable
+data class SyncAccount(val id: String, val site: String, val name: String, val avatar: String? = null, val values: Map<String, String>) {
+    /**
+     * Whether it works on several devices at once: E-Hentai's cookies and
+     * nhentai's API keys do. An nhentai login is renewed by one device, and
+     * the others' copies stop working.
+     */
+    val isShareable: Boolean
+        get() = if (site == Site.NHENTAI.key) values["access"]?.startsWith(API_KEY_PREFIX) == true else true
+}
 
 /** What one folder sync changed here, and what to write to the folder. */
 data class FolderSyncResult(
@@ -24,6 +39,8 @@ data class FolderSyncResult(
     val devices: List<FolderDevice>,
     /** Files written by a newer version of the app, left alone. */
     val newerFiles: Int,
+    /** Other devices' accounts that this one doesn't have. */
+    val accounts: List<SyncAccount>,
 )
 
 /**
@@ -44,12 +61,13 @@ class FolderSync internal constructor(private val db: AenhtDatabase, private val
      * [own] is this device's file as it is in the folder (null: none yet),
      * [others] the other devices'. One that can't be read (still arriving)
      * is passed over; the next sync reads it. [settings] is this device's
-     * settings as JSON, null when they aren't synced this way.
+     * settings as JSON, null when they aren't synced this way; [accounts]
+     * its accounts, null when they aren't (only ever with a password).
      */
     @Throws(CancellationException::class)
     suspend fun sync(
         own: String?, others: List<String>, device: String,
-        history: Boolean, settings: String?, settingsChangedAt: Long,
+        history: Boolean, settings: String?, settingsChangedAt: Long, accounts: List<SyncAccount>? = null,
     ): FolderSyncResult = lock.withLock {
         val previous = own?.let(::decode)
         val read = others.mapNotNull { text -> decode(text).also { if (it == null) Diagnostics.log("folder", "a file couldn't be read") } }
@@ -81,6 +99,7 @@ class FolderSync internal constructor(private val db: AenhtDatabase, private val
             history = if (history) db.history().all() else emptyList(),
             tombstones = if (history) db.tombstones().all().filter { it.kind in KINDS } else emptyList(),
             artists = if (history) db.artists().all() else emptyList(),
+            accounts = accounts.orEmpty().filter { it.isShareable }.sortedBy { it.id },
         )
         // Written again when something changed, or now and then to show the device is in use.
         val same = previous != null && previous.copy(updatedAt = file.updatedAt) == file && file.updatedAt - previous.updatedAt < REFRESH_DAYS * DAY
@@ -91,6 +110,10 @@ class FolderSync internal constructor(private val db: AenhtDatabase, private val
             historyChanged = historyChanged,
             devices = known.map { FolderDevice(it.device, it.updatedAt) }.sortedByDescending { it.updatedAt },
             newerFiles = newer.size,
+            accounts = if (accounts == null) emptyList() else {
+                val mine = accounts.map { it.id }.toSet()
+                fresh.sortedByDescending { it.updatedAt }.flatMap { it.accounts }.filter { it.isShareable && it.id !in mine }.distinctBy { it.id }
+            },
         )
     }
 

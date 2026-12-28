@@ -713,3 +713,4 @@
 "Reading History, Progress and Favorite Artists" = "閱讀記錄、進度和收藏的作者";
 "If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead." = "如果點「打開」沒有反應，請用憑證的 Bundle ID 重新簽名安裝，或改用 WebDAV 同步。";
 "Stop using this folder? The files in it stay." = "要停用這個資料夾嗎？裡面的檔案會保留。";
+"Accounts are synced only when the folder has a password: E-Hentai logins and nhentai API keys. Other nhentai logins aren't. Logging out only affects this device." = "資料夾設定密碼後才能同步帳號：包括 E-Hentai 登入和 nhentai 的 API 金鑰，用其他方式登入的 nhentai 不會同步。登出只影響這部裝置。";

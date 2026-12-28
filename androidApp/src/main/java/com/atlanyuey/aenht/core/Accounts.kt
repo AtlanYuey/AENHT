@@ -40,6 +40,23 @@ object AccountBook {
         if (store.putAll(mapOf("list" to json.encodeToString(ListSerializer(SavedAccount.serializer()), list)))) accounts = list
     }
 
+    /** Accounts removed from this device: a sync doesn't bring them back. */
+    private var removed: Set<String>
+        get() = store["removed"]?.split("\n")?.toSet() ?: emptySet()
+        set(value) { store["removed"] = value.joinToString("\n") }
+
+    fun allowRemoved() { removed = emptySet() }
+
+    /** Adds [others], accounts from the user's other devices; a site without a login uses the first of its. */
+    suspend fun receive(others: List<SavedAccount>) {
+        val gone = removed
+        val new = others.filter { other -> other.id !in gone && accounts.none { it.id == other.id } }
+        if (new.isEmpty()) return
+        save(accounts + new)
+        new.firstOrNull { it.site == Site.NHENTAI.key }?.let { if (Auth.accessToken.isNullOrEmpty()) switchTo(it) }
+        new.firstOrNull { it.site == Site.EHENTAI.key }?.let { if (!EhSession.isLoggedIn) switchTo(it) }
+    }
+
     fun accounts(site: Site) = accounts.filter { it.site == site.key }
 
     fun isActive(account: SavedAccount): Boolean = when (account.site) {
@@ -61,6 +78,7 @@ object AccountBook {
 
     private fun upsert(account: SavedAccount) {
         save(accounts.filter { it.id != account.id } + account)
+        if (account.id in removed) removed = removed - account.id
     }
 
     /** Saves the active nhentai login (after logging in or reloading the user). */
@@ -106,8 +124,15 @@ object AccountBook {
         return true
     }
 
-    fun forget(account: SavedAccount) = save(accounts.filter { it.id != account.id })
+    fun forget(account: SavedAccount) = forget { it.id == account.id }
+
+    private fun forget(which: (SavedAccount) -> Boolean) {
+        val (gone, kept) = accounts.partition(which)
+        if (gone.isEmpty()) return
+        removed = removed + gone.map { it.id }
+        save(kept)
+    }
 
     /** Forgets the active account of [site] (logging out). */
-    fun forgetActive(site: Site) = save(accounts.filter { !(it.site == site.key && isActive(it)) })
+    fun forgetActive(site: Site) = forget { it.site == site.key && isActive(it) }
 }

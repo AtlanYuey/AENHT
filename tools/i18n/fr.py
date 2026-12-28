@@ -713,4 +713,5 @@ T = [
     "Historique, progression et artistes favoris",
     "Si rien ne se passe en touchant Ouvrir, signez à nouveau l’app avec l’identifiant de bundle du certificat, ou utilisez la synchronisation WebDAV.",
     "Ne plus utiliser ce dossier ? Les fichiers qu’il contient sont conservés.",
+    "Les comptes ne sont synchronisés que si le dossier a un mot de passe : connexions E-Hentai et clés API nhentai. Les autres connexions nhentai ne le sont pas. La déconnexion ne concerne que cet appareil.",
 ]

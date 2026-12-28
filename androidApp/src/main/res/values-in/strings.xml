@@ -714,9 +714,10 @@
     <string name="l_711">Riwayat, Progres, dan Artis Favorit</string>
     <string name="l_712">Jika tidak terjadi apa-apa saat mengetuk Buka, tanda tangani ulang aplikasi dengan Bundle ID sertifikat, atau gunakan Sinkronisasi WebDAV.</string>
     <string name="l_713">Berhenti menggunakan folder ini? File di dalamnya tetap ada.</string>
-    <string name="l_714">Cadangan Pengaturan</string>
-    <string name="l_715">Simpan pengaturan sebagai file lalu impor di perangkat lain. File ini juga dapat digunakan di app iOS.</string>
-    <string name="l_716">Cadangan bawaan Android juga menyimpan pengaturan ini.</string>
-    <string name="l_717">Saat Anda kembali ke app, tawarkan untuk membuka tautan nhentai yang ada di papan klip.</string>
-    <string name="l_718">Pencarian terbaru muncul saat Anda mulai mencari. Jika dinonaktifkan, pencarian baru tidak disimpan dan daftarnya disembunyikan.</string>
+    <string name="l_714">Akun hanya disinkronkan jika folder memiliki kata sandi: login E-Hentai dan kunci API nhentai. Login nhentai lainnya tidak. Keluar hanya memengaruhi perangkat ini.</string>
+    <string name="l_715">Cadangan Pengaturan</string>
+    <string name="l_716">Simpan pengaturan sebagai file lalu impor di perangkat lain. File ini juga dapat digunakan di app iOS.</string>
+    <string name="l_717">Cadangan bawaan Android juga menyimpan pengaturan ini.</string>
+    <string name="l_718">Saat Anda kembali ke app, tawarkan untuk membuka tautan nhentai yang ada di papan klip.</string>
+    <string name="l_719">Pencarian terbaru muncul saat Anda mulai mencari. Jika dinonaktifkan, pencarian baru tidak disimpan dan daftarnya disembunyikan.</string>
 </resources>

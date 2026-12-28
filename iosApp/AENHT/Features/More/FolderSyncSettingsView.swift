@@ -31,9 +31,14 @@ struct FolderSyncSettingsView: View {
             }
 
             if service.isConfigured {
-                Section("Sync Content") {
+                Section {
                     Toggle("Reading History, Progress and Favorite Artists", isOn: $service.history)
                     Toggle("Settings", isOn: $service.settings)
+                    if service.hasPassword { Toggle("Accounts", isOn: $service.accounts) }
+                } header: {
+                    Text("Sync Content")
+                } footer: {
+                    Text("Accounts are synced only when the folder has a password: E-Hentai logins and nhentai API keys. Other nhentai logins aren't. Logging out only affects this device.")
                 }
                 Section {
                     SecureField("Password", text: $password)

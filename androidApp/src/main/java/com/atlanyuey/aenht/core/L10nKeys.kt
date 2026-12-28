@@ -719,10 +719,11 @@ object L10nKeys {
         "Reading History, Progress and Favorite Artists" to R.string.l_711,
         "If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead." to R.string.l_712,
         "Stop using this folder? The files in it stay." to R.string.l_713,
-        "Settings Backup" to R.string.l_714,
-        "Save the settings as a file and import it on another device. The file also works with the iOS app." to R.string.l_715,
-        "Android's own backup also keeps these settings." to R.string.l_716,
-        "When you return to the app, offer to open an nhentai link found on the clipboard." to R.string.l_717,
-        "Recent searches show when you start a search. When this is off, new searches aren't saved and the list is hidden." to R.string.l_718,
+        "Accounts are synced only when the folder has a password: E-Hentai logins and nhentai API keys. Other nhentai logins aren't. Logging out only affects this device." to R.string.l_714,
+        "Settings Backup" to R.string.l_715,
+        "Save the settings as a file and import it on another device. The file also works with the iOS app." to R.string.l_716,
+        "Android's own backup also keeps these settings." to R.string.l_717,
+        "When you return to the app, offer to open an nhentai link found on the clipboard." to R.string.l_718,
+        "Recent searches show when you start a search. When this is off, new searches aren't saved and the list is hidden." to R.string.l_719,
     )
 }

@@ -7,6 +7,7 @@ import com.atlanyuey.aenht.shared.db.openInMemoryDatabase
 import com.atlanyuey.aenht.shared.site.GalleryKey
 import com.atlanyuey.aenht.shared.sync.FolderSync
 import com.atlanyuey.aenht.shared.sync.FolderSyncResult
+import com.atlanyuey.aenht.shared.sync.SyncAccount
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,10 +25,11 @@ class FolderSyncTest {
         val history = HistoryRepository(db) { ++clock }
         var settings: String? = null
         var changedAt = 0L
+        var accounts: List<SyncAccount>? = null
 
         suspend fun run(withHistory: Boolean = true): FolderSyncResult {
             val file = FolderSync.fileName(name)
-            val result = sync.sync(folder[file], folder.filterKeys { it != file }.values.toList(), name, withHistory, settings, changedAt)
+            val result = sync.sync(folder[file], folder.filterKeys { it != file }.values.toList(), name, withHistory, settings, changedAt, accounts)
             result.content?.let { folder[file] = it }
             return result
         }
@@ -150,5 +152,27 @@ class FolderSyncTest {
         assertTrue(FolderSync.isSyncFile(FolderSync.fileName("abc")))
         assertTrue(FolderSync.isSyncFile("sync-abc 2.bin"))
         assertFalse(FolderSync.isSyncFile("AENHT Settings.json"))
+    }
+
+    @Test fun accountsReachOnlyDevicesThatSyncThem() = runTest {
+        val a = Device("A"); val b = Device("B"); val c = Device("C")
+        val eh = SyncAccount("eh:1", "eh", "ID 1", null, mapOf("member" to "1", "hash" to "h"))
+        val key = SyncAccount("nh:2", "nh", "two", null, mapOf("access" to "key:abc"))
+        val login = SyncAccount("nh:3", "nh", "three", null, mapOf("access" to "token", "refresh" to "r"))
+        a.accounts = listOf(login, key, eh); b.accounts = emptyList()
+        a.run()
+        assertEquals(listOf(eh, key), b.run().accounts)
+        assertFalse(folder.getValue(FolderSync.fileName("A")).contains("refresh"), "a login renewed by one device stays on it")
+        assertTrue(c.run().accounts.isEmpty())
+
+        // One it has already isn't brought again, and one forgotten elsewhere stays here.
+        b.accounts = listOf(eh); a.accounts = emptyList()
+        b.run(); assertEquals(listOf(eh), a.run().accounts)
+        assertTrue(b.run().accounts.isEmpty())
+
+        // Turned off: they leave this device's file.
+        b.accounts = null
+        b.run()
+        assertFalse(folder.getValue(FolderSync.fileName("B")).contains("hash"))
     }
 }

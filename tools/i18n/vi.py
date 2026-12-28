@@ -713,4 +713,5 @@ T = [
     "Lịch sử, tiến độ và tác giả yêu thích",
     "Nếu chạm Mở mà không có phản hồi, hãy ký lại ứng dụng bằng Bundle ID của chứng chỉ, hoặc dùng đồng bộ WebDAV.",
     "Ngừng dùng thư mục này? Các tệp trong đó vẫn được giữ lại.",
+    "Tài khoản chỉ được đồng bộ khi thư mục có mật khẩu: đăng nhập E-Hentai và khóa API nhentai. Các kiểu đăng nhập nhentai khác thì không. Đăng xuất chỉ ảnh hưởng đến thiết bị này.",
 ]

@@ -238,7 +238,7 @@ The app switcher can blur images only, blur images and text, blur the whole app,
 <details>
 <summary><b>Sync, backups, and other settings</b></summary>
 
-- **Sync Folder** (off by default) syncs the reading history and progress, and optionally the settings, through a folder your devices share. The files are encrypted, and you can set a password. An iPhone and an iPad can use one in iCloud Drive; on Android, use it with an app that syncs folders.
+- **Sync Folder** (off by default) syncs the reading history and progress, and optionally the settings, through a folder your devices share. The files are encrypted, and you can set a password; with one, accounts can be synced too. An iPhone and an iPad can use one in iCloud Drive; on Android, use it with an app that syncs folders.
 - WebDAV syncs settings, history, and favorite copies between Android and iPhone. Nextcloud, NAS servers, and Jianguoyun with an app password are supported, with optional sync on opening/backgrounding.
 - With server ETag support, uploads check for concurrent changes and merge before retrying. Persistent conflicts ask you to retry later instead of overwriting. Servers without ETags lack this protection; avoid simultaneous sync there.
 - Synchronized favorite copies stay hidden until this device has fully fetched the signed-in account's website favorites, preventing another account's copies from appearing.

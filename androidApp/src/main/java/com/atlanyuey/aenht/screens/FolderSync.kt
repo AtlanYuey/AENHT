@@ -36,9 +36,12 @@ class FolderSyncScreen : Screen() {
                 ButtonRow(tr(if (service.isConfigured) "Change Folder" else "Choose Folder"), { runCatching { picker.launch(null) } }, last = true)
             }
             if (service.isConfigured) {
-                section("Sync Content") {
+                section("Sync Content", footer = {
+                    FooterText(tr("Accounts are synced only when the folder has a password: E-Hentai logins and nhentai API keys. Other nhentai logins aren't. Logging out only affects this device."))
+                }) {
                     ToggleRow(tr("Reading History, Progress and Favorite Artists"), service.history, { service.changeHistory(it) })
-                    ToggleRow(tr("Settings"), service.settings, { service.changeSettings(it) }, last = true)
+                    ToggleRow(tr("Settings"), service.settings, { service.changeSettings(it) }, last = !service.hasPassword)
+                    if (service.hasPassword) ToggleRow(tr("Accounts"), service.accounts, { service.changeAccounts(it) }, last = true)
                 }
                 section("Password", footer = {
                     FooterText(tr("The files in the folder are always encrypted. Without a password, anyone with AENHT can still open them; with one, only devices with the same password can."))

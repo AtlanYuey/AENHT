@@ -31,6 +31,15 @@ final class FolderSyncService {
     var auto: Bool { didSet { defaults.set(auto, forKey: "folderSyncAuto"); watch() } }
     var history: Bool { didSet { defaults.set(history, forKey: "folderSyncHistory"); syncAgain() } }
     var settings: Bool { didSet { defaults.set(settings, forKey: "folderSyncSettings"); syncAgain() } }
+    /// Only with a password.
+    var accounts: Bool {
+        didSet {
+            guard accounts != oldValue else { return }
+            defaults.set(accounts, forKey: "folderSyncAccounts")
+            if accounts { AccountBook.shared.allowRemoved() }
+            syncAgain()
+        }
+    }
     private(set) var lastSync: Date?
     private(set) var syncing = false
     private(set) var error: String?
@@ -46,6 +55,7 @@ final class FolderSyncService {
         auto = defaults.object(forKey: "folderSyncAuto") as? Bool ?? true
         history = defaults.object(forKey: "folderSyncHistory") as? Bool ?? true
         settings = defaults.object(forKey: "folderSyncSettings") as? Bool ?? false
+        accounts = defaults.bool(forKey: "folderSyncAccounts") && defaults.bool(forKey: "folderSyncHasPassword")
         lastSync = defaults.object(forKey: "folderSyncLast") as? Date
     }
 
@@ -69,6 +79,7 @@ final class FolderSyncService {
         hasPassword = !text.isEmpty
         defaults.set(hasPassword, forKey: "folderSyncHasPassword")
         cipher = nil
+        if !hasPassword { accounts = false }
         syncAgain()
     }
 
@@ -109,7 +120,7 @@ final class FolderSyncService {
         watcher?.cancel()
         bookmark = nil; folderName = ""; lastSync = nil; error = nil; devices = nil; seen = nil
         Keychain.delete("folder_password")
-        hasPassword = false; cipher = nil
+        hasPassword = false; accounts = false; cipher = nil
         for key in ["folderSyncBookmark", "folderSyncName", "folderSyncLast", "folderSyncHasPassword"] { defaults.removeObject(forKey: key) }
     }
 
@@ -151,12 +162,13 @@ final class FolderSyncService {
         let count = (try? context.fetchCount(FetchDescriptor<HistoryEntry>())) ?? 0
         let artists = ArtistStore.shared.artists
         let reading = history ? "\(count)|\(read)|\(artists.count)|\(artists.map(\.addedAt).max() ?? 0)" : ""
-        return reading + (settings ? "|\(AppSettings.shared.changedAt)" : "")
+        return reading + (settings ? "|\(AppSettings.shared.changedAt)" : "") + (accounts ? "|\(AccountBook.shared.accounts.hashValue)" : "")
     }
 
     private func sync(_ files: FolderFiles) async throws {
         let name = fileName
         let local = localState()
+        let withAccounts = accounts && hasPassword
         let old = FolderSync.companion.oldFileName(id: device)
         let cipher = try currentCipher()
         let listing = try await Self.offMain { try files.read(own: name) }
@@ -169,8 +181,11 @@ final class FolderSyncService {
         if history { try await HistorySync.shared.push() }
         let json = settings ? (try? JSONSerialization.data(withJSONObject: app.syncedSnapshot(), options: [.sortedKeys]))
             .flatMap { String(data: $0, encoding: .utf8) } : nil
+        let logins: [SyncAccount]? = withAccounts ? AccountBook.shared.accounts.map {
+            SyncAccount(id: $0.id, site: $0.site, name: $0.name, avatar: $0.avatar, values: $0.values)
+        } : nil
         let result = try await engine.sync(own: own, others: others, device: UIDevice.current.name,
-                                           history: history, settings: json, settingsChangedAt: app.changedAt)
+                                           history: history, settings: json, settingsChangedAt: app.changedAt, accounts: logins)
         if history { try await HistorySync.shared.pull(since: started) }
         if let remote = result.settings, let data = remote.data(using: .utf8),
            let values = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
@@ -178,6 +193,11 @@ final class FolderSyncService {
             app.setChangedAt(result.settingsChangedAt)
         }
         guard isConfigured else { return }
+        if withAccounts, accounts {
+            await AccountBook.shared.receive(result.accounts.map {
+                SavedAccount(id: $0.id, site: $0.site, name: $0.name, avatar: $0.avatar, values: $0.values)
+            })
+        }
         devices = result.devices
         if let content = result.content { try await Self.offMain { try files.write(cipher.seal(content), to: name) } }
         try? await Self.offMain { try files.delete(old) }

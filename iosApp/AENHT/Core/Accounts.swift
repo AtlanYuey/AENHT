@@ -35,6 +35,26 @@ final class AccountBook {
         accounts = list
     }
 
+    /// Accounts removed from this device: a sync doesn't bring them back.
+    private var removed: Set<String> {
+        get { Set((Keychain.read("removed_accounts") ?? "").split(separator: "\n").map(String.init)) }
+        set {
+            if newValue.isEmpty { Keychain.delete("removed_accounts") } else { Keychain.write("removed_accounts", newValue.sorted().joined(separator: "\n")) }
+        }
+    }
+
+    func allowRemoved() { removed = [] }
+
+    /// Adds [others], accounts from the user's other devices; a site without a login uses the first of its.
+    func receive(_ others: [SavedAccount]) async {
+        let gone = removed
+        let new = others.filter { other in !gone.contains(other.id) && !accounts.contains { $0.id == other.id } }
+        guard !new.isEmpty else { return }
+        save(accounts + new)
+        if !AuthStore.shared.isLoggedIn, let first = new.first(where: { $0.siteKind == .nhentai }) { await switchTo(first) }
+        if !EhSession.shared.isLoggedIn, let first = new.first(where: { $0.siteKind == .ehentai }) { await switchTo(first) }
+    }
+
     func accounts(for site: SiteKind) -> [SavedAccount] { accounts.filter { $0.siteKind == site } }
 
     func isActive(_ account: SavedAccount) -> Bool {
@@ -57,6 +77,7 @@ final class AccountBook {
 
     private func upsert(_ account: SavedAccount) {
         save(accounts.filter { $0.id != account.id } + [account])
+        if removed.contains(account.id) { removed.remove(account.id) }
     }
 
     /// Saves the active nhentai login (after logging in or reloading the user).
@@ -99,8 +120,8 @@ final class AccountBook {
         return true
     }
 
-    func forget(_ account: SavedAccount) { save(accounts.filter { $0.id != account.id }) }
-
-    /// Forgets the active account of `site` (logging out).
-    func forgetActive(_ site: SiteKind) { save(accounts.filter { !($0.siteKind == site && isActive($0)) }) }
+    func forget(_ account: SavedAccount) {
+        removed.insert(account.id)
+        save(accounts.filter { $0.id != account.id })
+    }
 }
