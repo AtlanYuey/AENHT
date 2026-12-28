@@ -4,25 +4,27 @@ import Shared
 import SwiftData
 import UIKit
 
+/// Keeps the app running for a moment after it leaves the screen.
+@MainActor
+final class BackgroundTime {
+    private var id = UIBackgroundTaskIdentifier.invalid
+    func begin() { id = UIApplication.shared.beginBackgroundTask(withName: "Sync") { [weak self] in self?.end() } }
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
+    }
+}
+
 /// One sync at a time, WebDAV or folder (both change the same history),
 /// each finished even when the app goes to the background meanwhile.
 @MainActor
 enum SyncQueue {
     private static var last: Task<Void, Never>?
 
-    @MainActor private final class Background {
-        private var id = UIBackgroundTaskIdentifier.invalid
-        func begin() { id = UIApplication.shared.beginBackgroundTask(withName: "Sync") { [weak self] in self?.end() } }
-        func end() {
-            guard id != .invalid else { return }
-            UIApplication.shared.endBackgroundTask(id)
-            id = .invalid
-        }
-    }
-
     static func run(_ work: @escaping @MainActor () async -> Void) {
         let previous = last
-        let background = Background()
+        let background = BackgroundTime()
         background.begin()
         last = Task {
             await previous?.value

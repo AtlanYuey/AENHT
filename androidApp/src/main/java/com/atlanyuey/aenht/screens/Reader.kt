@@ -377,11 +377,15 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
     private val openedAt = page
     private val keptAtOpen = HistoryStore.lastReadPage(source.summary.key)
     private var turned = false
+    /** The page last saved from here. */
+    private var savedPage: Int? = null
 
     /** Opened at its start, or where it was left, and no page turned: seen, not read (its page stays). */
     private fun record() {
         if (page != openedAt || (openedAt != 0 && openedAt != keptAtOpen)) turned = true
-        HistoryStore.record(source.summary, if (turned) page else null)
+        // Saved already: not again as if just read (another device may have read on meanwhile).
+        HistoryStore.record(source.summary, if (turned && page != savedPage) page else null)
+        if (turned) savedPage = page
     }
 
     /** Turns to [target] as Tap to Turn says; a spread fade starts at [at] (fractions of the screen; the middle without). */
@@ -740,6 +744,8 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                 record()
             }
         }
+        // Left right after a page was turned: it counts.
+        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { if (page != savedPage) record() }
         // Saved once the page settles, not on every turn.
         LaunchedEffect(page) {
             delay(700)

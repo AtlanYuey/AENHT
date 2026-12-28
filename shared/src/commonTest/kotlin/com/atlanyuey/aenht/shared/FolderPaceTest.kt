@@ -2,6 +2,7 @@ package com.atlanyuey.aenht.shared
 
 import com.atlanyuey.aenht.shared.sync.FolderPace
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -21,11 +22,11 @@ class FolderPaceTest {
         assertFalse(due("c", 40))
     }
 
-    @Test fun readingOnIsSentEveryMinute() {
-        for (i in 1..6) assertFalse(due("p$i", i * 10))
-        assertTrue(due("p7", 70))
+    @Test fun readingOnIsSentEveryHalfMinute() {
+        for (i in 1..6) assertFalse(due("p$i", i * 5))
+        assertTrue(due("p7", 35))
         pace.done("p7")
-        assertFalse(due("p8", 80))
+        assertFalse(due("p8", 40))
     }
 
     @Test fun whatWasReadDuringASyncIsSentAfterIt() {
@@ -34,9 +35,22 @@ class FolderPaceTest {
         assertFalse(due("c", 30)); assertTrue(due("c", 40))
     }
 
-    @Test fun aFailureWaitsAMinute() {
+    @Test fun aFailureWaitsUnlessTheAppIsOpenedAgain() {
         due("b", 10); assertTrue(due("b", 20))
         pace.failed(20_000)
-        assertFalse(due("b", 30, others = true)); assertTrue(due("b", 80))
+        assertFalse(due("b", 30, others = true)); assertTrue(due("b", 35))
+        pace.failed(40_000)
+        pace.opened()
+        assertTrue(due("b", 45))
+    }
+
+    @Test fun theFirstMinuteLooksAgainAndAgain() {
+        pace.opened()
+        assertEquals(listOf(10, 20, 30, 40, 50, 60), (5..200 step 5).filter { due("a", it) })
+    }
+
+    @Test fun whatTheFolderDoesNotHaveYetIsKnown() {
+        assertFalse(pace.isUnsaved("a")); assertTrue(pace.isUnsaved("b"))
+        assertTrue(FolderPace().isUnsaved("a"))
     }
 }

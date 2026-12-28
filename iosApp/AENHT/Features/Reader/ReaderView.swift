@@ -340,7 +340,11 @@ struct ReaderView: View {
             .onChange(of: sliderEditing) { scheduleHide() }
             .onChange(of: showSettings) { scheduleHide() }
             .onChange(of: showAutoReadOptions) { scheduleHide() }
-            .onChange(of: scenePhase) { if scenePhase != .active { autoRead = false } }
+            .onChange(of: scenePhase) { old, phase in
+                if phase != .active { autoRead = false }
+                // Left right after a page was turned: it counts.
+                if old == .active, page != mark.saved { recordPage() }
+            }
             .onChange(of: autoRead) { if autoRead { chromeVisible = false } }
             .onChange(of: page) { _, new in
                 ReaderProgress.shared.set(new, gallery: source.item.transitionKey)
@@ -656,6 +660,8 @@ struct ReaderView: View {
         var opened: Int?
         var kept: Int?
         var turned = false
+        /// The page last saved from here.
+        var saved: Int?
     }
 
     @State private var mark = ReadingMark()
@@ -667,8 +673,10 @@ struct ReaderView: View {
             mark.kept = modelContext.lastReadPage(key: source.item.uid)
         }
         if page != mark.opened || (page != 0 && page != mark.kept) { mark.turned = true }
+        // Saved already: not again as if just read (another device may have read on meanwhile).
         modelContext.recordHistory(item: source.item, title: source.title,
-                                   numPages: source.numPages, page: mark.turned ? page : nil)
+                                   numPages: source.numPages, page: mark.turned && page != mark.saved ? page : nil)
+        if mark.turned { mark.saved = page }
     }
 
     /// The reader's size in points (where a tap is, as a fraction of it).

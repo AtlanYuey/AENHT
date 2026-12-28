@@ -20,7 +20,13 @@ final class FolderSyncService {
     @ObservationIgnored private var seen: Set<String>?
     /// Something changed during a sync: another follows it.
     @ObservationIgnored private var again = false
+    /// The app is leaving during a sync: what is new here is written right after it.
+    @ObservationIgnored private var saveAgain = false
     @ObservationIgnored private let pace = FolderPace()
+    @ObservationIgnored private let reads = FolderFiles.Reads()
+    /// In the background: only this device's own file is written.
+    @ObservationIgnored private var away = false
+    @ObservationIgnored private var upload: Task<Void, Never>?
 
     /// Kept while the password stays the same (its key takes a moment to work out).
     @ObservationIgnored private var cipher: FolderCipher?
@@ -128,16 +134,30 @@ final class FolderSyncService {
         if syncing { again = true } else { syncNow() }
     }
 
-    func syncNow() {
+    func syncNow() { start(ownOnly: false) }
+
+    /// Puts what is new here in the folder at once, without waiting for the other devices' files.
+    private func save() {
+        reads.stop()
+        if syncing { saveAgain = true } else { start(ownOnly: true) }
+    }
+
+    private func start(ownOnly: Bool) {
         guard isConfigured, !syncing else { return }
         syncing = true
         SyncQueue.run { [self] in
             defer {
                 syncing = false
-                if again { again = false; syncNow() }
+                if again || saveAgain {
+                    let ownOnly = away || saveAgain
+                    again = false; saveAgain = false
+                    start(ownOnly: ownOnly)
+                }
             }
             guard let files else { return }
-            do { try await sync(files) } catch {
+            if ownOnly, !pace.isUnsaved(local: localState()) { return }
+            if !away { reads.reset() }
+            do { try await sync(files, ownOnly: ownOnly) } catch {
                 pace.failed(now: Self.milliseconds)
                 Diagnostics.shared.log(category: "folder", message: String(describing: type(of: error)))
                 if isConfigured { self.error = Self.unreachable }
@@ -165,13 +185,14 @@ final class FolderSyncService {
         return reading + (settings ? "|\(AppSettings.shared.changedAt)" : "") + (accounts ? "|\(AccountBook.shared.accounts.hashValue)" : "")
     }
 
-    private func sync(_ files: FolderFiles) async throws {
+    private func sync(_ files: FolderFiles, ownOnly: Bool) async throws {
         let name = fileName
         let local = localState()
         let withAccounts = accounts && hasPassword
         let old = FolderSync.companion.oldFileName(id: device)
         let cipher = try currentCipher()
-        let listing = try await Self.offMain { try files.read(own: name) }
+        let reads = self.reads
+        let listing = try await Self.offMain { try files.read(own: name, others: !ownOnly, reads: reads) }
         let (own, others, locked) = try await Self.offMain {
             (listing.own.flatMap(cipher.open), listing.others.compactMap(cipher.open), listing.others.filter(cipher.isLocked).count)
         }
@@ -186,7 +207,7 @@ final class FolderSyncService {
         } : nil
         let result = try await engine.sync(own: own, others: others, device: UIDevice.current.name,
                                            history: history, settings: json, settingsChangedAt: app.changedAt, accounts: logins)
-        if history { try await HistorySync.shared.pull(since: started) }
+        if history, !ownOnly { try await HistorySync.shared.pull(since: started) }
         if let remote = result.settings, let data = remote.data(using: .utf8),
            let values = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             app.apply(values, fromSync: true)
@@ -198,25 +219,29 @@ final class FolderSyncService {
                 SavedAccount(id: $0.id, site: $0.site, name: $0.name, avatar: $0.avatar, values: $0.values)
             })
         }
-        devices = result.devices
         if let content = result.content { try await Self.offMain { try files.write(cipher.seal(content), to: name) } }
-        try? await Self.offMain { try files.delete(old) }
-        seen = listing.signature
         pace.done(local: local)
+        lastSync = .now
+        defaults.set(lastSync, forKey: "folderSyncLast")
+        if ownOnly { return }
+        try? await Self.offMain { try files.delete(old) }
+        devices = result.devices
+        seen = listing.signature
         if listing.unread > 0 { pace.failed(now: Self.milliseconds) }
         error = locked > 0
             ? String(localized: "Another device uses a different password for this folder. Set the same password on each device.")
             : result.newerFiles > 0 ? String(localized: "Another device uses a newer version of AENHT. Update the app to sync with it.") : nil
-        lastSync = .now
-        defaults.set(lastSync, forKey: "folderSyncLast")
     }
 
     /// While the app is open: syncs at once, then whenever another device's file or something here changes.
     func watch() {
         watcher?.cancel()
+        upload?.cancel()
+        away = false; saveAgain = false
+        pace.opened()
         guard auto, isConfigured else { return }
         watcher = Task {
-            syncNow()
+            syncAgain()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(Int(FolderPace.companion.LOOK_SECONDS)))
                 guard !Task.isCancelled, let files, !syncing else { continue }
@@ -228,9 +253,30 @@ final class FolderSyncService {
         }
     }
 
-    /// The app goes to the background: what was read is put in the folder.
+    /// The app is about to leave the screen (it can be closed from the app switcher).
+    func leaving() {
+        if auto, isConfigured { save() }
+    }
+
+    /// The app goes to the background: what was read is put in the folder,
+    /// and the app stays until iCloud has taken it, as long as it may.
     func enterBackground() {
         watcher?.cancel()
-        if auto { syncAgain() }
+        guard auto, isConfigured else { return }
+        away = true
+        save()
+        upload?.cancel()
+        let name = fileName
+        let time = BackgroundTime()
+        time.begin()
+        upload = Task {
+            defer { time.end() }
+            for _ in 0..<25 {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled, let files else { return }
+                if syncing { continue }
+                guard (try? await Self.offMain({ try files.isUploading(name) })) == true else { return }
+            }
+        }
     }
 }

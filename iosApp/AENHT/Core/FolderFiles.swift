@@ -5,6 +5,31 @@ import Foundation
 /// a file not on this device yet is fetched when it is read. Everything
 /// here can wait for that, so it is called off the main thread.
 struct FolderFiles {
+    /// Lets a wait for the other devices' files be cut short.
+    final class Reads: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stopped = false
+        private var current: NSFileCoordinator?
+
+        func reset() { lock.withLock { stopped = false } }
+
+        func stop() {
+            let waiting = lock.withLock { stopped = true; return current }
+            waiting?.cancel()
+        }
+
+        /// False when stopped: nothing more is read.
+        fileprivate func begin(_ coordinator: NSFileCoordinator) -> Bool {
+            lock.withLock {
+                guard !stopped else { return false }
+                current = coordinator
+                return true
+            }
+        }
+
+        fileprivate func end() { lock.withLock { current = nil } }
+    }
+
     struct Listing {
         /// This device's file.
         var own: String?
@@ -64,9 +89,11 @@ struct FolderFiles {
         return "\(file.lastPathComponent)|\(values?.contentModificationDate?.timeIntervalSince1970 ?? 0)|\(values?.fileSize ?? 0)|\(values?.ubiquitousItemDownloadingStatus?.rawValue ?? "")"
     }
 
-    private static func text(of file: URL) -> String? {
+    private static func text(of file: URL, reads: Reads? = nil) -> String? {
         var text: String?
         try? coordinated { coordinator, error in
+            if let reads, !reads.begin(coordinator) { return }
+            defer { reads?.end() }
             coordinator.coordinate(readingItemAt: file, options: [], error: error) { text = try? String(contentsOf: $0, encoding: .utf8) }
         }
         return text
@@ -83,7 +110,9 @@ struct FolderFiles {
         }
     }
 
-    func read(own: String) throws -> Listing {
+    /// This device's file, and unless [others] is false the other devices'
+    /// (those not read yet when [reads] is stopped count as unread).
+    func read(own: String, others: Bool = true, reads: Reads? = nil) throws -> Listing {
         try withFolder { folder in
             var listing = Listing()
             for name in try names(in: folder) {
@@ -92,14 +121,23 @@ struct FolderFiles {
                     listing.own = Self.text(of: file)
                     continue
                 }
+                guard others else { continue }
                 // From before it is read: a change while it is being read shows at the next look.
                 let state = Self.state(of: file)
-                if let text = Self.text(of: file) {
+                if let text = Self.text(of: file, reads: reads) {
                     listing.others.append(text)
                     listing.signature.insert(state)
                 } else { listing.unread += 1 }
             }
             return listing
+        }
+    }
+
+    /// Whether iCloud still has to take the newest version of a file.
+    func isUploading(_ name: String) throws -> Bool {
+        try withFolder { folder in
+            let values = try folder.appendingPathComponent(name).resourceValues(forKeys: [.ubiquitousItemIsUploadedKey])
+            return values.ubiquitousItemIsUploaded == false
         }
     }
 

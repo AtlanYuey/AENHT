@@ -108,6 +108,8 @@ object FolderSyncService {
     /** The other devices' files as they were at the last sync. */
     private var seen: Set<Triple<String, Long, Long>>? = null
     private val pace = FolderPace()
+    /** In the background: only this device's own file is written. */
+    @Volatile private var away = false
 
     val isConfigured: Boolean get() = tree != null
 
@@ -124,9 +126,10 @@ object FolderSyncService {
         accounts = hasPassword && prefs.getBoolean("accounts", false)
         lastSync = prefs.getLong("lastSync", 0L).takeIf { it > 0 }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) = watch()
+            override fun onStart(owner: LifecycleOwner) { away = false; watch() }
             override fun onStop(owner: LifecycleOwner) {
                 watcher?.cancel()
+                away = true
                 if (auto) syncAgain()
             }
         })
@@ -209,7 +212,7 @@ object FolderSyncService {
         if (job?.isActive == true) return job
         job = AppScope.launch {
             syncing = true
-            try { SyncLock.withLock { sync(TreeFiles(appContext, tree)) } }
+            try { SyncLock.withLock { sync(TreeFiles(appContext, tree), ownOnly = away) } }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 com.atlanyuey.aenht.shared.app.Diagnostics.log("folder", e.javaClass.simpleName)
@@ -227,7 +230,9 @@ object FolderSyncService {
         return reading + (if (settings) "|${AppSettings.changedAt}" else "") + if (accounts) "|${AccountBook.accounts.hashCode()}" else ""
     }
 
-    private suspend fun sync(files: TreeFiles) {
+    /** With [ownOnly], puts what is new here in the folder without waiting for the other devices' files. */
+    private suspend fun sync(files: TreeFiles, ownOnly: Boolean) {
+        if (ownOnly && !pace.isUnsaved(localState())) return
         val local = localState()
         val withAccounts = accounts && hasPassword
         HistoryStore.flush()
@@ -237,7 +242,7 @@ object FolderSyncService {
         val listed = withContext(Dispatchers.IO) { files.list(also = old) }
         val own = listed.filter { it.name == name }
         val (ownText, texts) = withContext(Dispatchers.IO) {
-            own.firstOrNull()?.let(files::read)?.let(cipher::open) to listed.filter { it.name != name && it.name != old }.map { it to files.read(it) }
+            own.firstOrNull()?.let(files::read)?.let(cipher::open) to listed.filter { !ownOnly && it.name != name && it.name != old }.map { it to files.read(it) }
         }
         val (opened, locked) = withContext(Dispatchers.IO) {
             texts.mapNotNull { it.second }.let { all -> all.mapNotNull(cipher::open) to all.count(cipher::isLocked) }
@@ -250,20 +255,21 @@ object FolderSyncService {
         if (result.historyChanged > 0) HistoryStore.reloadFromDatabase()
         result.settings?.let { runCatching { AppSettings.applyJson(it, changedAt = result.settingsChangedAt) } }
         if (withAccounts && accounts) AccountBook.receive(result.accounts.map { SavedAccount(it.id, it.site, it.name, it.avatar, it.values) })
-        devices = result.devices
         result.content?.let { withContext(Dispatchers.IO) { files.write(own.firstOrNull(), name, cipher.seal(it)) } }
+        pace.done(local)
+        val now = System.currentTimeMillis()
+        lastSync = now
+        prefs.edit().putLong("lastSync", now).apply()
+        if (ownOnly) return
+        devices = result.devices
         listed.filter { it.name == old }.forEach { withContext(Dispatchers.IO) { files.delete(it) } }
         seen = signature(texts.filter { it.second != null }.map { it.first })
-        pace.done(local)
         if (texts.any { it.second == null }) pace.failed(System.currentTimeMillis())
         error = when {
             locked > 0 -> L10n.string("Another device uses a different password for this folder. Set the same password on each device.")
             result.newerFiles > 0 -> L10n.string("Another device uses a newer version of AENHT. Update the app to sync with it.")
             else -> null
         }
-        val now = System.currentTimeMillis()
-        lastSync = now
-        prefs.edit().putLong("lastSync", now).apply()
     }
 
     private fun signature(files: List<TreeFiles.File>) = files.map { Triple(it.name, it.modified, it.size) }.toSet()
@@ -273,6 +279,7 @@ object FolderSyncService {
         watcher?.cancel()
         val tree = tree ?: return
         if (!auto) return
+        pace.opened()
         watcher = AppScope.launch {
             syncNow()?.join()
             while (isActive) {

@@ -45,6 +45,30 @@ final class FolderFilesTests: XCTestCase {
         XCTAssertEqual(listing.others, ["theirs"])
     }
 
+    func testLeavingReadsOnlyThisDevicesFile() throws {
+        try files.write("mine", to: "sync-a.json")
+        try files.write("theirs", to: "sync-b.json")
+        let own = try files.read(own: "sync-a.json", others: false)
+        XCTAssertEqual(own.own, "mine")
+        XCTAssertEqual(own.others, [])
+        XCTAssertEqual(own.unread, 0)
+
+        // Stopped: the others aren't waited for, and count as not read yet.
+        let reads = FolderFiles.Reads()
+        reads.stop()
+        let stopped = try files.read(own: "sync-a.json", reads: reads)
+        XCTAssertEqual(stopped.own, "mine")
+        XCTAssertEqual(stopped.others, [])
+        XCTAssertEqual(stopped.unread, 1)
+        reads.reset()
+        XCTAssertEqual(try files.read(own: "sync-a.json", reads: reads).others, ["theirs"])
+    }
+
+    func testAFileOutsideICloudIsNotUploading() throws {
+        try files.write("mine", to: "sync-a.json")
+        XCTAssertFalse(try files.isUploading("sync-a.json"))
+    }
+
     func testAFolderThatIsGoneIsAnError() throws {
         try FileManager.default.removeItem(at: folder)
         XCTAssertThrowsError(try files.read(own: "sync-a.json"))

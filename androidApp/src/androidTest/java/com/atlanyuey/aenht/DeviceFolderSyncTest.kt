@@ -113,5 +113,13 @@ class DeviceFolderSyncTest {
         val sealed = files.read(files.list().first { it.name == own.name }).orEmpty()
         assertNull(FolderCipher(null).open(sealed))
         assertTrue(FolderCipher("secret").open(sealed).orEmpty().contains("\"lastPage\":50"))
+
+        // Leaving the app right after a page: the page is in the folder without coming back.
+        instrumentation.runOnMainSync { HistoryStore.record(GallerySummary.from(GalleryItem(740001, numPages = 100)), 60) }
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        until("the page read last is saved on leaving") {
+            files.read(files.list().first { it.name == own.name }).orEmpty().let { FolderCipher("secret").open(it) }.orEmpty().contains("\"lastPage\":60")
+        }
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
     }
 }
