@@ -86,6 +86,9 @@ final class FolderSyncService {
 
     private static var unreachable: String { String(localized: "The folder can't be opened. Choose it again.") }
 
+    /// The Files picker gave no folder.
+    func choiceFailed() { error = Self.unreachable }
+
     /// Uses [folder], picked in the Files picker, and syncs.
     func choose(_ folder: URL) {
         guard let kept = try? FolderFiles.bookmark(for: folder) else { error = Self.unreachable; return }

@@ -78,7 +78,10 @@ struct FolderSyncSettingsView: View {
         .navigationTitle("Sync Folder")
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
-            if case .success(let folder) = result { service.choose(folder) }
+            switch result {
+            case .success(let folder): service.choose(folder)
+            case .failure(let error): if (error as? CocoaError)?.code != .userCancelled { service.choiceFailed() }
+            }
         }
     }
 }
