@@ -714,4 +714,8 @@ T = [
     "Se nada acontecer ao tocar em Abrir, assine o app novamente com o ID do pacote do certificado ou use a sincronização WebDAV.",
     "Parar de usar esta pasta? Os arquivos nela são mantidos.",
     "As contas só são sincronizadas quando a pasta tem senha: logins do E-Hentai e chaves de API do nhentai. Outros logins do nhentai não. Sair da conta afeta apenas este dispositivo.",
+    "Sincronizado",
+    "Falha na sincronização. Veja Perfil › Pasta de sincronização.",
+    "O progresso do outro dispositivo ainda não chegou.",
+    "Mostrar status da sincronização ao abrir",
 ]

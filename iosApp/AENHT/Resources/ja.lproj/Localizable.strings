@@ -714,3 +714,7 @@
 "If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead." = "「開く」をタップしても反応がないときは、証明書のバンドルIDで署名し直すか、WebDAV同期を使ってください。";
 "Stop using this folder? The files in it stay." = "このフォルダの使用を停止しますか？中のファイルは残ります。";
 "Accounts are synced only when the folder has a password: E-Hentai logins and nhentai API keys. Other nhentai logins aren't. Logging out only affects this device." = "アカウントはフォルダにパスワードを設定した場合のみ同期されます。対象は E-Hentai のログインと nhentai の API キーで、それ以外の nhentai のログインは同期されません。ログアウトはこのデバイスにのみ影響します。";
+"Synced" = "同期しました";
+"Sync failed. See Me › Sync Folder." = "同期に失敗しました。「マイページ › 同期フォルダ」を確認してください。";
+"The other device's progress hasn't arrived yet." = "ほかのデバイスの進捗がまだ届いていません。";
+"Show Sync Status When Opening" = "起動時に同期状態を表示";

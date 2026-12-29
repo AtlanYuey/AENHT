@@ -715,9 +715,13 @@
     <string name="l_712">Se nada acontecer ao tocar em Abrir, assine o app novamente com o ID do pacote do certificado ou use a sincronização WebDAV.</string>
     <string name="l_713">Parar de usar esta pasta? Os arquivos nela são mantidos.</string>
     <string name="l_714">As contas só são sincronizadas quando a pasta tem senha: logins do E-Hentai e chaves de API do nhentai. Outros logins do nhentai não. Sair da conta afeta apenas este dispositivo.</string>
-    <string name="l_715">Backup dos ajustes</string>
-    <string name="l_716">Salve os ajustes em um arquivo e importe-o em outro dispositivo. O arquivo também funciona no app para iOS.</string>
-    <string name="l_717">O backup do próprio Android também guarda esses ajustes.</string>
-    <string name="l_718">Ao voltar para o app, oferece abrir um link do nhentai que esteja na área de transferência.</string>
-    <string name="l_719">As buscas recentes aparecem quando você começa uma busca. Quando desativado, as novas buscas não são salvas e a lista fica oculta.</string>
+    <string name="l_715">Sincronizado</string>
+    <string name="l_716">Falha na sincronização. Veja Perfil › Pasta de sincronização.</string>
+    <string name="l_717">O progresso do outro dispositivo ainda não chegou.</string>
+    <string name="l_718">Mostrar status da sincronização ao abrir</string>
+    <string name="l_719">Backup dos ajustes</string>
+    <string name="l_720">Salve os ajustes em um arquivo e importe-o em outro dispositivo. O arquivo também funciona no app para iOS.</string>
+    <string name="l_721">O backup do próprio Android também guarda esses ajustes.</string>
+    <string name="l_722">Ao voltar para o app, oferece abrir um link do nhentai que esteja na área de transferência.</string>
+    <string name="l_723">As buscas recentes aparecem quando você começa uma busca. Quando desativado, as novas buscas não são salvas e a lista fica oculta.</string>
 </resources>

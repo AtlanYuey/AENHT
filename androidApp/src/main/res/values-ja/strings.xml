@@ -715,9 +715,13 @@
     <string name="l_712">「開く」をタップしても反応がないときは、証明書のバンドルIDで署名し直すか、WebDAV同期を使ってください。</string>
     <string name="l_713">このフォルダの使用を停止しますか？中のファイルは残ります。</string>
     <string name="l_714">アカウントはフォルダにパスワードを設定した場合のみ同期されます。対象は E-Hentai のログインと nhentai の API キーで、それ以外の nhentai のログインは同期されません。ログアウトはこのデバイスにのみ影響します。</string>
-    <string name="l_715">設定のバックアップ</string>
-    <string name="l_716">設定をファイルとして保存し、別のデバイスで読み込めます。このファイルは iOS 版でも使えます。</string>
-    <string name="l_717">Android 標準のバックアップにもこれらの設定が含まれます。</string>
-    <string name="l_718">アプリに戻ったとき、クリップボードに nhentai のリンクがあれば開くか確認します。</string>
-    <string name="l_719">検索を始めると最近の検索が表示されます。オフにすると新しい検索は保存されず、一覧も表示されません。</string>
+    <string name="l_715">同期しました</string>
+    <string name="l_716">同期に失敗しました。「マイページ › 同期フォルダ」を確認してください。</string>
+    <string name="l_717">ほかのデバイスの進捗がまだ届いていません。</string>
+    <string name="l_718">起動時に同期状態を表示</string>
+    <string name="l_719">設定のバックアップ</string>
+    <string name="l_720">設定をファイルとして保存し、別のデバイスで読み込めます。このファイルは iOS 版でも使えます。</string>
+    <string name="l_721">Android 標準のバックアップにもこれらの設定が含まれます。</string>
+    <string name="l_722">アプリに戻ったとき、クリップボードに nhentai のリンクがあれば開くか確認します。</string>
+    <string name="l_723">検索を始めると最近の検索が表示されます。オフにすると新しい検索は保存されず、一覧も表示されません。</string>
 </resources>

@@ -715,9 +715,13 @@
     <string name="l_712">If nothing happens when you tap Open, sign the app again with the certificate\'s bundle ID, or use WebDAV Sync instead.</string>
     <string name="l_713">Stop using this folder? The files in it stay.</string>
     <string name="l_714">Accounts are synced only when the folder has a password: E-Hentai logins and nhentai API keys. Other nhentai logins aren\'t. Logging out only affects this device.</string>
-    <string name="l_715">Settings Backup</string>
-    <string name="l_716">Save the settings as a file and import it on another device. The file also works with the iOS app.</string>
-    <string name="l_717">Android\'s own backup also keeps these settings.</string>
-    <string name="l_718">When you return to the app, offer to open an nhentai link found on the clipboard.</string>
-    <string name="l_719">Recent searches show when you start a search. When this is off, new searches aren\'t saved and the list is hidden.</string>
+    <string name="l_715">Synced</string>
+    <string name="l_716">Sync failed. See Me › Sync Folder.</string>
+    <string name="l_717">The other device\'s progress hasn\'t arrived yet.</string>
+    <string name="l_718">Show Sync Status When Opening</string>
+    <string name="l_719">Settings Backup</string>
+    <string name="l_720">Save the settings as a file and import it on another device. The file also works with the iOS app.</string>
+    <string name="l_721">Android\'s own backup also keeps these settings.</string>
+    <string name="l_722">When you return to the app, offer to open an nhentai link found on the clipboard.</string>
+    <string name="l_723">Recent searches show when you start a search. When this is off, new searches aren\'t saved and the list is hidden.</string>
 </resources>

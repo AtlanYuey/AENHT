@@ -715,9 +715,13 @@
     <string name="l_712">Si rien ne se passe en touchant Ouvrir, signez à nouveau l’app avec l’identifiant de bundle du certificat, ou utilisez la synchronisation WebDAV.</string>
     <string name="l_713">Ne plus utiliser ce dossier ? Les fichiers qu’il contient sont conservés.</string>
     <string name="l_714">Les comptes ne sont synchronisés que si le dossier a un mot de passe : connexions E-Hentai et clés API nhentai. Les autres connexions nhentai ne le sont pas. La déconnexion ne concerne que cet appareil.</string>
-    <string name="l_715">Sauvegarde des réglages</string>
-    <string name="l_716">Enregistrez les réglages dans un fichier et importez-le sur un autre appareil. Le fichier fonctionne aussi avec l’app iOS.</string>
-    <string name="l_717">La sauvegarde d’Android conserve aussi ces réglages.</string>
-    <string name="l_718">Lorsque vous revenez dans l’app, propose d’ouvrir un lien nhentai présent dans le presse-papiers.</string>
-    <string name="l_719">Les recherches récentes s’affichent quand vous lancez une recherche. Si l’option est désactivée, les nouvelles recherches ne sont pas enregistrées et la liste est masquée.</string>
+    <string name="l_715">Synchronisé</string>
+    <string name="l_716">Échec de la synchronisation. Voir Profil › Dossier de synchronisation.</string>
+    <string name="l_717">La progression de l’autre appareil n’est pas encore arrivée.</string>
+    <string name="l_718">Afficher l’état de synchronisation à l’ouverture</string>
+    <string name="l_719">Sauvegarde des réglages</string>
+    <string name="l_720">Enregistrez les réglages dans un fichier et importez-le sur un autre appareil. Le fichier fonctionne aussi avec l’app iOS.</string>
+    <string name="l_721">La sauvegarde d’Android conserve aussi ces réglages.</string>
+    <string name="l_722">Lorsque vous revenez dans l’app, propose d’ouvrir un lien nhentai présent dans le presse-papiers.</string>
+    <string name="l_723">Les recherches récentes s’affichent quand vous lancez une recherche. Si l’option est désactivée, les nouvelles recherches ne sont pas enregistrées et la liste est masquée.</string>
 </resources>

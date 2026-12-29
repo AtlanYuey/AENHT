@@ -714,4 +714,8 @@ T = [
     "Wenn beim Tippen auf „Öffnen“ nichts passiert, signiere die App erneut mit der Bundle-ID des Zertifikats oder nutze stattdessen die WebDAV-Synchronisierung.",
     "Diesen Ordner nicht mehr verwenden? Die Dateien darin bleiben erhalten.",
     "Accounts werden nur synchronisiert, wenn der Ordner ein Passwort hat: E-Hentai-Anmeldungen und nhentai-API-Schlüssel. Andere nhentai-Anmeldungen nicht. Abmelden betrifft nur dieses Gerät.",
+    "Synchronisiert",
+    "Synchronisierung fehlgeschlagen. Siehe Profil › Sync-Ordner.",
+    "Der Fortschritt des anderen Geräts ist noch nicht angekommen.",
+    "Sync-Status beim Öffnen anzeigen",
 ]

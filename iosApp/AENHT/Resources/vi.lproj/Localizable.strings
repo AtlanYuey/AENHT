@@ -714,3 +714,7 @@
 "If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead." = "Nếu chạm Mở mà không có phản hồi, hãy ký lại ứng dụng bằng Bundle ID của chứng chỉ, hoặc dùng đồng bộ WebDAV.";
 "Stop using this folder? The files in it stay." = "Ngừng dùng thư mục này? Các tệp trong đó vẫn được giữ lại.";
 "Accounts are synced only when the folder has a password: E-Hentai logins and nhentai API keys. Other nhentai logins aren't. Logging out only affects this device." = "Tài khoản chỉ được đồng bộ khi thư mục có mật khẩu: đăng nhập E-Hentai và khóa API nhentai. Các kiểu đăng nhập nhentai khác thì không. Đăng xuất chỉ ảnh hưởng đến thiết bị này.";
+"Synced" = "Đã đồng bộ";
+"Sync failed. See Me › Sync Folder." = "Đồng bộ thất bại. Xem Tôi › Thư mục đồng bộ.";
+"The other device's progress hasn't arrived yet." = "Tiến độ của thiết bị kia chưa tới.";
+"Show Sync Status When Opening" = "Hiện trạng thái đồng bộ khi mở";

@@ -84,6 +84,7 @@ struct RootView: View {
         .environment(\.privacyMode, hidden ? settings.backgroundPrivacy : .off)
         .blur(radius: hidden && settings.backgroundPrivacy == .blurApp ? 30 : 0)
         .overlay(alignment: .top) { RateNoticeBanner().padding(.top, 6) }
+        .overlay(alignment: .top) { FolderSyncBanner().padding(.top, 52) }
         .overlay {
             // Locked, or (with the lock on, or Cover the App) in the app switcher.
             if lock.locked || ((lock.isEnabled || settings.backgroundPrivacy == .cover) && hidden) {

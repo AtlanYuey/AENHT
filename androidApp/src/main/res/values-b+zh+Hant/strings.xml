@@ -715,9 +715,13 @@
     <string name="l_712">如果點「打開」沒有反應，請用憑證的 Bundle ID 重新簽名安裝，或改用 WebDAV 同步。</string>
     <string name="l_713">要停用這個資料夾嗎？裡面的檔案會保留。</string>
     <string name="l_714">資料夾設定密碼後才能同步帳號：包括 E-Hentai 登入和 nhentai 的 API 金鑰，用其他方式登入的 nhentai 不會同步。登出只影響這部裝置。</string>
-    <string name="l_715">設定備份</string>
-    <string name="l_716">將設定存成檔案，再在其他裝置上匯入。這個檔案也可以匯入 iOS 版。</string>
-    <string name="l_717">Android 系統內建的備份也會保存這些設定。</string>
-    <string name="l_718">回到 App 時，如果剪貼簿裡有 nhentai 連結，會詢問是否開啟。</string>
-    <string name="l_719">開始搜尋時會顯示最近的搜尋。關閉後不再儲存新的搜尋，列表也會隱藏。</string>
+    <string name="l_715">已同步</string>
+    <string name="l_716">同步失敗，詳情請見「我的 › 同步資料夾」。</string>
+    <string name="l_717">另一部裝置的進度還沒有傳到。</string>
+    <string name="l_718">開啟時顯示同步狀態</string>
+    <string name="l_719">設定備份</string>
+    <string name="l_720">將設定存成檔案，再在其他裝置上匯入。這個檔案也可以匯入 iOS 版。</string>
+    <string name="l_721">Android 系統內建的備份也會保存這些設定。</string>
+    <string name="l_722">回到 App 時，如果剪貼簿裡有 nhentai 連結，會詢問是否開啟。</string>
+    <string name="l_723">開始搜尋時會顯示最近的搜尋。關閉後不再儲存新的搜尋，列表也會隱藏。</string>
 </resources>

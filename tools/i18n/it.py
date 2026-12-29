@@ -714,4 +714,8 @@ T = [
     "Se toccando Apri non succede nulla, firma di nuovo l’app con l’ID bundle del certificato oppure usa la sincronizzazione WebDAV.",
     "Smettere di usare questa cartella? I file al suo interno restano.",
     "Gli account vengono sincronizzati solo se la cartella ha una password: accessi E-Hentai e chiavi API di nhentai. Gli altri accessi nhentai no. La disconnessione riguarda solo questo dispositivo.",
+    "Sincronizzato",
+    "Sincronizzazione non riuscita. Vedi Profilo › Cartella di sincronizzazione.",
+    "I progressi dell’altro dispositivo non sono ancora arrivati.",
+    "Mostra lo stato di sincronizzazione all’apertura",
 ]

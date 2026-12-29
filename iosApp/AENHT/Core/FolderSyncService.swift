@@ -46,6 +46,19 @@ final class FolderSyncService {
             syncAgain()
         }
     }
+    /// Whether the app shows how the sync goes when it opens.
+    var showsNotice: Bool {
+        didSet {
+            defaults.set(showsNotice, forKey: "folderSyncNotice")
+            if !showsNotice { hideNotice() }
+        }
+    }
+    /// What it shows now.
+    private(set) var notice: FolderNotice?
+    @ObservationIgnored private let notices = FolderNotices()
+    @ObservationIgnored private var noticeEnd: Task<Void, Never>?
+    /// The app was launched or was in the background: its next sync is shown.
+    @ObservationIgnored private var opening = true
     private(set) var lastSync: Date?
     private(set) var syncing = false
     private(set) var error: String?
@@ -62,6 +75,7 @@ final class FolderSyncService {
         history = defaults.object(forKey: "folderSyncHistory") as? Bool ?? true
         settings = defaults.object(forKey: "folderSyncSettings") as? Bool ?? false
         accounts = defaults.bool(forKey: "folderSyncAccounts") && defaults.bool(forKey: "folderSyncHasPassword")
+        showsNotice = defaults.object(forKey: "folderSyncNotice") as? Bool ?? true
         lastSync = defaults.object(forKey: "folderSyncLast") as? Date
     }
 
@@ -124,10 +138,29 @@ final class FolderSyncService {
     /// Stops using the folder (the files in it stay).
     func stop() {
         watcher?.cancel()
+        notices.closed()
+        hideNotice()
         bookmark = nil; folderName = ""; lastSync = nil; error = nil; devices = nil; seen = nil
         Keychain.delete("folder_password")
         hasPassword = false; accounts = false; cipher = nil
         for key in ["folderSyncBookmark", "folderSyncName", "folderSyncLast", "folderSyncHasPassword"] { defaults.removeObject(forKey: key) }
+    }
+
+    private func hideNotice() {
+        noticeEnd?.cancel()
+        notice = nil
+    }
+
+    /// Shows [next] for a moment (a sync going on: until it ends).
+    private func show(_ next: FolderNotice?) {
+        guard let next, showsNotice, !away else { return }
+        noticeEnd?.cancel()
+        notice = next
+        let seconds = next.kind == FolderNoticeKind.syncing ? 75 : next.kind == FolderNoticeKind.synced ? 2.5 : 5
+        noticeEnd = Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            if !Task.isCancelled { notice = nil }
+        }
     }
 
     private func syncAgain() {
@@ -161,6 +194,7 @@ final class FolderSyncService {
                 pace.failed(now: Self.milliseconds)
                 Diagnostics.shared.log(category: "folder", message: String(describing: type(of: error)))
                 if isConfigured { self.error = Self.unreachable }
+                if !ownOnly { show(notices.finished(devices: [], unread: false, failed: true, now: Self.milliseconds)) }
             }
         }
     }
@@ -231,6 +265,7 @@ final class FolderSyncService {
         error = locked > 0
             ? String(localized: "Another device uses a different password for this folder. Set the same password on each device.")
             : result.newerFiles > 0 ? String(localized: "Another device uses a newer version of AENHT. Update the app to sync with it.") : nil
+        show(notices.finished(devices: result.devices, unread: listing.unread > 0, failed: error != nil, now: Self.milliseconds))
     }
 
     /// While the app is open: syncs at once, then whenever another device's file or something here changes.
@@ -240,6 +275,8 @@ final class FolderSyncService {
         away = false; saveAgain = false
         pace.opened()
         guard auto, isConfigured else { return }
+        if opening { show(notices.opened(now: Self.milliseconds)) }
+        opening = false
         watcher = Task {
             syncAgain()
             while !Task.isCancelled {
@@ -262,6 +299,8 @@ final class FolderSyncService {
     /// and the app stays until iCloud has taken it, as long as it may.
     func enterBackground() {
         watcher?.cancel()
+        opening = true
+        hideNotice()
         guard auto, isConfigured else { return }
         away = true
         save()

@@ -714,4 +714,8 @@ T = [
     "Jika tidak terjadi apa-apa saat mengetuk Buka, tanda tangani ulang aplikasi dengan Bundle ID sertifikat, atau gunakan Sinkronisasi WebDAV.",
     "Berhenti menggunakan folder ini? File di dalamnya tetap ada.",
     "Akun hanya disinkronkan jika folder memiliki kata sandi: login E-Hentai dan kunci API nhentai. Login nhentai lainnya tidak. Keluar hanya memengaruhi perangkat ini.",
+    "Tersinkron",
+    "Sinkronisasi gagal. Lihat Saya › Folder Sinkronisasi.",
+    "Progres dari perangkat lain belum tiba.",
+    "Tampilkan Status Sinkronisasi Saat Dibuka",
 ]

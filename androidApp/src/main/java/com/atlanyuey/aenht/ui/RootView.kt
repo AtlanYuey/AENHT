@@ -251,6 +251,7 @@ fun RootView(
                 }
             }
             com.atlanyuey.aenht.core.RateNotice.Banner()
+            com.atlanyuey.aenht.ui.components.FolderSyncBanner()
             OverlayHost(overlays, backdrop)
         }
     }

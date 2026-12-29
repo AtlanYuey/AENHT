@@ -714,3 +714,7 @@
 "If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead." = "Se nada acontecer ao tocar em Abrir, assine o app novamente com o ID do pacote do certificado ou use a sincronização WebDAV.";
 "Stop using this folder? The files in it stay." = "Parar de usar esta pasta? Os arquivos nela são mantidos.";
 "Accounts are synced only when the folder has a password: E-Hentai logins and nhentai API keys. Other nhentai logins aren't. Logging out only affects this device." = "As contas só são sincronizadas quando a pasta tem senha: logins do E-Hentai e chaves de API do nhentai. Outros logins do nhentai não. Sair da conta afeta apenas este dispositivo.";
+"Synced" = "Sincronizado";
+"Sync failed. See Me › Sync Folder." = "Falha na sincronização. Veja Perfil › Pasta de sincronização.";
+"The other device's progress hasn't arrived yet." = "O progresso do outro dispositivo ainda não chegou.";
+"Show Sync Status When Opening" = "Mostrar status da sincronização ao abrir";

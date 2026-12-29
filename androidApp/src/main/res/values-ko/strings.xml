@@ -715,9 +715,13 @@
     <string name="l_712">‘열기’를 탭해도 반응이 없으면 인증서의 번들 ID로 앱을 다시 서명하거나 WebDAV 동기화를 사용하세요.</string>
     <string name="l_713">이 폴더 사용을 중지할까요? 폴더 안의 파일은 그대로 남습니다.</string>
     <string name="l_714">계정은 폴더에 암호를 설정한 경우에만 동기화됩니다. E-Hentai 로그인과 nhentai API 키가 대상이며, 다른 방식의 nhentai 로그인은 동기화되지 않습니다. 로그아웃은 이 기기에만 적용됩니다.</string>
-    <string name="l_715">설정 백업</string>
-    <string name="l_716">설정을 파일로 저장하고 다른 기기에서 가져올 수 있습니다. 이 파일은 iOS 앱에서도 사용할 수 있습니다.</string>
-    <string name="l_717">Android 기본 백업에도 이 설정이 포함됩니다.</string>
-    <string name="l_718">앱으로 돌아왔을 때 클립보드에 nhentai 링크가 있으면 열지 물어봅니다.</string>
-    <string name="l_719">검색을 시작하면 최근 검색어가 표시됩니다. 끄면 새 검색어가 저장되지 않고 목록도 숨겨집니다.</string>
+    <string name="l_715">동기화됨</string>
+    <string name="l_716">동기화하지 못했습니다. ‘마이페이지 › 동기화 폴더’를 확인하세요.</string>
+    <string name="l_717">다른 기기의 진행 상황이 아직 도착하지 않았습니다.</string>
+    <string name="l_718">열 때 동기화 상태 표시</string>
+    <string name="l_719">설정 백업</string>
+    <string name="l_720">설정을 파일로 저장하고 다른 기기에서 가져올 수 있습니다. 이 파일은 iOS 앱에서도 사용할 수 있습니다.</string>
+    <string name="l_721">Android 기본 백업에도 이 설정이 포함됩니다.</string>
+    <string name="l_722">앱으로 돌아왔을 때 클립보드에 nhentai 링크가 있으면 열지 물어봅니다.</string>
+    <string name="l_723">검색을 시작하면 최근 검색어가 표시됩니다. 끄면 새 검색어가 저장되지 않고 목록도 숨겨집니다.</string>
 </resources>

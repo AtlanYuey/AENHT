@@ -714,4 +714,8 @@ T = [
     "Si no pasa nada al tocar Abrir, vuelve a firmar la app con el ID de paquete del certificado o usa la sincronización WebDAV.",
     "¿Dejar de usar esta carpeta? Los archivos que contiene se conservan.",
     "Las cuentas solo se sincronizan si la carpeta tiene contraseña: inicios de sesión de E-Hentai y claves API de nhentai. Los demás inicios de sesión de nhentai no. Cerrar sesión solo afecta a este dispositivo.",
+    "Sincronizado",
+    "No se pudo sincronizar. Consulta Perfil › Carpeta de sincronización.",
+    "El progreso del otro dispositivo aún no ha llegado.",
+    "Mostrar el estado de sincronización al abrir",
 ]

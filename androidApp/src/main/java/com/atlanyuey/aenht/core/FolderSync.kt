@@ -13,6 +13,9 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.atlanyuey.aenht.shared.sync.FolderDevice
+import com.atlanyuey.aenht.shared.sync.FolderNotice
+import com.atlanyuey.aenht.shared.sync.FolderNoticeKind
+import com.atlanyuey.aenht.shared.sync.FolderNotices
 import com.atlanyuey.aenht.shared.sync.FolderPace
 import com.atlanyuey.aenht.shared.sync.FolderSync
 import com.atlanyuey.aenht.shared.sync.SyncAccount
@@ -103,6 +106,15 @@ object FolderSyncService {
     var devices by mutableStateOf<List<FolderDevice>?>(null)
         private set
 
+    /** Whether the app shows how the sync goes when it opens. */
+    var showsNotice by mutableStateOf(true)
+        private set
+    /** What it shows now. */
+    var notice by mutableStateOf<FolderNotice?>(null)
+        private set
+    private val notices = FolderNotices()
+    private var noticeEnd: Job? = null
+
     private var job: Job? = null
     private var watcher: Job? = null
     /** The other devices' files as they were at the last sync. */
@@ -121,15 +133,21 @@ object FolderSyncService {
         auto = prefs.getBoolean("auto", true)
         history = prefs.getBoolean("history", true)
         settings = prefs.getBoolean("settings", false)
+        showsNotice = prefs.getBoolean("notice", true)
         secrets.init(context, "folder_keys")
         hasPassword = prefs.getBoolean("hasPassword", false)
         accounts = hasPassword && prefs.getBoolean("accounts", false)
         lastSync = prefs.getLong("lastSync", 0L).takeIf { it > 0 }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) { away = false; watch() }
+            override fun onStart(owner: LifecycleOwner) {
+                away = false
+                if (auto && isConfigured) show(notices.opened(System.currentTimeMillis()))
+                watch()
+            }
             override fun onStop(owner: LifecycleOwner) {
                 watcher?.cancel()
                 away = true
+                hideNotice()
                 if (auto) syncAgain()
             }
         })
@@ -181,6 +199,7 @@ object FolderSyncService {
     /** Stops using the folder (the files in it stay). */
     fun stop() {
         job?.cancel(); watcher?.cancel()
+        notices.closed(); hideNotice()
         tree?.let(::release)
         tree = null; folderName = ""; lastSync = null; error = null; devices = null; seen = null
         secrets["password"] = null; hasPassword = false; accounts = false; cipher = null
@@ -196,6 +215,25 @@ object FolderSyncService {
         if (accounts) AccountBook.allowRemoved()
         prefs.edit().putBoolean("accounts", accounts).apply()
         syncAgain()
+    }
+
+    fun changeShowsNotice(value: Boolean) {
+        showsNotice = value
+        prefs.edit().putBoolean("notice", value).apply()
+        if (!value) hideNotice()
+    }
+
+    private fun hideNotice() { noticeEnd?.cancel(); notice = null }
+
+    /** Shows [next] for a moment (a sync going on: until it ends). */
+    internal fun show(next: FolderNotice?) {
+        if (next == null || !showsNotice || away) return
+        noticeEnd?.cancel()
+        notice = next
+        noticeEnd = AppScope.launch {
+            delay(when (next.kind) { FolderNoticeKind.SYNCING -> 75_000L; FolderNoticeKind.SYNCED -> 2_500L; else -> 5_000L })
+            notice = null
+        }
     }
 
     private fun unreachable() = L10n.string("The folder can't be opened. Choose it again.")
@@ -218,6 +256,7 @@ object FolderSyncService {
                 com.atlanyuey.aenht.shared.app.Diagnostics.log("folder", e.javaClass.simpleName)
                 pace.failed(System.currentTimeMillis())
                 error = unreachable()
+                if (!away) show(notices.finished(emptyList(), unread = false, failed = true, now = System.currentTimeMillis()))
             } finally { syncing = false }
         }
         return job
@@ -270,6 +309,7 @@ object FolderSyncService {
             result.newerFiles > 0 -> L10n.string("Another device uses a newer version of AENHT. Update the app to sync with it.")
             else -> null
         }
+        show(notices.finished(result.devices, unread = texts.any { it.second == null }, failed = error != null, now = System.currentTimeMillis()))
     }
 
     private fun signature(files: List<TreeFiles.File>) = files.map { Triple(it.name, it.modified, it.size) }.toSet()

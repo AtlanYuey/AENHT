@@ -60,6 +60,7 @@ class FolderSyncScreen : Screen() {
                     }
                 }) {
                     ToggleRow(tr("Sync Automatically"), service.auto, { service.changeAuto(it) })
+                    if (service.auto) ToggleRow(tr("Show Sync Status When Opening"), service.showsNotice, { service.changeShowsNotice(it) })
                     ButtonRow(if (service.syncing) tr("Syncing…") else tr("Sync Now"), { service.syncNow() }, enabled = !service.syncing)
                     val anchor = rememberAnchor()
                     val stop = tr("Stop Using This Folder")

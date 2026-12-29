@@ -715,9 +715,13 @@
     <string name="l_712">Wenn beim Tippen auf „Öffnen“ nichts passiert, signiere die App erneut mit der Bundle-ID des Zertifikats oder nutze stattdessen die WebDAV-Synchronisierung.</string>
     <string name="l_713">Diesen Ordner nicht mehr verwenden? Die Dateien darin bleiben erhalten.</string>
     <string name="l_714">Accounts werden nur synchronisiert, wenn der Ordner ein Passwort hat: E-Hentai-Anmeldungen und nhentai-API-Schlüssel. Andere nhentai-Anmeldungen nicht. Abmelden betrifft nur dieses Gerät.</string>
-    <string name="l_715">Einstellungen sichern</string>
-    <string name="l_716">Speichere die Einstellungen als Datei und importiere sie auf einem anderen Gerät. Die Datei funktioniert auch mit der iOS-App.</string>
-    <string name="l_717">Die Android-Sicherung enthält diese Einstellungen ebenfalls.</string>
-    <string name="l_718">Wenn du zur App zurückkehrst, wird angeboten, einen nhentai-Link aus der Zwischenablage zu öffnen.</string>
-    <string name="l_719">Letzte Suchen werden beim Starten einer Suche angezeigt. Ist die Option aus, werden neue Suchen nicht gesichert und die Liste wird ausgeblendet.</string>
+    <string name="l_715">Synchronisiert</string>
+    <string name="l_716">Synchronisierung fehlgeschlagen. Siehe Profil › Sync-Ordner.</string>
+    <string name="l_717">Der Fortschritt des anderen Geräts ist noch nicht angekommen.</string>
+    <string name="l_718">Sync-Status beim Öffnen anzeigen</string>
+    <string name="l_719">Einstellungen sichern</string>
+    <string name="l_720">Speichere die Einstellungen als Datei und importiere sie auf einem anderen Gerät. Die Datei funktioniert auch mit der iOS-App.</string>
+    <string name="l_721">Die Android-Sicherung enthält diese Einstellungen ebenfalls.</string>
+    <string name="l_722">Wenn du zur App zurückkehrst, wird angeboten, einen nhentai-Link aus der Zwischenablage zu öffnen.</string>
+    <string name="l_723">Letzte Suchen werden beim Starten einer Suche angezeigt. Ist die Option aus, werden neue Suchen nicht gesichert und die Liste wird ausgeblendet.</string>
 </resources>

@@ -715,9 +715,13 @@
     <string name="l_712">Se toccando Apri non succede nulla, firma di nuovo l’app con l’ID bundle del certificato oppure usa la sincronizzazione WebDAV.</string>
     <string name="l_713">Smettere di usare questa cartella? I file al suo interno restano.</string>
     <string name="l_714">Gli account vengono sincronizzati solo se la cartella ha una password: accessi E-Hentai e chiavi API di nhentai. Gli altri accessi nhentai no. La disconnessione riguarda solo questo dispositivo.</string>
-    <string name="l_715">Backup impostazioni</string>
-    <string name="l_716">Salva le impostazioni in un file e importalo su un altro dispositivo. Il file funziona anche con l’app iOS.</string>
-    <string name="l_717">Anche il backup di Android conserva queste impostazioni.</string>
-    <string name="l_718">Quando torni nell’app, propone di aprire un link di nhentai presente negli appunti.</string>
-    <string name="l_719">Le ricerche recenti appaiono quando inizi una ricerca. Se disattivi l’opzione, le nuove ricerche non vengono salvate e l’elenco viene nascosto.</string>
+    <string name="l_715">Sincronizzato</string>
+    <string name="l_716">Sincronizzazione non riuscita. Vedi Profilo › Cartella di sincronizzazione.</string>
+    <string name="l_717">I progressi dell’altro dispositivo non sono ancora arrivati.</string>
+    <string name="l_718">Mostra lo stato di sincronizzazione all’apertura</string>
+    <string name="l_719">Backup impostazioni</string>
+    <string name="l_720">Salva le impostazioni in un file e importalo su un altro dispositivo. Il file funziona anche con l’app iOS.</string>
+    <string name="l_721">Anche il backup di Android conserva queste impostazioni.</string>
+    <string name="l_722">Quando torni nell’app, propone di aprire un link di nhentai presente negli appunti.</string>
+    <string name="l_723">Le ricerche recenti appaiono quando inizi una ricerca. Se disattivi l’opzione, le nuove ricerche non vengono salvate e l’elenco viene nascosto.</string>
 </resources>

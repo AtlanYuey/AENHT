@@ -59,6 +59,7 @@ struct FolderSyncSettingsView: View {
                 }
                 Section {
                     Toggle("Sync Automatically", isOn: $service.auto)
+                    if service.auto { Toggle("Show Sync Status When Opening", isOn: $service.showsNotice) }
                     Button { service.syncNow() } label: {
                         HStack {
                             Text(service.syncing ? "Syncing…" : "Sync Now")

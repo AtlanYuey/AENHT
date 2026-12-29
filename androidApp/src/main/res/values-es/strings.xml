@@ -715,9 +715,13 @@
     <string name="l_712">Si no pasa nada al tocar Abrir, vuelve a firmar la app con el ID de paquete del certificado o usa la sincronización WebDAV.</string>
     <string name="l_713">¿Dejar de usar esta carpeta? Los archivos que contiene se conservan.</string>
     <string name="l_714">Las cuentas solo se sincronizan si la carpeta tiene contraseña: inicios de sesión de E-Hentai y claves API de nhentai. Los demás inicios de sesión de nhentai no. Cerrar sesión solo afecta a este dispositivo.</string>
-    <string name="l_715">Copia de los ajustes</string>
-    <string name="l_716">Guarda los ajustes en un archivo e impórtalo en otro dispositivo. El archivo también sirve para la app de iOS.</string>
-    <string name="l_717">La copia de seguridad de Android también guarda estos ajustes.</string>
-    <string name="l_718">Al volver a la app, ofrece abrir un enlace de nhentai que esté en el portapapeles.</string>
-    <string name="l_719">Las búsquedas recientes aparecen al empezar a buscar. Si lo desactivas, las nuevas búsquedas no se guardan y la lista se oculta.</string>
+    <string name="l_715">Sincronizado</string>
+    <string name="l_716">No se pudo sincronizar. Consulta Perfil › Carpeta de sincronización.</string>
+    <string name="l_717">El progreso del otro dispositivo aún no ha llegado.</string>
+    <string name="l_718">Mostrar el estado de sincronización al abrir</string>
+    <string name="l_719">Copia de los ajustes</string>
+    <string name="l_720">Guarda los ajustes en un archivo e impórtalo en otro dispositivo. El archivo también sirve para la app de iOS.</string>
+    <string name="l_721">La copia de seguridad de Android también guarda estos ajustes.</string>
+    <string name="l_722">Al volver a la app, ofrece abrir un enlace de nhentai que esté en el portapapeles.</string>
+    <string name="l_723">Las búsquedas recientes aparecen al empezar a buscar. Si lo desactivas, las nuevas búsquedas no se guardan y la lista se oculta.</string>
 </resources>

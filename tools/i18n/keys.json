@@ -713,5 +713,9 @@
  "Reading History, Progress and Favorite Artists",
  "If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead.",
  "Stop using this folder? The files in it stay.",
- "Accounts are synced only when the folder has a password: E-Hentai logins and nhentai API keys. Other nhentai logins aren't. Logging out only affects this device."
+ "Accounts are synced only when the folder has a password: E-Hentai logins and nhentai API keys. Other nhentai logins aren't. Logging out only affects this device.",
+ "Synced",
+ "Sync failed. See Me › Sync Folder.",
+ "The other device's progress hasn't arrived yet.",
+ "Show Sync Status When Opening"
 ]

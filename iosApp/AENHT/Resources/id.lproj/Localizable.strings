@@ -714,3 +714,7 @@
 "If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead." = "Jika tidak terjadi apa-apa saat mengetuk Buka, tanda tangani ulang aplikasi dengan Bundle ID sertifikat, atau gunakan Sinkronisasi WebDAV.";
 "Stop using this folder? The files in it stay." = "Berhenti menggunakan folder ini? File di dalamnya tetap ada.";
 "Accounts are synced only when the folder has a password: E-Hentai logins and nhentai API keys. Other nhentai logins aren't. Logging out only affects this device." = "Akun hanya disinkronkan jika folder memiliki kata sandi: login E-Hentai dan kunci API nhentai. Login nhentai lainnya tidak. Keluar hanya memengaruhi perangkat ini.";
+"Synced" = "Tersinkron";
+"Sync failed. See Me › Sync Folder." = "Sinkronisasi gagal. Lihat Saya › Folder Sinkronisasi.";
+"The other device's progress hasn't arrived yet." = "Progres dari perangkat lain belum tiba.";
+"Show Sync Status When Opening" = "Tampilkan Status Sinkronisasi Saat Dibuka";
