@@ -227,7 +227,7 @@ object FolderSyncService {
 
     /** Shows [next] for a moment (a sync going on: until it ends). */
     internal fun show(next: FolderNotice?) {
-        if (next == null || !showsNotice || away) return
+        if (next == null || !showsNotice) return
         noticeEnd?.cancel()
         notice = next
         noticeEnd = AppScope.launch {

@@ -46,11 +46,13 @@ class FolderSyncBannerTest {
             FolderNoticeKind.WAITING to "hasn't arrived yet", FolderNoticeKind.FAILED to "Sync failed",
         )) {
             show(kind, "iPad")
+            compose.waitForIdle()
             compose.mainClock.advanceTimeBy(600)
             compose.onNodeWithText(text, substring = true).assertExists()
             compose.onRoot().captureRoboImage("build/screens/sync-${kind.name.lowercase()}.png")
         }
         compose.runOnUiThread { FolderSyncService.changeShowsNotice(false) }
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(600)
         compose.onAllNodesWithText("Sync failed", substring = true).fetchSemanticsNodes().let { assert(it.isEmpty()) }
         show(FolderNoticeKind.SYNCING)
