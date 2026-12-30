@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Back up the settings only. Never the login tokens or the downloads; the
+  reading history and the favorites copy are in the database, which is
+  synced through WebDAV instead (a database copied while it is open, without
+  its journal, may not open again).
+-->
+<full-backup-content>
+    <include domain="sharedpref" path="settings.xml" />
+</full-backup-content>
