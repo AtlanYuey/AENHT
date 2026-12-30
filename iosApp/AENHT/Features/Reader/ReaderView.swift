@@ -342,6 +342,7 @@ struct ReaderView: View {
             .onChange(of: showAutoReadOptions) { scheduleHide() }
             .onChange(of: scenePhase) { old, phase in
                 if phase != .active { autoRead = false }
+                if phase == .active, panelSettled { recordPin() }
                 // Left right after a page was turned: it counts.
                 if old == .active, page != mark.saved { recordPage() }
             }
@@ -456,6 +457,7 @@ struct ReaderView: View {
                 }
             }
             .overlay { pinnedAutoRead }
+            .coordinateSpace(.named(AutoReadPin.space))
             .statusBarHidden(!chromeVisible)
             .persistentSystemOverlays(chromeVisible ? .automatic : .hidden)
             .environment(\.colorScheme, .dark)
@@ -929,8 +931,8 @@ struct ReaderView: View {
                 autoReadButton(glass: !inBar)
             }
         }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-            touches.autoSlot = frame
+        .onGeometryChange(for: AutoReadPin.Slot.self) { AutoReadPin.Slot($0) } action: { slot in
+            touches.autoSlot = slot
             if panelSettled { recordPin() }
         }
     }
@@ -958,11 +960,9 @@ struct ReaderView: View {
     /// from the side it's nearer and from the bottom (so it stays in its
     /// corner when the screen turns). Taken once the controls are in place.
     private func recordPin() {
-        guard settings.autoReadPinned, chromeVisible, touches.autoSlot.width > 0, touches.canvasFrame.width > 0 else { return }
-        let canvas = touches.canvasFrame
-        let center = CGPoint(x: touches.autoSlot.midX - canvas.minX, y: touches.autoSlot.midY - canvas.minY)
-        let inset = CGPoint(x: ((center.x < canvas.width / 2 ? center.x : center.x - canvas.width) * 2).rounded() / 2,
-                            y: ((canvas.height - center.y) * 2).rounded() / 2)
+        // Not from the sizes the system lays the app out in while it's away.
+        guard scenePhase == .active, settings.autoReadPinned, chromeVisible,
+              let inset = AutoReadPin.inset(of: touches.autoSlot, onLeft: autoOnLeft) else { return }
         if pinnedInset != inset { pinnedInset = inset }
         if pinnedInBar != (placement == .inBar) { pinnedInBar = placement == .inBar }
         if pinnedAbove != (placement == .above) { pinnedAbove = placement == .above }
@@ -987,15 +987,12 @@ struct ReaderView: View {
     @ViewBuilder private var pinnedAutoRead: some View {
         if settings.autoReadButton, settings.autoReadPinned {
             GeometryReader { geometry in
-                let frame = geometry.frame(in: .global)
-                let canvas = touches.canvasFrame
-                let atPlace = chromeVisible && pinnedInset != nil && canvas.width > 0
+                let atPlace = chromeVisible && pinnedInset != nil
                 // The corner: as far in as the bubble beside the bar on an iPhone, as high as the bar's middle.
                 let corner = CGPoint(x: autoOnLeft ? 34 : geometry.size.width - 34, y: geometry.size.height - 35)
                 let place: CGPoint = {
                     guard atPlace, let inset = pinnedInset else { return corner }
-                    let x = inset.x >= 0 ? inset.x : canvas.width + inset.x
-                    return CGPoint(x: x - (frame.minX - canvas.minX), y: canvas.height - inset.y - (frame.minY - canvas.minY))
+                    return AutoReadPin.place(inset, in: geometry.size)
                 }()
                 autoReadButton(glass: false)
                     .background {
@@ -1007,7 +1004,8 @@ struct ReaderView: View {
                     // Above the bar, the pages held on the slider show where it is.
                     .opacity(sliderEditing && pinnedAbove && atPlace ? 0 : 1)
                     .position(place)
-                    .animation(.smooth(duration: 0.35), value: place)
+                    // Between its two places; the screen getting another size isn't a move.
+                    .animation(.smooth(duration: 0.35), value: AutoReadPin.Moves(inset: atPlace ? pinnedInset : nil, onLeft: autoOnLeft))
             }
         }
     }
@@ -1207,8 +1205,8 @@ struct PageMenuRequest: Identifiable, Equatable {
     var longPressed = false
     /// The reader, in the window.
     var canvasFrame: CGRect = .zero
-    /// Auto Read's place among the controls, in the window.
-    var autoSlot: CGRect = .zero
+    /// Auto Read's place among the controls.
+    var autoSlot = AutoReadPin.Slot()
 }
 
 struct GlassPanel: ViewModifier {
@@ -2651,6 +2649,10 @@ final class ZoomableImageView: UIScrollView, UIScrollViewDelegate {
     }
     #endif
 
+    /// An enlarged page as it was when the app went away: the system lays it
+    /// out in other sizes meanwhile, and it comes back as it was left.
+    private var leftZoom: (size: CGSize, zoom: CGFloat, offset: CGPoint)?
+
     override func layoutSubviews() {
         super.layoutSubviews()
         #if DEBUG
@@ -2665,6 +2667,10 @@ final class ZoomableImageView: UIScrollView, UIScrollViewDelegate {
             ReaderDebugMetrics.shared.note(String(format: "fit%.0fx%.0f", bounds.width, bounds.height))
             #endif
             // A new size (turned, the first layout): fitted again, a smaller size kept.
+            let away = window?.windowScene?.activationState == .background
+            if away, leftZoom == nil || leftZoom?.size == fittedSize {
+                leftZoom = zoomScale > 1.01 ? (fittedSize, zoomScale, contentOffset) : nil
+            }
             fittedSize = bounds.size
             let kept = min(zoomScale, 1)
             if zoomScale != 1 { zoomScale = 1 }
@@ -2673,6 +2679,14 @@ final class ZoomableImageView: UIScrollView, UIScrollViewDelegate {
             updateMinimum()
             if kept < 1 { zoomScale = max(kept, minimumZoomScale) }
             centerImage()
+            if let left = leftZoom {
+                if left.size == bounds.size {
+                    zoomScale = left.zoom
+                    centerImage()
+                    contentOffset = left.offset
+                }
+                if !away { leftZoom = nil }
+            }
         }
         spinner.center = CGPoint(x: bounds.midX, y: bounds.midY)
         retryButton.sizeToFit()

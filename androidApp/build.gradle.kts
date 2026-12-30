@@ -85,8 +85,8 @@ android {
         // Android 10: what the app lock prompt and the system bars need is there from it on.
         minSdk = 29
         targetSdk = 37
-        versionCode = 30
-        versionName = "0.2.7"
+        versionCode = 31
+        versionName = "0.2.8"
         // Super-resolution's native code (ncnn): ARM phones, 64 and 32 bit.
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")

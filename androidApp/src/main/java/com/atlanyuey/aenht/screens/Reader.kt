@@ -5,7 +5,6 @@ import com.atlanyuey.aenht.ui.components.RemoteImage
 import androidx.compose.foundation.layout.size
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.foundation.border
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
@@ -280,10 +279,11 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
     /** The reader's top left in the window, and where the last finger went down (in the window): a long press's menu opens there. */
     private var readerOrigin = Offset.Zero
     private var lastPressInWindow = Offset.Zero
-    /** The reader's size, for the kept-on-screen Auto Read button. */
+    /** The reader and its size, for the kept-on-screen Auto Read button. */
+    private var reader: androidx.compose.ui.layout.LayoutCoordinates? = null
     private var readerSize by mutableStateOf(androidx.compose.ui.geometry.Size.Zero)
     /**
-     * Where Auto Read kept on screen is: from the side it's nearer (x: from
+     * Where Auto Read kept on screen is: from the side it's on (x: from
      * the left if 0 or more, else from the right, negative) and from the
      * bottom (y). Null until the controls have shown it once.
      */
@@ -920,6 +920,7 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                 .fillMaxSize()
                 .background(Color.Black)
                 .onGloballyPositioned {
+                    reader = it
                     readerOrigin = it.positionInRoot()
                     readerSize = androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())
                 }
@@ -1505,6 +1506,16 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
             stripSlack = maxOf(0f, (stripPx - viewportWidth) / 2f)
             val width = with(density) { stripPx.toDp() }
             LaunchedEffect(sizeReset) { stripShift = 0f }
+            // The screen has another size: the same place in the page being read.
+            val laidOut = remember { floatArrayOf(viewportWidth, stripPx) }
+            SideEffect {
+                val (oldViewport, oldStrip) = laidOut
+                if (oldViewport != viewportWidth && oldStrip > 0f && oldStrip != stripPx) {
+                    list.requestScrollToItem(list.firstVisibleItemIndex, (list.firstVisibleItemScrollOffset * stripPx / oldStrip).roundToInt())
+                }
+                laidOut[0] = viewportWidth
+                laidOut[1] = stripPx
+            }
             LazyColumn(
                 Modifier
                     .fillMaxSize()
@@ -1852,8 +1863,9 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
         val slot = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
         fun record() {
             val c = slot[0]?.takeIf { it.isAttached } ?: return
-            val center = c.boundsInRoot().center - readerOrigin
-            pinnedInset = Offset(if (center.x < readerSize.width / 2f) center.x else center.x - readerSize.width, readerSize.height - center.y)
+            val whole = reader?.takeIf { it.isAttached } ?: return
+            val center = whole.localBoundingBoxOf(c, clipBounds = false).center
+            pinnedInset = Offset(if (autoReadOnLeft) center.x else center.x - whole.size.width, whole.size.height - center.y)
             pinnedInBar = inBar
             pinnedAbove = above
         }
@@ -2014,7 +2026,10 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
         }
         val y = readerSize.height - (if (atPlace) inset!!.y else cornerY)
         val spring = androidx.compose.animation.core.spring<IntOffset>(dampingRatio = 0.9f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)
-        val at by androidx.compose.animation.core.animateIntOffsetAsState(IntOffset(x.roundToInt(), y.roundToInt()), spring, label = "pinned")
+        // It glides between its places; the screen getting another size isn't a move.
+        val at by androidx.compose.runtime.key(readerSize) {
+            androidx.compose.animation.core.animateIntOffsetAsState(IntOffset(x.roundToInt(), y.roundToInt()), spring, label = "pinned")
+        }
         val circle by androidx.compose.animation.core.animateFloatAsState(if (atPlace && pinnedInBar) 0f else 1f, label = "circle")
         // Above the bar, the pages held on the slider show where it is.
         val shown by androidx.compose.animation.core.animateFloatAsState(if (scrubPage != null && pinnedAbove && atPlace) 0f else 1f, label = "shown")

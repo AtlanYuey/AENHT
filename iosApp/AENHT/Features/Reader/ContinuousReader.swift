@@ -49,8 +49,10 @@ struct ContinuousReader: View {
     /// The default width: a whole page on screen (the screen's width at most).
     private var baseWidth: CGFloat { ContinuousSizing.baseWidth(viewport: viewport, ratio: typicalRatio) }
 
-    private func stripWidth(_ scale: CGFloat) -> CGFloat {
-        let base = baseWidth
+    private func stripWidth(_ scale: CGFloat) -> CGFloat { stripWidth(scale, in: viewport) }
+
+    private func stripWidth(_ scale: CGFloat, in viewport: CGSize) -> CGFloat {
+        let base = ContinuousSizing.baseWidth(viewport: viewport, ratio: typicalRatio)
         return base * ContinuousSizing.clamp(scale, base: base)
     }
 
@@ -106,15 +108,20 @@ struct ContinuousReader: View {
                 let widthChanged = abs(viewport.width - size.width) > 1
                 viewport = size
                 guard widthChanged else { return }
+                // Turned, or laid out by the system while the app is away: the same place in the page being read.
+                if !first, placed, driver.place != nil {
+                    driver.keepPlace(rowWidth: stripWidth(scale, in: size)) { proxy.scrollTo($0, anchor: .top) }
+                    return
+                }
                 // First laid out: the page that was opened (not the first one, which
-                // shows while the pages have no width yet). Turned: the page being read.
+                // shows while the pages have no width yet).
                 let target = first ? request.page : page
                 DispatchQueue.main.async {
                     proxy.scrollTo(target, anchor: .top)
                     DispatchQueue.main.async {
                         proxy.scrollTo(target, anchor: .top)
                         placed = true
-                        driver.reportPage()
+                        driver.placed()
                     }
                 }
             }
@@ -150,6 +157,7 @@ struct ContinuousReader: View {
             .onChange(of: resetRequest) { resize(to: 1, anchor: nil) }
             .onChange(of: request) { _, new in
                 driver.stop()
+                driver.placed()
                 running = false
                 if new.screens != 0, let scroll = driver.scroll {
                     // A screen at a time, a little of the last one still showing.
