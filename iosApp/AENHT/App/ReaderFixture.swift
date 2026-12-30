@@ -23,6 +23,9 @@ enum ReaderFixture {
         // Long enough for a test to reach the controls before they hide.
         settings.readerControlsDelay = 120
         settings.doubleTapTopToStart = !arguments.contains("--fixture-no-top-tap")
+        settings.autoReadButton = true
+        settings.autoReadSide = .right
+        settings.autoReadPinned = arguments.contains("--fixture-auto")
     }
 
     static func source() -> ReaderSource {

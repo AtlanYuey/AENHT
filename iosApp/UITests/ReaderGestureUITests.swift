@@ -109,4 +109,68 @@ final class ReaderGestureUITests: XCTestCase {
     func testDoublePageSweep() { checkEnlargedMoves(["--fixture-sweep"], name: "double page, swipe fade") }
     func testSinglePageSlide() { checkEnlargedMoves(["--fixture-single"], name: "single page, slide") }
     func testStrip() { checkEnlargedMoves(["--fixture-strip"], name: "continuous") }
+
+    // MARK: Away and back: the reader is as it was left.
+
+    private func leaveAndReturn(_ app: XCUIApplication) {
+        XCUIDevice.shared.press(.home)
+        sleep(5)
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        sleep(3)
+    }
+
+    func testAwayStrip() {
+        let app = open(["--fixture-strip"])
+        drag(app, from: CGVector(dx: 0.5, dy: 0.7), to: CGVector(dx: 0.5, dy: 0.35))
+        let before = metrics(app)["y"] ?? 0
+        print("[away] strip before: \(app.staticTexts["reader-metrics"].label)")
+        for round in 1...2 {
+            leaveAndReturn(app)
+            print("[away] strip back \(round): \(app.staticTexts["reader-metrics"].label)")
+            XCTAssertEqual(metrics(app)["y"] ?? 0, before, accuracy: 3, "The strip moved while the app was away")
+        }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(3)
+        print("[away] strip upright: \(app.staticTexts["reader-metrics"].label)")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(3)
+        print("[away] strip turned back: \(app.staticTexts["reader-metrics"].label)")
+        XCTAssertEqual(metrics(app)["y"] ?? 0, before, accuracy: 6, "The strip moved when the screen turned")
+    }
+
+    func testAwayEnlargedPage() {
+        let app = open(["--fixture-single"])
+        app.windows.firstMatch.pinch(withScale: 2.6, velocity: 1.2)
+        sleep(2)
+        drag(app, from: CGVector(dx: 0.5, dy: 0.65), to: CGVector(dx: 0.5, dy: 0.5))
+        let before = metrics(app)
+        print("[away] page before: \(app.staticTexts["reader-metrics"].label)")
+        leaveAndReturn(app)
+        // What the page is now: a small move reports it.
+        drag(app, from: CGVector(dx: 0.5, dy: 0.5), to: CGVector(dx: 0.5, dy: 0.52))
+        print("[away] page back: \(app.staticTexts["reader-metrics"].label)")
+        XCTAssertEqual(metrics(app)["scale"] ?? 0, before["scale"] ?? -1, accuracy: 0.02, "The page wasn't as big as before")
+        XCTAssertEqual(metrics(app)["y"] ?? 0, before["y"] ?? -1, accuracy: 60, "The page moved while the app was away")
+    }
+
+    func testAwayAutoButton() {
+        let app = open(["--fixture-strip", "--fixture-auto"])
+        let screen = app.windows.firstMatch.frame
+        func check(_ when: String) {
+            let button = app.descendants(matching: .any).matching(NSPredicate(format: "label IN {'Auto Scroll', 'Pause Auto Scroll'}")).firstMatch
+            guard button.waitForExistence(timeout: 5) else { return XCTFail("No Auto Scroll button \(when)") }
+            let frame = button.frame
+            print("[away] auto button \(when): \(frame)")
+            XCTAssertGreaterThan(frame.midX, screen.width * 0.6, "The button left its side \(when)")
+            XCTAssertGreaterThan(frame.midY, screen.height * 0.8, "The button left the bottom \(when)")
+        }
+        check("at first")
+        for round in 1...2 {
+            leaveAndReturn(app)
+            check("back \(round)")
+            app.descendants(matching: .any).matching(NSPredicate(format: "label IN {'Auto Scroll', 'Pause Auto Scroll'}")).firstMatch.tap()
+            for look in 1...4 { check("tapped \(round).\(look)") }
+        }
+    }
 }
