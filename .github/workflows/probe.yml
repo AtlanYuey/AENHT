@@ -47,6 +47,6 @@ jobs:
             perl -e 'alarm 420; exec @ARGV' xcodebuild -project AENHT.xcodeproj -scheme AENHTReaderUITests -configuration Debug \
               -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build/P -parallel-testing-enabled NO \
               -only-testing:AENHTReaderUITests/ReaderGestureUITests/$T CODE_SIGNING_ALLOWED=NO \
-              test-without-building > t.log 2>&1; echo "exit $?"
-            grep -E "^\[|error:|Test Case|TEST EXEC|unable to" t.log | cut -c1-400 | head -40
+              test-without-building > t.log 2>&1 && echo "passed" || echo "exit $?"
+            grep -E "^\[|error:|Test Case|TEST EXEC|unable to" t.log | cut -c1-400 | head -40 || tail -30 t.log | cut -c1-400
           done
