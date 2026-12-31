@@ -101,7 +101,7 @@ final class ReaderGestureUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["reader-metrics"].exists, "\(name): the reader closed")
     }
 
-    func testBareStrip() { checkBareTop(["--fixture-strip"], name: "continuous") }
+    func testTopStrip() { checkTop(["--fixture-strip"], name: "continuous") }
     func testTopPaged() { checkTop(["--fixture-single"], name: "paged") }
     func testTopOff() { checkTop(["--fixture-strip", "--fixture-no-top-tap"], name: "turned off", on: false) }
 
