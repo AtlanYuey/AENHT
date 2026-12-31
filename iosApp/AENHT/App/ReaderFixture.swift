@@ -1,5 +1,4 @@
 #if DEBUG
-import Shared
 import SwiftUI
 import UIKit
 
@@ -110,7 +109,7 @@ enum ReaderFixture {
             item.ehLanguage = "chinese"
             if varied {
                 if index % 4 == 1 { item.ehLanguage = nil }
-                item.category = EhCategory.companion.fromLabel(label: ["Doujinshi", "Manga", "Artist CG", "Non-H"][index % 4]).map(CategoryInfo.init)
+                item.restoreEh(language: "", category: ["Doujinshi", "Manga", "Artist CG", "Non-H"][index % 4])
             }
             return item
         }
