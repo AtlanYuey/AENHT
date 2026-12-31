@@ -339,6 +339,36 @@ final class ReaderGestureUITests: XCTestCase {
     }
 
     /// How long the main thread is busy while a long list scrolls.
+    /// A card opens its gallery and takes it back, and has its menu.
+    func testCards() {
+        for style in ["waterfall", "grid", "compact"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--reader-fixture", "--fixture-list", "--fixture-style=\(style)"]
+            app.launch()
+            XCTAssertTrue(app.buttons["busy-start"].waitForExistence(timeout: 30))
+            let card = app.collectionViews.firstMatch.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS %@", "Gallery number 2 ")).firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 10), style)
+            sleep(3)
+            save("card-\(style)")
+            card.press(forDuration: 1.2)
+            XCTAssertTrue(app.buttons["Copy Link"].waitForExistence(timeout: 5), "\(style): the menu")
+            sleep(1)
+            save("card-\(style)-menu")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.98)).tap()
+            sleep(2)
+            card.tap()
+            sleep(3)
+            save("card-\(style)-open")
+            XCTAssertFalse(card.isHittable, "\(style): the gallery is over the list")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            sleep(2)
+            save("card-\(style)-back")
+            XCTAssertTrue(card.isHittable, "\(style): the list is back")
+            app.terminate()
+        }
+    }
+
     func testListScrolls() {
         let app = XCUIApplication()
         app.launchArguments = ["--reader-fixture", "--fixture-list"]

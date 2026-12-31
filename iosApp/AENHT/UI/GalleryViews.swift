@@ -9,12 +9,23 @@ extension EnvironmentValues {
     @Entry var galleryCoverBadge: ((GalleryItem) -> AnyView)? = nil
     /// More items for a gallery's context menu (Delete in History and Downloads).
     @Entry var galleryMenuItems: ((GalleryItem) -> AnyView)? = nil
+    /// The same as plain actions (Remove in Favorites and History), for the cards drawn by UIKit too.
+    @Entry var galleryMenuActions: ((GalleryItem) -> [GalleryMenuAction])? = nil
     /// Lists that mix both sites mark each cover with NH / EH (top right).
     @Entry var showsSiteBadge: Bool = false
     /// The list's galleries chosen while choosing (Favorites, History: Select); nil otherwise.
     @Entry var gallerySelection: GallerySelection? = nil
     /// Starts choosing with this gallery chosen (Select in the context menu); nil where the list can't.
     @Entry var gallerySelect: ((GalleryItem) -> Void)? = nil
+}
+
+/// An item a list adds to its galleries' context menus.
+struct GalleryMenuAction {
+    let title: String
+    let systemImage: String
+    var destructive = false
+    var disabled = false
+    let run: @MainActor () -> Void
 }
 
 /// Galleries chosen in a list (Favorites, History: Select). While it's
@@ -200,7 +211,9 @@ struct CoverView: View {
     let item: GalleryItem
     var aspectRatio: CGFloat? = nil
     var cornerRadius: CGFloat = 12
-    var targetWidth: CGFloat = 360
+    /// The width a card's cover is decoded at.
+    static let cardWidth: CGFloat = 360
+    var targetWidth: CGFloat = CoverView.cardWidth
 
     @Environment(AppSettings.self) private var settings
     @Environment(TagStore.self) private var tagStore
@@ -209,16 +222,7 @@ struct CoverView: View {
 
     /// The badge's color: the category on both sites (nhentai's category
     /// tag, in E-Hentai's category colors).
-    private var categoryColor: Color? {
-        if let category = item.category { return category.swiftColor }
-        guard item.site == .nhentai else { return nil }
-        for id in item.tagIDs {
-            if let tag = tagStore.tag(id), tag.type == "category", let category = EhCategory.companion.fromLabel(label: tag.name) {
-                return CategoryInfo(category).swiftColor
-            }
-        }
-        return nil
-    }
+    private var categoryColor: Color? { item.categoryInfo(tagStore)?.swiftColor }
 
     var body: some View {
         Color.clear
@@ -428,9 +432,7 @@ struct CardTags: View {
                 CardTagLine(ids: item.tagIDs, style: style)
             } else {
                 // Translated like the gallery page's tags (Translate Tags).
-                CardTagChips(names: item.ehTags.prefix(8).map { name in
-                    tagStore.displayName(name, type: tagStore.ehNamespaces(name).first ?? "tag")
-                }, style: style)
+                CardTagChips(names: item.cardTagNames(tagStore), style: style)
             }
         }
         .privacyText()
@@ -604,6 +606,7 @@ struct GalleryContextMenu: View {
     let item: GalleryItem
 
     @Environment(\.galleryMenuItems) private var extraItems
+    @Environment(\.galleryMenuActions) private var actions
     @Environment(\.gallerySelect) private var select
 
     var body: some View {
@@ -614,6 +617,15 @@ struct GalleryContextMenu: View {
         }
         if let extraItems {
             extraItems(item)
+            Divider()
+        }
+        if let actions {
+            ForEach(Array(actions(item).enumerated()), id: \.offset) { _, action in
+                Button(role: action.destructive ? .destructive : nil, action: action.run) {
+                    Label(action.title, systemImage: action.systemImage)
+                }
+                .disabled(action.disabled)
+            }
             Divider()
         }
         ShareLink(item: item.webURL) {

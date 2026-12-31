@@ -210,10 +210,10 @@ struct FavoritesView: View {
                 }
             }
         }
-        .environment(\.galleryMenuItems) { item in
-            AnyView(Button("Remove from Favorites", systemImage: "trash", role: .destructive) {
+        .environment(\.galleryMenuActions) { item in
+            [GalleryMenuAction(title: String(localized: "Remove from Favorites"), systemImage: "trash", destructive: true, disabled: removing) {
                 Task { await removeChosen([item]) }
-            }.disabled(removing))
+            }]
         }
         .environment(\.gallerySelection, selection)
         .environment(\.gallerySelect) { item in if !removing { selection = GallerySelection(item) } }

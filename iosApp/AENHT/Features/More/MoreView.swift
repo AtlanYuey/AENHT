@@ -369,13 +369,12 @@ private struct DownloadMenuItems: View {
     let uid: String
 
     @Environment(DownloadManager.self) private var downloads
+    @Environment(\.openReader) private var openReader
 
     var body: some View {
         if let record = downloads.record(uid: uid) {
             if record.completed > 0 {
-                NavigationLink(value: ReaderRoute(source: ReaderSource(record: record), page: 0)) {
-                    Label("Read", systemImage: "book")
-                }
+                Button("Read", systemImage: "book") { openReader?(ReaderRoute(source: ReaderSource(record: record), page: 0)) }
             }
             switch record.state {
             case .downloading, .queued:

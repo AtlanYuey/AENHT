@@ -190,7 +190,18 @@ struct GalleryItem: Decodable, Identifiable, Hashable {
 
     var language: GalleryLanguage? { GalleryLanguage.from(tagIDs: tagIDs) }
 
+    /// The titles worked out so far: lists ask for all of theirs again and again.
+    private static let prettyTitles = NSCache<NSString, NSString>()
+
     static func pretty(_ title: String) -> String {
+        let key = title as NSString
+        if let known = prettyTitles.object(forKey: key) { return known as String }
+        let made = makePretty(title)
+        prettyTitles.setObject(made as NSString, forKey: key)
+        return made
+    }
+
+    private static func makePretty(_ title: String) -> String {
         var result = title
         let patterns = [#"^\s*(\([^)]*\)\s*)?(\[[^\]]*\]\s*)?"#, #"(\s*\[[^\]]*\]|\s*\([^)]*\)|\s*\{[^}]*\})+\s*$"#]
         for pattern in patterns {
