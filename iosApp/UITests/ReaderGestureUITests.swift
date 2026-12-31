@@ -438,11 +438,11 @@ final class ReaderGestureUITests: XCTestCase {
         XCTAssertNotNil(bar("Search"))
         XCTAssertNotNil(bar("Sort"))
         XCTAssertNil(bar("Random Gallery"))
-        for (label, choice) in [("Language", "Japanese"), ("Sort", "Popular: All Time")] {
+        for (label, choice) in [("Language", "Japanese"), ("Sort", "All-Time Popular")] {
             bar(label)?.tap()
             sleep(2)
             save("home-menu-\(label)")
-            print("[home] \(label): \(app.buttons[choice].exists) \(app.buttons.allElementsBoundByIndex.map(\.label).suffix(12))")
+            XCTAssertTrue(app.buttons[choice].exists, "\(label): the menu")
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
             sleep(2)
         }
@@ -451,8 +451,12 @@ final class ReaderGestureUITests: XCTestCase {
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5), "the search opens")
         app.buttons["Cancel"].firstMatch.tap()
         sleep(2)
-        app.swipeDown()
-        app.swipeDown()
+        // (From below the bar: at the very top a swipe moves the app's window.)
+        for _ in 0..<2 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+            sleep(1)
+        }
         sleep(2)
         save("home-top-again")
         XCTAssertNotNil(bar("Random Gallery"))
