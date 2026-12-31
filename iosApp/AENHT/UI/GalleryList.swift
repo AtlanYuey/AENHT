@@ -9,6 +9,8 @@ import UIKit
 struct GalleryBlock {
     enum Content {
         case view(AnyView)
+        /// A view that stays in the list while it is scrolled away (see `KeptView`).
+        case kept(AnyView)
         case cards([GalleryItem])
     }
 
@@ -17,6 +19,10 @@ struct GalleryBlock {
 
     static func view<V: View>(_ id: String, @ViewBuilder _ view: () -> V) -> GalleryBlock {
         GalleryBlock(id: id, content: .view(AnyView(view())))
+    }
+
+    static func keptView<V: View>(_ id: String, @ViewBuilder _ view: () -> V) -> GalleryBlock {
+        GalleryBlock(id: id, content: .kept(AnyView(view())))
     }
 
     static func cards(_ id: String, _ items: [GalleryItem]) -> GalleryBlock {
@@ -181,6 +187,9 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
     /// back to, it's there as it was, not built again in a cell that held a card.
     private var viewCells: [String: UICollectionView.CellRegistration<UICollectionViewCell, String>] = [:]
 
+    /// The views that stay in the list, by cell id.
+    private var kept: [String: KeptView] = [:]
+
     private let metrics = CardMetrics()
     private let bars = ScrollBarsHiding()
 
@@ -188,7 +197,9 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         let layout = UICollectionViewCompositionalLayout { [weak self] index, environment in
             self?.section(at: index, environment: environment)
         }
-        collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
+        let list = KeepingCollectionView(frame: .zero, collectionViewLayout: layout)
+        list.onLayout = { [weak self] in self?.placeKept() }
+        collectionView = list
         collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         collectionView.backgroundColor = .clear
         // The next cards are built between frames, before they come on screen. One built
@@ -314,8 +325,9 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         for block in newBlocks {
             snapshot.appendSections([block.id])
             switch block.content {
-            case let .view(view):
+            case let .view(view), let .kept(view):
                 let id = Self.viewID(block.id)
+                if case .kept = block.content { keep(view, id: id) }
                 snapshot.appendItems([id], toSection: block.id)
                 newViews[id] = view
                 changed.append(id)
@@ -365,10 +377,47 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         if relayout || cardsChanged { collectionView.collectionViewLayout.invalidateLayout() }
     }
 
+    // MARK: Kept views
+
+    private func keep(_ view: AnyView, id: String) {
+        let view = AnyView(view.modifier(ListCellEnvironment(values: environment)))
+        if let kept = kept[id] {
+            kept.show(view)
+            return
+        }
+        let new = KeptView(view) { [weak self] in self?.keptResized() }
+        kept[id] = new
+        collectionView.addSubview(new)
+    }
+
+    /// The view has another height (its rows have loaded): the cards move with it.
+    private func keptResized() {
+        guard view.window != nil else { return collectionView.collectionViewLayout.invalidateLayout() }
+        UIView.animate(springDuration: 0.25, bounce: 0) {
+            collectionView.collectionViewLayout.invalidateLayout()
+            collectionView.layoutIfNeeded()
+        }
+    }
+
+    /// Each kept view over the empty cell that has its place.
+    private func placeKept() {
+        for (id, view) in kept {
+            guard let indexPath = dataSource?.indexPath(for: id),
+                  let frame = collectionView.layoutAttributesForItem(at: indexPath)?.frame else { continue }
+            if view.frame != frame { view.frame = frame }
+        }
+    }
+
     // MARK: Cells
 
     private func configure(_ cell: UICollectionViewCell, id: String, at indexPath: IndexPath) {
         let environment = environment
+        if let kept = kept[id] {
+            // Only its place: the view itself is over it (see placeKept).
+            cell.isUserInteractionEnabled = false
+            cell.contentView.accessibilityElements = [kept]
+            return
+        }
         if let view = views[id] {
             cell.contentConfiguration = UIHostingConfiguration {
                 view.modifier(ListCellEnvironment(values: environment))
@@ -568,6 +617,10 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
             let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(120))
             let group = NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)])
             section = NSCollectionLayoutSection(group: group)
+        case .kept:
+            let height = kept[Self.viewID(blocks[index].id)]?.height(width: width) ?? 1
+            let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(max(1, height)))
+            section = NSCollectionLayoutSection(group: .vertical(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)]))
         case .cards:
             let cards = dataSource.snapshot().itemIdentifiers(inSection: blocks[index].id).compactMap { items[$0] }
             if key.style != .list { cardWidth = cardWidth(forListWidth: width) }
@@ -784,6 +837,68 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
             self.savedOffset = nil
             self.scroll(to: back)
         }
+    }
+}
+
+// MARK: - Kept views
+
+private final class KeepingCollectionView: UICollectionView {
+    var onLayout: () -> Void = {}
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        onLayout()
+    }
+}
+
+/// A SwiftUI view that stays in the list while it is scrolled away: a cell
+/// is taken out and drawn again when it comes back, in the middle of the
+/// scrolling (Home's header, with its rows of covers and its buttons).
+private final class KeptView: UIView {
+    private var hosted: (any UIView & UIContentView)!
+    private let onResize: () -> Void
+    private var measured: CGSize?
+
+    init(_ view: AnyView, onResize: @escaping () -> Void) {
+        self.onResize = onResize
+        super.init(frame: .zero)
+        hosted = configuration(view).makeContentView()
+        hosted.backgroundColor = .clear
+        addSubview(hosted)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func show(_ view: AnyView) { hosted.configuration = configuration(view) }
+
+    private func configuration(_ view: AnyView) -> some UIContentConfiguration {
+        UIHostingConfiguration {
+            view
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { [weak self] in self?.resized($0) }
+                .frame(maxHeight: .infinity, alignment: .top)
+        }
+        .margins(.all, 0)
+    }
+
+    private func resized(_ size: CGSize) {
+        // (Not the width it had before a turn.)
+        guard let measured, abs(size.width - measured.width) < 0.5, abs(size.height - measured.height) > 0.25 else { return }
+        self.measured = size
+        onResize()
+    }
+
+    func height(width: CGFloat) -> CGFloat {
+        if let measured, abs(measured.width - width) < 0.5 { return measured.height }
+        let size = hosted.systemLayoutSizeFitting(CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+                                                  withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel)
+        measured = CGSize(width: width, height: size.height)
+        return size.height
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        hosted.frame = bounds
     }
 }
 

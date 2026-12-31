@@ -57,10 +57,8 @@ struct HomeView: View {
     var body: some View {
         GalleryList(
             blocks: [
-                // The pinned rows, then the feed's header (its bottom is where it docks in the bar):
-                // apart, so scrolled back to, they aren't all drawn in the same frame.
-                .view("rows") { pinnedCovers },
-                .view("header") { FeedHeader { startSearch() } },
+                // The pinned rows and the feed's header (its bottom is where the header docks in the bar).
+                .keptView("header") { header },
                 .cards("feed", feed.items),
                 .view("footer") {
                     VStack(spacing: 0) {
@@ -121,13 +119,11 @@ struct HomeView: View {
         .onChange(of: settings.currentSite) { Task { if !feed.hasLoaded { await reload() } } }
     }
 
-    private var pinnedCovers: some View {
+    /// The pinned rows, then the feed's header (sort, language, search).
+    private var header: some View {
         VStack(alignment: .leading, spacing: 0) {
             let pinned = pinnedRows
-            if pinned.isEmpty {
-                // A cell needs some height.
-                Color.clear.frame(height: 0.5)
-            } else if wide, settings.tabletHome, pinned.count == 2 {
+            if wide, settings.tabletHome, pinned.count == 2 {
                 // Wide (a tablet held sideways): the two rows side by side.
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(Array(pinned.enumerated()), id: \.element.id) { index, entry in
@@ -145,6 +141,7 @@ struct HomeView: View {
                     PopularRow(items: entry.items)
                 }
             }
+            FeedHeader { startSearch() }
         }
     }
 
