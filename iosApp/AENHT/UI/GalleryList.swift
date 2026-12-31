@@ -69,6 +69,7 @@ struct GalleryList: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.openRoute) private var openRoute
+    @Environment(\.showsSiteBadge) private var showsSiteBadge
     @State private var chrome = AppChrome.shared
 
     var body: some View {
@@ -80,6 +81,14 @@ struct GalleryList: View {
                 columns: [settings.columns(isLandscape: false), settings.columns(isLandscape: true)],
                 dynamicType: dynamicTypeSize,
                 font: AppFont.shared.family
+            ),
+            look: GalleryListLook(
+                blurCovers: settings.blurCovers,
+                translateTags: settings.translateTags,
+                tagNames: TagStore.shared.revision,
+                siteBadge: showsSiteBadge,
+                exHentai: SiteKind.exHentaiActive,
+                online: Connectivity.shared.restored
             ),
             tabTap: tab == nil ? nil : chrome.tabTap,
             tabOpened: tab == nil ? nil : chrome.tabOpened
@@ -102,9 +111,21 @@ struct GalleryListLayoutKey: Equatable {
     var font: String?
 }
 
+/// What the cards show besides their gallery, at the same size: when it changes, they are drawn again.
+struct GalleryListLook: Equatable {
+    var blurCovers: Bool
+    var translateTags: Bool
+    var tagNames: Int
+    var siteBadge: Bool
+    var exHentai: Bool
+    /// The network came back: covers that failed are loaded again.
+    var online: Int
+}
+
 private struct GalleryListRepresentable: UIViewControllerRepresentable {
     let list: GalleryList
     let layout: GalleryListLayoutKey
+    let look: GalleryListLook
     let tabTap: TabTap?
     let tabOpened: TabTap?
 
@@ -113,7 +134,7 @@ private struct GalleryListRepresentable: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: GalleryListController, context: Context) {
-        controller.update(list: list, layout: layout, tabTap: tabTap, tabOpened: tabOpened, environment: context.environment)
+        controller.update(list: list, layout: layout, look: look, tabTap: tabTap, tabOpened: tabOpened, environment: context.environment)
     }
 
     static func dismantleUIViewController(_ controller: GalleryListController, coordinator: ()) {
@@ -153,6 +174,7 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         var colorScheme: ColorScheme
         /// Choosing started or ended (Select): every card shows it, or stops.
         var choosing: ObjectIdentifier?
+        var look: GalleryListLook
     }
 
     /// Each view (the header with its rows, the footer) has cells of its own: scrolled
@@ -173,7 +195,8 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         // for another width is drawn again when it shows (willDisplay).
         collectionView.isPrefetchingEnabled = true
         collectionView.delegate = self
-        collectionView.allowsSelection = false
+        // A tap on a card (see didSelectItemAt).
+        collectionView.allowsSelection = true
         collectionView.alwaysBounceVertical = true
         // Only the scrolling direction: the sides' safe area is left to the sections (see section(at:)).
         collectionView.contentInsetAdjustmentBehavior = .scrollableAxes
@@ -226,7 +249,7 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
 
     // MARK: Updates from SwiftUI
 
-    func update(list: GalleryList, layout: GalleryListLayoutKey, tabTap: TabTap?, tabOpened: TabTap?, environment: EnvironmentValues) {
+    func update(list: GalleryList, layout: GalleryListLayoutKey, look: GalleryListLook, tabTap: TabTap?, tabOpened: TabTap?, environment: EnvironmentValues) {
         loadViewIfNeeded()
         self.environment = environment
         onItemAppear = list.onItemAppear
@@ -240,7 +263,7 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         if relayout { metrics.clear() }
         layoutKey = layout
         let cells = CellEnvironment(privacy: environment.privacyMode, colorScheme: environment.colorScheme,
-                                    choosing: environment.gallerySelection.map(ObjectIdentifier.init))
+                                    choosing: environment.gallerySelection.map(ObjectIdentifier.init), look: look)
         let redraw = cellEnvironment != nil && cellEnvironment != cells
         cellEnvironment = cells
         apply(list.blocks, relayout: relayout, redraw: redraw)
@@ -368,15 +391,115 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
             .margins(.all, 0)
         case .grid, .waterfall, .compact:
             let size = metrics.cardSize(item, style: key.style, width: width, environment: environment, traits: traitCollection)
+            if drawsNative, id != openedID {
+                cardVersion += 1
+                var card = NativeGalleryCard(item: item, style: key.style, fixed: size.fixed,
+                                             showsSiteBadge: environment.showsSiteBadge, version: cardVersion)
+                if let badge = environment.galleryCoverBadge {
+                    card.overlay = {
+                        UIHostingConfiguration { badge(item).modifier(ListCellEnvironment(values: environment)) }.margins(.all, 0)
+                    }
+                }
+                cell.contentConfiguration = card
+                return
+            }
+            var values = environment
+            values.openGallery = { [weak self] item in
+                self?.openedID = id
+                environment.openGallery?(item)
+            }
             cell.contentConfiguration = UIHostingConfiguration {
                 // The cell's size is the layout's: the card fills it.
                 GalleryCard(item: item, style: key.style, fixed: size.fixed)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .modifier(ListCellEnvironment(values: environment))
+                    .modifier(ListCellEnvironment(values: values))
             }
             .margins(.all, 0)
         }
     }
+
+    /// The cards are drawn by UIKit, except blurred ones, while choosing, and
+    /// where the list's menu items are views (Downloads).
+    private var drawsNative: Bool {
+        #if DEBUG
+        if ReaderFixture.isActive, ProcessInfo.processInfo.arguments.contains("--fixture-hosted") { return false }
+        #endif
+        let look = cellEnvironment?.look
+        return environment.privacyMode == .off && look?.blurCovers == false
+            && environment.gallerySelection == nil && environment.galleryMenuItems == nil
+    }
+
+    private var cardVersion = 0
+    /// The card last opened is a SwiftUI one: its gallery's page grows out of it, and goes back into it.
+    private var openedID: String?
+
+    private func isNative(_ indexPath: IndexPath) -> Bool {
+        collectionView.cellForItem(at: indexPath)?.contentConfiguration is NativeGalleryCard
+    }
+
+    func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool { isNative(indexPath) }
+
+    func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool { isNative(indexPath) }
+
+    func collectionView(_ collectionView: UICollectionView, canFocusItemAt indexPath: IndexPath) -> Bool { isNative(indexPath) }
+
+    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        collectionView.deselectItem(at: indexPath, animated: false)
+        guard let id = dataSource.itemIdentifier(for: indexPath), let item = items[id],
+              let cell = collectionView.cellForItem(at: indexPath) else { return }
+        openedID = id
+        configure(cell, id: id, at: indexPath)
+        cell.layoutIfNeeded()
+        // Once that card is on screen.
+        DispatchQueue.main.async { [environment = environment] in environment.openGallery?(item) }
+    }
+
+    // MARK: The long press's menu (a SwiftUI card has its own)
+
+    func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
+                        point: CGPoint) -> UIContextMenuConfiguration? {
+        guard let indexPath = indexPaths.first, isNative(indexPath),
+              let id = dataSource.itemIdentifier(for: indexPath), let item = items[id] else { return nil }
+        let environment = environment
+        return UIContextMenuConfiguration(identifier: id as NSString) {
+            let cover = UIHostingController(rootView: CoverView(item: item, cornerRadius: 0, targetWidth: 600)
+                .frame(width: 280)
+                .modifier(ListCellEnvironment(values: environment)))
+            cover.preferredContentSize = CGSize(width: 280, height: 280 / max(item.aspectRatio, 0.05))
+            return cover
+        } actionProvider: { _ in
+            var parts: [UIMenuElement] = []
+            if let select = environment.gallerySelect {
+                parts.append(UIAction(title: String(localized: "Select"), image: UIImage(systemName: "checkmark.circle")) { _ in select(item) })
+            }
+            if let actions = environment.galleryMenuActions?(item), !actions.isEmpty {
+                parts.append(UIMenu(options: .displayInline, children: actions.map { action in
+                    var attributes: UIMenuElement.Attributes = []
+                    if action.destructive { attributes.insert(.destructive) }
+                    if action.disabled { attributes.insert(.disabled) }
+                    return UIAction(title: action.title, image: UIImage(systemName: action.systemImage), attributes: attributes) { _ in action.run() }
+                }))
+            }
+            parts.append(UIAction(title: String(localized: "Share"), image: UIImage(systemName: "square.and.arrow.up")) { _ in
+                ShareSheet.present([item.webURL])
+            })
+            parts.append(UIAction(title: String(localized: "Copy Link"), image: UIImage(systemName: "link")) { _ in
+                UIPasteboard.general.url = item.webURL
+            })
+            return UIMenu(children: parts)
+        }
+    }
+
+    private func menuPreview(_ configuration: UIContextMenuConfiguration) -> UITargetedPreview? {
+        guard let id = configuration.identifier as? String, let indexPath = dataSource.indexPath(for: id) else { return nil }
+        return (collectionView.cellForItem(at: indexPath)?.contentView as? NativeGalleryCardView)?.preview
+    }
+
+    func collectionView(_ collectionView: UICollectionView, contextMenuConfiguration configuration: UIContextMenuConfiguration,
+                        highlightPreviewForItemAt indexPath: IndexPath) -> UITargetedPreview? { menuPreview(configuration) }
+
+    func collectionView(_ collectionView: UICollectionView, contextMenuConfiguration configuration: UIContextMenuConfiguration,
+                        dismissalPreviewForItemAt indexPath: IndexPath) -> UITargetedPreview? { menuPreview(configuration) }
 
     /// The card width each cell was built at (cells built ahead can be of an older one).
     private let builtWidths = NSMapTable<UICollectionViewCell, NSNumber>.weakToStrongObjects()
@@ -755,11 +878,13 @@ private struct ListCellEnvironment: ViewModifier {
             .environment(\.galleryNamespace, values.galleryNamespace)
             .environment(\.galleryCoverBadge, values.galleryCoverBadge)
             .environment(\.galleryMenuItems, values.galleryMenuItems)
+            .environment(\.galleryMenuActions, values.galleryMenuActions)
             .environment(\.showsSiteBadge, values.showsSiteBadge)
             .environment(\.gallerySelection, values.gallerySelection)
             .environment(\.gallerySelect, values.gallerySelect)
             .environment(\.openRoute, values.openRoute)
             .environment(\.openGallery, values.openGallery)
+            .environment(\.openReader, values.openReader)
             .environment(\.font, AppFont.shared.family == nil ? nil : .body)
             .tint(AppSettings.shared.accent.color)
     }

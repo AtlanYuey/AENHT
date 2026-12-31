@@ -28,6 +28,9 @@ enum ReaderFixture {
         settings.autoReadButton = true
         settings.autoReadSide = .right
         settings.autoReadPinned = arguments.contains("--fixture-auto")
+        settings.showTags = true
+        settings.listStyle = arguments.first { $0.hasPrefix("--fixture-style=") }
+            .flatMap { GalleryListStyle(rawValue: String($0.dropFirst("--fixture-style=".count))) } ?? .waterfall
     }
 
     static func source() -> ReaderSource {
@@ -240,7 +243,7 @@ struct ListFixture: View {
     }
 
     var body: some View {
-        NavigationStack {
+        RoutedNavigationStack {
             GalleryList(blocks: [
                 .view("header") { Text("List fixture").font(.title).padding() },
                 .cards("feed", Self.paged ? feed.items : items),
@@ -249,6 +252,7 @@ struct ListFixture: View {
             .task { if Self.paged { await feed.reload() } }
             .navigationTitle("List fixture")
             .navigationBarTitleDisplayMode(.inline)
+            .galleryDestinations()
         }
         .overlay(alignment: .bottom) {
             HStack {

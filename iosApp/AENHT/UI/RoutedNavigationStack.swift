@@ -6,6 +6,8 @@ extension EnvironmentValues {
     /// link to it would (the gallery lists' cards are UIKit cells, out of the
     /// links' reach; nhentai's random gallery).
     @Entry var openRoute: ((OpenedGallery) -> Void)? = nil
+    /// Opens a downloaded gallery's pages the same way (Read in a download's menu).
+    @Entry var openReader: ((ReaderRoute) -> Void)? = nil
     /// Opens the favorite artists (true: the favorite tags) the same way (from the title's menu, which can't hold links).
     @Entry var openArtists: ((Bool) -> Void)? = nil
 }
@@ -28,6 +30,7 @@ struct RoutedNavigationStack<Content: View>: View {
         }
         .tint(.primary)
         .environment(\.openArtists) { path.append(ArtistsRoute(tags: $0)) }
+        .environment(\.openReader) { path.append($0) }
         .environment(\.openRoute) { route in
             guard Date().timeIntervalSince(lastOpened) > 0.8 else { return }
             lastOpened = Date()

@@ -130,10 +130,10 @@ struct HistoryView: View {
         .environment(\.galleryCoverBadge) { item in
             AnyView(ReadingProgressBar(entry: byID[item.uid]))
         }
-        .environment(\.galleryMenuItems) { item in
-            AnyView(Button("Delete", systemImage: "trash", role: .destructive) {
+        .environment(\.galleryMenuActions) { item in
+            [GalleryMenuAction(title: String(localized: "Delete"), systemImage: "trash", destructive: true) {
                 if let entry = byID[item.uid] { delete(entry) }
-            })
+            }]
         }
     }
 
