@@ -218,7 +218,7 @@ En el selector de aplicaciones se pueden desenfocar solo imágenes, imágenes y 
 
 - Copias locales de favoritos de ambas cuentas, unificadas por fecha y disponibles sin conexión. nhentai no facilita fechas: se conserva el orden inicial y se fecha cada favorito descubierto después.
 - Filtro por sitio y por las diez carpetas de E-Hentai, selección de carpetas visibles en Todos y búsqueda de favoritos. Si una acción de añadir/quitar falla, se revierte. Se actualizan al abrir su pestaña (salvo si la lista está desplazada) y se pueden seleccionar varios para quitarlos, también en el sitio.
-- Artistas y grupos favoritos: toca el corazón en su lista de galerías o mantén pulsada la etiqueta en la página de una galería. Están en el menú del título de Favoritos, para ambos sitios y sin iniciar sesión, y se sincronizan con el historial.
+- Artistas, grupos y etiquetas favoritos: toca el corazón en su lista de galerías o mantén pulsada la etiqueta en la página de una galería. Están en el menú del título de Favoritos, para ambos sitios y sin iniciar sesión, y se sincronizan con el historial.
 - Historial conjunto por días, con filtros de sitio, búsqueda, progreso de lectura y borrado de varios a la vez.
 - Descargas agrupadas por estado, selección múltiple, pausa, continuación, eliminación y exportación CBZ para compartir o guardar en archivos/descargas.
 - Ajustes de galerías y páginas simultáneas, reintentos, espera entre páginas e imágenes originales; historial y descargas en tarjetas o lista.
