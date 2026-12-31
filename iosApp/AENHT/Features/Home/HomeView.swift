@@ -237,6 +237,8 @@ private struct HomeBarButtons: ViewModifier {
     let onSearch: () -> Void
     let onRandom: () -> Void
 
+    @Environment(AppSettings.self) private var settings
+
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
             // Glass of their own: the bar's would show around the hidden ones too.
@@ -253,47 +255,58 @@ private struct HomeBarButtons: ViewModifier {
     }
 
     private var sort: some View {
-        SortMenu(compact: true)
-            .padding(.horizontal, 14)
-            .frame(height: 44)
-            .modifier(BarFade(dock: dock, whenDocked: true))
+        BarHost(key: settings.currentSite == .ehentai ? settings.ehHomeList.rawValue : settings.homeSort.rawValue) {
+            SortMenu(compact: true)
+                .padding(.horizontal, 10.5)
+                .frame(height: 44)
+                .modifier(BarFade(dock: dock, whenDocked: true))
+                .environment(settings)
+        }
     }
 
     private var trailing: some View {
-        ZStack(alignment: .trailing) {
-            if showsRandom {
-                Button(action: onRandom) {
-                    Group {
-                        if loadingRandom {
-                            ProgressView().accessibilityLabel("Random Gallery")
-                        } else {
-                            Label("Random Gallery", systemImage: "dice")
+        BarHost(key: "\(showsRandom) \(loadingRandom)") {
+            ZStack(alignment: .trailing) {
+                if showsRandom {
+                    Button(action: onRandom) {
+                        Group {
+                            if loadingRandom {
+                                ProgressView().accessibilityLabel("Random Gallery")
+                            } else {
+                                Label("Random Gallery", systemImage: "dice")
+                            }
                         }
+                        .modifier(BarIcon())
                     }
-                    .modifier(BarIcon())
+                    .disabled(loadingRandom)
+                    .modifier(BarFade(dock: dock, whenDocked: false))
                 }
-                .disabled(loadingRandom)
-                .modifier(BarFade(dock: dock, whenDocked: false))
-            }
-            HStack(spacing: 0) {
-                LanguageMenu(compact: true)
-                Button(action: onSearch) {
-                    Label("Search", systemImage: "magnifyingglass").modifier(BarIcon())
+                HStack(spacing: 0) {
+                    LanguageMenu(compact: true)
+                    Button(action: onSearch) {
+                        Label("Search", systemImage: "magnifyingglass").modifier(BarIcon(pair: .leading))
+                    }
                 }
+                .modifier(BarFade(dock: dock, whenDocked: true))
             }
-            .modifier(BarFade(dock: dock, whenDocked: true))
+            .environment(settings)
         }
     }
 }
 
-/// An icon in the bar, the size of the system's.
+/// An icon in the bar, the size and place the system gives it.
 private struct BarIcon: ViewModifier {
+    /// One of two on the same glass: the side its neighbor is on.
+    var pair: Edge.Set = []
+
     func body(content: Content) -> some View {
         content
             .labelStyle(.iconOnly)
             .font(.system(size: 17, weight: .medium))
+            .imageScale(.large)
             .foregroundStyle(.primary)
-            .frame(width: 44, height: 44)
+            .frame(width: pair.isEmpty ? 44 : 48, height: 44)
+            .padding(pair, 4)
             .contentShape(Rectangle())
     }
 }
@@ -313,8 +326,53 @@ private struct BarFade: ViewModifier {
             }
         }
         .opacity(shown ? 1 : 0)
+        .animation(.smooth(duration: 0.25), value: shown)
         .allowsHitTesting(shown)
         .accessibilityHidden(!shown)
+    }
+}
+
+/// Puts its content in the bar as it is: the bar makes buttons of its own out
+/// of SwiftUI's, which don't fade. [key]: what its size depends on.
+private struct BarHost<Content: View>: UIViewRepresentable {
+    let key: String
+    @ViewBuilder let content: () -> Content
+
+    private var configuration: some UIContentConfiguration {
+        UIHostingConfiguration { content().tint(.primary) }
+            .margins(.all, 0)
+            .minSize(width: 0, height: 0)
+    }
+
+    func makeUIView(context: Context) -> BarHostView { BarHostView(configuration) }
+
+    func updateUIView(_ view: BarHostView, context: Context) { view.hosted.configuration = configuration }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: BarHostView, context: Context) -> CGSize? {
+        uiView.intrinsicContentSize
+    }
+}
+
+private final class BarHostView: UIView {
+    let hosted: any UIView & UIContentView
+
+    init(_ configuration: some UIContentConfiguration) {
+        hosted = configuration.makeContentView()
+        super.init(frame: .zero)
+        hosted.backgroundColor = .clear
+        // The glass's edge and its press reach a little outside.
+        clipsToBounds = false
+        hosted.clipsToBounds = false
+        addSubview(hosted)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override var intrinsicContentSize: CGSize { hosted.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize) }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        hosted.frame = bounds
     }
 }
 
@@ -405,7 +463,7 @@ private struct LanguageMenu: View {
             }
         } label: {
             if compact {
-                Label("Language", systemImage: "globe").modifier(BarIcon())
+                Label("Language", systemImage: "globe").modifier(BarIcon(pair: .trailing))
             } else {
                 Image(systemName: "globe")
                     .font(.system(size: 17, weight: .semibold))
