@@ -217,7 +217,7 @@ final class SelfScroll: NSObject {
         let target = min(max(scroll.contentOffset.y + speed * passed, top), bottom)
         scroll.contentOffset.y = target
         expected = scroll.contentOffset.y
-        let ended = speed > 0 ? target >= bottom : target <= top
+        let ended = !ListFixture.paged && (speed > 0 ? target >= bottom : target <= top)
         guard ended || link.timestamp - began > 5 else { return }
         let worst = late.sorted(by: >).prefix(6).map { String(format: "%.0f", $0) }.joined(separator: "/")
         report.append("speed=\(Int(speed)) frames=\(frames) late=\(late.count) lost=\(String(format: "%.0f", late.reduce(0) { $0 + $1 - link.duration * 1000 }))ms worst=\(worst) moved=\(moved) pushed=\(pushed.count) \(pushed.prefix(5).joined(separator: "/")) | \(BusyFrames.shared.summary)")
@@ -229,14 +229,24 @@ final class SelfScroll: NSObject {
 
 /// A list of galleries as on Home.
 struct ListFixture: View {
+    /// Read page by page while it scrolls, as from a site.
+    static let paged = ProcessInfo.processInfo.arguments.contains("--fixture-paged")
     @State private var items = ReaderFixture.galleries()
+    @State private var feed = GalleryFeed { cursor in
+        try await Task.sleep(for: .milliseconds(400))
+        let first = Int(cursor ?? "0") ?? 0
+        let all = await ReaderFixture.galleries()
+        return FeedPage(items: Array(all.dropFirst(first).prefix(25)), next: first + 25 < all.count ? "\(first + 25)" : nil, total: nil)
+    }
 
     var body: some View {
         NavigationStack {
             GalleryList(blocks: [
                 .view("header") { Text("List fixture").font(.title).padding() },
-                .cards("feed", items),
-            ])
+                .cards("feed", Self.paged ? feed.items : items),
+                .view("footer") { if Self.paged { FeedFooter(feed: feed) } },
+            ], onItemAppear: { item in if Self.paged { Task { await feed.loadMoreIfNeeded(after: item) } } })
+            .task { if Self.paged { await feed.reload() } }
             .navigationTitle("List fixture")
             .navigationBarTitleDisplayMode(.inline)
         }
