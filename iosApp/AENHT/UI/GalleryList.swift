@@ -394,7 +394,8 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
             if drawsNative, id != openedID {
                 cardVersion += 1
                 var card = NativeGalleryCard(item: item, style: key.style, fixed: size.fixed,
-                                             showsSiteBadge: environment.showsSiteBadge, version: cardVersion)
+                                             showsSiteBadge: environment.showsSiteBadge,
+                                             titleStep: metrics.titleStep(environment), version: cardVersion)
                 if let badge = environment.galleryCoverBadge {
                     card.overlay = {
                         UIHostingConfiguration { badge(item).modifier(ListCellEnvironment(values: environment)) }.margins(.all, 0)
@@ -838,6 +839,11 @@ final class CardMetrics {
         )
         titleHeights[count] = height
         return height
+    }
+
+    /// From one line of a title to the next, as SwiftUI draws it.
+    func titleStep(_ environment: EnvironmentValues) -> CGFloat {
+        titleHeight(2, environment) - titleHeight(1, environment)
     }
 
     /// The height of the line of tags and rating.

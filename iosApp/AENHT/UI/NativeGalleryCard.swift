@@ -11,6 +11,8 @@ struct NativeGalleryCard: UIContentConfiguration {
     var style: GalleryListStyle
     var fixed: GalleryCard.Fixed
     var showsSiteBadge = false
+    /// From one line of the title to the next.
+    var titleStep: CGFloat = 0
     /// Drawn over the cover (reading progress).
     var overlay: (() -> any UIContentConfiguration)?
     /// Another one for every time the card is configured: the same one again only changes [pressed].
@@ -121,6 +123,8 @@ final class NativeGalleryCardView: UIView, UIContentView {
     private var overlay: (any UIView & UIContentView)?
     private var shade: CAGradientLayer?
     private let title = UILabel()
+    /// The title's height at a width, once its lines are apart like the card's other version.
+    private var titleSize: CGSize?
     private var chips: [Pill] = []
     private var names: [String] = []
     private var star: UIImageView?
@@ -198,6 +202,8 @@ final class NativeGalleryCardView: UIView, UIContentView {
         }
         sitePill?.isHidden = !card.showsSiteBadge
 
+        titleSize = nil
+        title.attributedText = nil
         title.text = item.prettyTitle
         title.font = overlaid ? look.overlayTitle : look.title
         title.textColor = overlaid ? .white : .label
@@ -294,7 +300,7 @@ final class NativeGalleryCardView: UIView, UIContentView {
 
         if shown.style == .compact {
             let inner = width - 20
-            let text = title.sizeThatFits(CGSize(width: inner, height: .greatestFiniteMagnitude)).height
+            let text = titleHeight(inner)
             let line = names.isEmpty && (ratingLabel?.isHidden ?? true) ? 0 : footerHeight
             let top = cover.bounds.height - 10 - text
             title.frame = CGRect(x: 10, y: top, width: inner, height: text)
@@ -303,12 +309,34 @@ final class NativeGalleryCardView: UIView, UIContentView {
             shade?.frame = CGRect(x: 0, y: shadeTop, width: width, height: cover.bounds.height - shadeTop)
         } else {
             let top = cover.frame.maxY + 6
-            let text = title.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+            let text = titleHeight(width)
             title.frame = CGRect(x: 0, y: top, width: width, height: min(text, max(text, shown.fixed.titleHeight)))
             if let line = shown.fixed.footerHeight {
                 layoutFooter(CGRect(x: 0, y: top + shown.fixed.titleHeight + 6, width: width, height: line))
             }
         }
+    }
+
+    private func titleHeight(_ width: CGFloat) -> CGFloat {
+        if let titleSize, titleSize.width == width { return titleSize.height }
+        let color = title.textColor, font: UIFont = title.font, text = shown.item.prettyTitle
+        title.attributedText = nil
+        title.text = text
+        title.font = font
+        title.textColor = color
+        var height = title.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        let gap = shown.titleStep - font.lineHeight
+        let lines = (height / font.lineHeight).rounded()
+        if lines > 1, gap > 0.1 {
+            let style = NSMutableParagraphStyle()
+            style.lineSpacing = gap
+            style.lineBreakStrategy = .standard
+            title.attributedText = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color as Any, .paragraphStyle: style])
+            title.lineBreakMode = .byTruncatingTail
+            height += gap * (lines - 1)
+        }
+        titleSize = CGSize(width: width, height: height)
+        return height
     }
 
     private var footerHeight: CGFloat {

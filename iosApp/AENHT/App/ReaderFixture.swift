@@ -103,6 +103,13 @@ enum ReaderFixture {
             item.rating = Double(index % 50) / 10
             item.ehTags = (0..<8).map { "female:tag \((index + $0 * 3) % 30)" }
             item.ehLanguage = "chinese"
+            if ProcessInfo.processInfo.arguments.contains("--fixture-titles") {
+                item.title = ["Short", "中文标题测试：这是一个比较长的标题，会占用两行甚至更多的位置来显示", "日本語の長いタイトルのテスト、二行以上になるはずです。もっと長く、もっと長く",
+                              "A very long English title with many words that cannot fit into only two lines of one narrow card", "短标题",
+                              "한국어 제목 테스트 두 줄 이상이 되어야 합니다 조금 더 길게"][index % 6]
+                if index % 4 == 1 { item.ehLanguage = nil }
+                item.category = CategoryInfo.of(["Doujinshi", "Manga", "Artist CG", "Non-H"][index % 4])
+            }
             return item
         }
     }
@@ -253,6 +260,7 @@ struct ListFixture: View {
             .navigationTitle("List fixture")
             .navigationBarTitleDisplayMode(.inline)
             .galleryDestinations()
+            .environment(\.showsSiteBadge, ProcessInfo.processInfo.arguments.contains("--fixture-titles"))
         }
         .overlay(alignment: .bottom) {
             HStack {
