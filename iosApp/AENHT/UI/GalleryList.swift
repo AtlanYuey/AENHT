@@ -881,8 +881,10 @@ final class CardMetrics {
         let text = Self.measureSize(Text(String("8")).font(.footnote), environment)
         let new = GalleryRowSizes(
             titles: titles,
-            line: label.height,
-            pagesInset: label.width - text.width,
+            pages: label.height,
+            uploader: text.height,
+            // In a cell, the text is a little further from the icon.
+            pagesInset: label.width - text.width + 2,
             category: Self.measureSize(Text(String("Ag")).font(.caption2.weight(.semibold)).padding(.vertical, 2), environment).height,
             stars: Self.measureSize(RatingStars(rating: 5), environment)
         )

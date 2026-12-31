@@ -8,8 +8,8 @@ import UIKit
 struct GalleryRowSizes {
     /// The title at one, two and three lines.
     var titles: [CGFloat]
-    /// Pages, uploader.
-    var line: CGFloat
+    var pages: CGFloat
+    var uploader: CGFloat
     /// From the start of the pages' line to its text, after the icon.
     var pagesInset: CGFloat
     var category: CGFloat
@@ -339,6 +339,12 @@ final class NativeGalleryCardView: UIView, UIContentView {
         setNeedsLayout()
     }
 
+    /// SwiftUI's `Divider`.
+    private static let dividerColor = UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(red: 84 / 255, green: 84 / 255, blue: 88 / 255, alpha: 0.6)
+            : UIColor(red: 60 / 255, green: 60 / 255, blue: 67 / 255, alpha: 0.29)
+    }
+
     /// The lines under the title in the list style.
     private func showRow(_ card: NativeGalleryCard, _ look: CardLook) {
         let item = card.item, isRow = card.style == .list, onEh = isRow && item.site == .ehentai
@@ -367,7 +373,7 @@ final class NativeGalleryCardView: UIView, UIContentView {
         uploaderLabel?.isHidden = !(onEh && item.uploader != nil)
         if isRow, divider == nil {
             let new = UIView()
-            new.backgroundColor = .separator
+            new.backgroundColor = Self.dividerColor
             addSubview(new)
             divider = new
         }
@@ -399,10 +405,10 @@ final class NativeGalleryCardView: UIView, UIContentView {
             y += 6
             if place {
                 let icon = pagesIcon.image?.size ?? .zero
-                pagesIcon.frame = CGRect(x: x, y: y + (row.line - icon.height) / 2, width: icon.width, height: icon.height)
-                pagesLabel.frame = CGRect(x: x + row.pagesInset, y: y, width: max(0, inner - row.pagesInset), height: row.line)
+                pagesIcon.frame = CGRect(x: x, y: y + (row.pages - icon.height) / 2, width: icon.width, height: icon.height)
+                pagesLabel.frame = CGRect(x: x + row.pagesInset, y: y, width: max(0, inner - row.pagesInset), height: row.pages)
             }
-            y += row.line
+            y += row.pages
         }
         if item.site == .ehentai {
             y += 6
@@ -419,8 +425,8 @@ final class NativeGalleryCardView: UIView, UIContentView {
             y += height
             if let uploaderLabel, !uploaderLabel.isHidden {
                 y += 6
-                if place { uploaderLabel.frame = CGRect(x: x, y: y, width: inner, height: row.line) }
-                y += row.line
+                if place { uploaderLabel.frame = CGRect(x: x, y: y, width: inner, height: row.uploader) }
+                y += row.uploader
             }
         }
         let line = 1 / max(traitCollection.displayScale, 1)
@@ -507,7 +513,7 @@ final class NativeGalleryCardView: UIView, UIContentView {
             style.lineBreakStrategy = .standard
             title.attributedText = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color as Any, .paragraphStyle: style])
             title.lineBreakMode = .byTruncatingTail
-            height += gap * (lines - 1)
+            height = title.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
         }
         titleSize = CGSize(width: width, height: height)
         return height
