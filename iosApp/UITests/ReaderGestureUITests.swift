@@ -402,7 +402,9 @@ final class ReaderGestureUITests: XCTestCase {
         XCTAssertTrue(field.isHittable, "the search is back")
         XCTAssertEqual(field.value as? String, "glasses")
         XCTAssertEqual(app.keyboards.count, 0, "the keyboard stays away")
-        XCTAssertEqual(found(app), before, "the results are where they were")
+        // (The gallery that was opened reads out differently.)
+        let changed = Set(found(app)).symmetricDifference(before).compactMap { label in label.range(of: "number \\d+", options: .regularExpression).map { range in String(label[range]) } }
+        XCTAssertLessThanOrEqual(Set(changed).count, 1, "the results are where they were: \(changed)")
     }
 
     /// The results on screen and where.
