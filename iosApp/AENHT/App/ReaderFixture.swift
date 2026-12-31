@@ -6,6 +6,8 @@ import UIKit
 /// pictures, opened from a grid of thumbnails, and what its scroll views do.
 enum ReaderFixture {
     static let isActive = ProcessInfo.processInfo.arguments.contains("--reader-fixture")
+    /// Home itself, with the list's galleries.
+    static let home = isActive && ProcessInfo.processInfo.arguments.contains("--fixture-home")
     /// The search over the list; it finds the list's galleries.
     static let searches = isActive && ProcessInfo.processInfo.arguments.contains("--fixture-search")
     /// The reader opened from the right column of the Me tab.
@@ -31,6 +33,10 @@ enum ReaderFixture {
         settings.autoReadSide = .right
         settings.autoReadPinned = arguments.contains("--fixture-auto")
         settings.showTags = true
+        if home {
+            settings.homeSite = .nhentai
+            settings.homeRowsRaw = "nh-popular,nh-week,eh-day,eh-popular"
+        }
         settings.listStyle = arguments.first { $0.hasPrefix("--fixture-style=") }
             .flatMap { GalleryListStyle(rawValue: String($0.dropFirst("--fixture-style=".count))) } ?? .waterfall
     }
@@ -172,7 +178,10 @@ final class SelfScroll: NSObject {
     private var step = 0
     private var report: [String] = []
     /// Points per second, down then up, slow and fast.
-    private static let speeds: [CGFloat] = [300, -300, 1500, -1500, 3000, -3000]
+    private static let speeds: [CGFloat] = ReaderFixture.home ? [400, -400, 400, -400, 900, -900, 900, -900] : [300, -300, 1500, -1500, 3000, -3000]
+    /// Home: over the place where its header goes into the bar, and back.
+    private static let reach: CGFloat = ReaderFixture.home ? 800 : .infinity
+    private var lateAt: [Int] = []
 
     func start() {
         guard Self.isActive, link == nil else { return }
@@ -197,6 +206,7 @@ final class SelfScroll: NSObject {
         frames = 0
         moved = 0
         late = []
+        lateAt = []
         pushed = []
         places = [:]
         BusyFrames.shared.start()
@@ -213,7 +223,10 @@ final class SelfScroll: NSObject {
         let passed = link.timestamp - last
         last = link.timestamp
         frames += 1
-        if passed > link.duration * 1.5 { late.append(passed * 1000) }
+        if passed > link.duration * 1.5 {
+            late.append(passed * 1000)
+            lateAt.append(Int(scroll.contentOffset.y + scroll.adjustedContentInset.top))
+        }
         // Moved by something else, or a card on screen that changed its place.
         if abs(scroll.contentOffset.y - expected) > 0.6 { pushed.append(String(format: "%.1f", scroll.contentOffset.y - expected)) }
         if let list = scroll as? UICollectionView {
@@ -227,7 +240,7 @@ final class SelfScroll: NSObject {
         }
         let speed = Self.speeds[step]
         let top = -scroll.adjustedContentInset.top
-        let bottom = max(top, scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height)
+        let bottom = min(top + Self.reach, max(top, scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height))
         // Even steps, whatever the frames took: a late one is seen as a jump, as with a finger.
         let target = min(max(scroll.contentOffset.y + speed * passed, top), bottom)
         scroll.contentOffset.y = target
@@ -235,7 +248,7 @@ final class SelfScroll: NSObject {
         let ended = !ListFixture.paged && (speed > 0 ? target >= bottom : target <= top)
         guard ended || link.timestamp - began > 5 else { return }
         let worst = late.sorted(by: >).prefix(6).map { String(format: "%.0f", $0) }.joined(separator: "/")
-        report.append("speed=\(Int(speed)) frames=\(frames) late=\(late.count) lost=\(String(format: "%.0f", late.reduce(0) { $0 + $1 - link.duration * 1000 }))ms worst=\(worst) moved=\(moved) pushed=\(pushed.count) \(pushed.prefix(5).joined(separator: "/")) | \(BusyFrames.shared.summary)")
+        report.append("speed=\(Int(speed)) frames=\(frames) late=\(late.count) lost=\(String(format: "%.0f", late.reduce(0) { $0 + $1 - link.duration * 1000 }))ms worst=\(worst) at=\(lateAt.prefix(8).map(String.init).joined(separator: "/")) moved=\(moved) pushed=\(pushed.count) \(pushed.prefix(5).joined(separator: "/")) | \(BusyFrames.shared.summary)")
         try? report.joined(separator: "\n").appending("\n").write(toFile: "/tmp/aenht-shots/self-\(Self.name ?? "").txt", atomically: true, encoding: .utf8)
         step += 1
         if step == Self.speeds.count { link.invalidate() } else { next() }
@@ -413,9 +426,17 @@ struct ReaderFixtureScene: View {
     var body: some View {
         if SelfScroll.isActive {
             Group {
-                if ProcessInfo.processInfo.arguments.contains("--fixture-list") { ListFixture() } else { OpenedReaderFixture() }
+                if ReaderFixture.home {
+                    RoutedNavigationStack { HomeView().galleryDestinations() }
+                } else if ProcessInfo.processInfo.arguments.contains("--fixture-list") {
+                    ListFixture()
+                } else {
+                    OpenedReaderFixture()
+                }
             }
             .onAppear { SelfScroll.shared.start() }
+        } else if ReaderFixture.home {
+            RoutedNavigationStack { HomeView().galleryDestinations() }
         } else if ProcessInfo.processInfo.arguments.contains("--fixture-list") {
             ListFixture()
         } else if ReaderFixture.inMe {
