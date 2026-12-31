@@ -86,8 +86,9 @@ struct HomeView: View {
         .navigationBarTitleDisplayMode(.inline)
         // The title's menu switches the site: with one site on, there is no menu (and no arrow).
         .modifier(SiteTitleMenu(sites: settings.enabledSites, current: settings.currentSite) { settings.homeSite = $0 })
-        .modifier(HomeBarButtons(dock: dock, showsRandom: settings.currentSite == .nhentai, loadingRandom: randomRequest != nil,
-                                 onSearch: startSearch, onRandom: openRandom))
+        .modifier(BarSwitch(new: HomeBarButtons(dock: dock, showsRandom: settings.currentSite == .nhentai, loadingRandom: randomRequest != nil,
+                                 onSearch: startSearch, onRandom: openRandom), old: OldHomeBarButtons(dock: dock, showsRandom: settings.currentSite == .nhentai, loadingRandom: randomRequest != nil,
+                                 onSearch: startSearch, onRandom: openRandom)))
         .inlineSearch($searching)
         .task {
             if !feed.hasLoaded { await reload() }
@@ -302,8 +303,8 @@ private struct BarIcon: ViewModifier {
     func body(content: Content) -> some View {
         content
             .labelStyle(.iconOnly)
-            .font(.system(size: 17, weight: .medium))
-            .imageScale(.large)
+            .font(.system(size: 17, weight: iconTry == "a" || iconTry == "c" ? .medium : .regular))
+            .imageScale(iconTry == "a" || iconTry == "b" ? .large : .medium)
             .foregroundStyle(.primary)
             .frame(width: pair.isEmpty ? 44 : 48, height: 44)
             .padding(pair, 4)
@@ -373,6 +374,41 @@ private final class BarHostView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         hosted.frame = bounds
+    }
+}
+
+private struct OldHomeBarButtons: ViewModifier {
+    let dock: HomeDock
+    let showsRandom: Bool
+    let loadingRandom: Bool
+    let onSearch: () -> Void
+    let onRandom: () -> Void
+
+    func body(content: Content) -> some View {
+        content.barToolbar {
+            if dock.docked {
+                ToolbarItem(placement: .topBarLeading) {
+                    SortMenu(compact: true)
+                }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    LanguageMenu(compact: true, old: true)
+                    Button(action: onSearch) {
+                        Label("Search", systemImage: "magnifyingglass")
+                    }
+                }
+            } else if showsRandom {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: onRandom) {
+                        if loadingRandom {
+                            ProgressView().accessibilityLabel("Random Gallery")
+                        } else {
+                            Label("Random Gallery", systemImage: "dice")
+                        }
+                    }
+                    .disabled(loadingRandom)
+                }
+            }
+        }
     }
 }
 
@@ -452,6 +488,7 @@ private struct SortMenu: View {
 /// when docked.
 private struct LanguageMenu: View {
     let compact: Bool
+    var old = false
 
     @Environment(AppSettings.self) private var settings
 
@@ -462,7 +499,9 @@ private struct LanguageMenu: View {
                 ForEach(LanguageFilter.allCases) { Text($0.title).tag($0) }
             }
         } label: {
-            if compact {
+            if old {
+                Label("Language", systemImage: "globe")
+            } else if compact {
                 Label("Language", systemImage: "globe").modifier(BarIcon(pair: .trailing))
             } else {
                 Image(systemName: "globe")
@@ -625,3 +664,12 @@ private struct SiteGlassButton: ViewModifier {
         }
     }
 }
+
+private struct BarSwitch: ViewModifier {
+    let new: HomeBarButtons
+    let old: OldHomeBarButtons
+    func body(content: Content) -> some View {
+        if ProcessInfo.processInfo.arguments.contains("--old-bar") { content.modifier(old) } else { content.modifier(new) }
+    }
+}
+private let iconTry = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("--icon=") }?.last ?? "a"
