@@ -345,4 +345,33 @@ final class ReaderScrollTests: XCTestCase {
         XCTAssertNil(AutoReadPin.inset(of: .init(center: CGPoint(x: 943, y: 780), reader: CGSize(width: 834, height: 1174)), onLeft: false))
         XCTAssertNil(AutoReadPin.inset(of: .init(), onLeft: true))
     }
+
+    func testSwipingToAnotherAppDoesNotMoveTheStrip() {
+        let (driver, scroll, _) = fixture()
+        defer { driver.disconnect() }
+        func move(to y: CGFloat) {
+            scroll.setContentOffset(CGPoint(x: 0, y: y), animated: false)
+            driver.reportPage()
+        }
+        // The system takes the swipe over.
+        move(to: 2700)
+        driver.drag(.began, startedAtEdge: false, fingers: 1)
+        move(to: 2780)
+        driver.drag(.cancelled, startedAtEdge: false, fingers: 0)
+        XCTAssertEqual(scroll.contentOffset.y, 2780)
+        driver.leaving()
+        XCTAssertEqual(scroll.contentOffset.y, 2700, accuracy: 1)
+        // A quick one, from the bottom edge.
+        driver.drag(.began, startedAtEdge: true, fingers: 1)
+        move(to: 3100)
+        driver.drag(.ended, startedAtEdge: true, fingers: 0)
+        driver.leaving()
+        XCTAssertEqual(scroll.contentOffset.y, 2700, accuracy: 1)
+        // Read on, then left: where it was read to.
+        driver.drag(.began, startedAtEdge: false, fingers: 1)
+        move(to: 3300)
+        driver.drag(.ended, startedAtEdge: false, fingers: 0)
+        driver.leaving()
+        XCTAssertEqual(scroll.contentOffset.y, 3300, accuracy: 1)
+    }
 }

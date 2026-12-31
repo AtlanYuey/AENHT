@@ -173,4 +173,50 @@ final class ReaderGestureUITests: XCTestCase {
             for look in 1...4 { check("tapped \(round).\(look)") }
         }
     }
+
+    /// Leaves with the swipe from the bottom edge, over the strip.
+    func testAwayBySwipe() {
+        let app = open(["--fixture-strip"])
+        drag(app, from: CGVector(dx: 0.5, dy: 0.7), to: CGVector(dx: 0.5, dy: 0.35))
+        let before = metrics(app)["y"] ?? 0
+        print("[away] swipe before: \(app.staticTexts["reader-metrics"].label)")
+        let window = app.windows.firstMatch
+        for (round, velocity) in [XCUIGestureVelocity.slow, .default, .fast].enumerated() {
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.999))
+                .press(forDuration: 0.02, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)),
+                       withVelocity: velocity, thenHoldForDuration: 0)
+            sleep(3)
+            print("[away] swipe \(round): app state \(app.state.rawValue)")
+            app.activate()
+            sleep(3)
+            print("[away] swipe back \(round): \(app.staticTexts["reader-metrics"].label)")
+            XCTAssertEqual(metrics(app)["y"] ?? 0, before, accuracy: 3, "The swipe to leave moved the strip")
+        }
+    }
+
+    /// The controls shown and hidden while the screen turns.
+    func testTurningWithAutoButton() {
+        let app = open(["--fixture-strip", "--fixture-auto"])
+        func look(_ when: String) {
+            for _ in 1...3 {
+                let button = app.descendants(matching: .any).matching(NSPredicate(format: "label IN {'Auto Scroll', 'Pause Auto Scroll'}")).firstMatch
+                guard button.exists else { return XCTFail("No Auto Scroll button \(when)") }
+                let screen = app.windows.firstMatch.frame
+                let frame = button.frame
+                print("[away] turning, \(when): \(frame) in \(screen.size)")
+                XCTAssertGreaterThan(frame.midX, screen.width * 0.55, "The button left its side \(when)")
+                XCTAssertGreaterThan(frame.midY, screen.height * 0.8, "The button left the bottom \(when)")
+            }
+        }
+        look("at first")
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft, .portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            look("just turned")
+            sleep(1)
+            for _ in 1...2 {
+                app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                look("controls switched")
+            }
+        }
+    }
 }

@@ -311,6 +311,11 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
     private var chromeActivity by mutableIntStateOf(0)
     /** A finger is on the screen (dragging the slider, holding a button…). */
     private var touching by mutableStateOf(false)
+    /** How many fingers the last touch had. */
+    private var fingers = 0
+    /** Where the strip was before the last drag, and when the system took that drag over (0: it didn't). */
+    private var beforeDrag: Pair<Int, Int>? = null
+    private var dragTakenOverAt = 0L
     /** Pages side by side (double page), or null for one page at a time. */
     private var spreads by mutableStateOf<Spreads?>(null)
     private val pager = PagerState(currentPage = page) { spreads?.count ?: source.pages.size }
@@ -632,7 +637,16 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
         val mode = AppSettings.readMode
         var active by remember { mutableStateOf(true) }
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { active = true }
-        LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { autoRead = false; active = false }
+        LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+            autoRead = false
+            active = false
+            // The finger that swiped to another app didn't mean to move the strip.
+            val before = beforeDrag
+            if (before != null && dragTakenOverAt > 0L && android.os.SystemClock.uptimeMillis() - dragTakenOverAt < 3000L &&
+                !AppSettings.readMode.isPaged
+            ) list.requestScrollToItem(before.first, before.second)
+            dragTakenOverAt = 0L
+        }
         val imageOptions = ReaderImageOptions(
             viewport = LocalWindowInfo.current.containerSize,
             gapPixels = with(LocalDensity.current) { 6.dp.roundToPx() },
@@ -794,6 +808,14 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
         LaunchedEffect(mode) {
             val interactions = if (mode.isPaged) pager.interactionSource else list.interactionSource
             interactions.interactions.collect {
+                when (it) {
+                    is DragInteraction.Start -> {
+                        beforeDrag = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
+                        dragTakenOverAt = 0L
+                    }
+                    // One finger's drag the system took over: maybe the swipe to another app.
+                    is DragInteraction.Cancel -> if (fingers <= 1) dragTakenOverAt = android.os.SystemClock.uptimeMillis()
+                }
                 if (it is DragInteraction.Start) {
                     if (mode.isPaged || !AppSettings.continueAutoScrollOnDrag) autoRead = false
                     chromeVisible = false
@@ -929,6 +951,7 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             touching = event.changes.any { it.pressed }
+                            if (event.type == PointerEventType.Press) fingers = event.changes.count { it.pressed }
                             if (event.type == PointerEventType.Press) {
                                 chromeActivity++
                                 lastTouch = android.os.SystemClock.uptimeMillis()

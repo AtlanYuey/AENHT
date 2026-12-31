@@ -6,15 +6,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -46,6 +52,9 @@ class ReaderPlaceTest {
     @get:Rule val compose = createComposeRule()
 
     private var screen by mutableStateOf(Upright)
+    private val owner = object : LifecycleOwner {
+        override val lifecycle: LifecycleRegistry = LifecycleRegistry.createUnsafe(this).also { it.currentState = Lifecycle.State.RESUMED }
+    }
 
     private fun open(): Pair<ReaderScreen, LazyListState> {
         ScreenshotTest().setUp()
@@ -64,7 +73,9 @@ class ReaderPlaceTest {
         val linked = mutableStateOf<GalleryLink?>(null)
         compose.setContent {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
-                Box(Modifier.size(screen)) { AppTheme { RootView(linked, tabs, 0) } }
+                CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                    Box(Modifier.size(screen)) { AppTheme { RootView(linked, tabs, 0) } }
+                }
             }
         }
         compose.waitForIdle()
@@ -110,6 +121,35 @@ class ReaderPlaceTest {
                     }
                 }
             }
+        } finally { reset() }
+    }
+
+    private fun leaveAndReturn() {
+        compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.STARTED }
+        compose.waitForIdle()
+        compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        compose.waitForIdle()
+    }
+
+    @Test fun swipingToAnotherAppDoesNotMoveTheStrip() {
+        try {
+            val (_, list) = open()
+            compose.runOnIdle { list.dispatchRawDelta(list.layoutInfo.visibleItemsInfo.first().size * 0.4f) }
+            compose.waitForIdle()
+            val before = list.place()
+            // The system takes the swipe over.
+            compose.onRoot().performTouchInput { down(Offset(600f, 2200f)); repeat(8) { moveBy(Offset(0f, -60f)) }; cancel() }
+            compose.waitForIdle()
+            assertTrue("The swipe moves the strip first", list.place() > before + 0.02f)
+            leaveAndReturn()
+            assertEquals(before, list.place(), 0.005f)
+            // Read on, then left: where it was read to.
+            compose.onRoot().performTouchInput { down(Offset(600f, 2200f)); repeat(8) { moveBy(Offset(0f, -60f)) }; advanceEventTime(400); moveBy(Offset(0f, -1f)); up() }
+            compose.waitForIdle()
+            val read = list.place()
+            assertTrue(read > before + 0.02f)
+            leaveAndReturn()
+            assertEquals(read, list.place(), 0.005f)
         } finally { reset() }
     }
 
