@@ -212,8 +212,34 @@ final class SelfScroll: NSObject {
         BusyFrames.shared.start()
     }
 
+    private var edgeUp = false
+    private var edgeWorst = 0.0
+    private var ups: [Double] = []
+    private var downs: [Double] = []
+    private var kept: [String] = []
+    private func edge(_ link: CADisplayLink, _ scroll: UIScrollView) {
+        let top = -scroll.adjustedContentInset.top
+        defer { last = link.timestamp }
+        guard last > 0 else { scroll.contentOffset.y = top + 530; return }
+        let passed = min(link.timestamp - last, 0.5)
+        edgeWorst = max(edgeWorst, passed * 1000)
+        let y = scroll.contentOffset.y + (edgeUp ? -600 : 600) * min(passed, 0.034)
+        scroll.contentOffset.y = min(max(y, top + 425), top + 530)
+        if edgeUp ? y <= top + 425 : y >= top + 530 {
+            if edgeUp { ups.append(edgeWorst) } else {
+                downs.append(edgeWorst)
+                kept.append((scroll as? UICollectionView)?.cellForItem(at: IndexPath(item: 0, section: 0)) != nil ? "1" : "0")
+            }
+            edgeUp.toggle(); edgeWorst = 0
+            let f = { (v: [Double]) in v.map { String(format: "%.0f", $0) }.joined(separator: " ") }
+            try? "up \(f(ups))\ndown \(f(downs))\nkept \(kept.joined())\n".write(toFile: "/tmp/aenht-shots/self-\(Self.name ?? "").txt", atomically: true, encoding: .utf8)
+            if ups.count >= 60 { link.invalidate() }
+        }
+    }
+
     @objc private func tick(_ link: CADisplayLink) {
         guard let scroll else { return }
+        if ProcessInfo.processInfo.arguments.contains("--edge") { edge(link, scroll); return }
         guard began > 0 else {
             began = link.timestamp
             last = link.timestamp

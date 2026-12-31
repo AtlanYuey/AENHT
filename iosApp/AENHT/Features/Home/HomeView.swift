@@ -141,7 +141,7 @@ struct HomeView: View {
                     PopularRow(items: entry.items)
                 }
             }
-            FeedHeader { startSearch() }
+            if ProcessInfo.processInfo.arguments.contains("--no-head") { Color.clear.frame(height: 72) } else { FeedHeader { startSearch() } }
         }
     }
 
@@ -411,8 +411,10 @@ private struct FeedHeader: View {
         HStack(alignment: .center, spacing: 10) {
             SortMenu(compact: false)
             Spacer(minLength: 0)
+            if !ProcessInfo.processInfo.arguments.contains("--no-glass") {
             LanguageMenu(compact: false)
             CircleButton(systemImage: "magnifyingglass", label: "Search", tint: .primary, action: onSearch)
+            }
         }
         .padding(.horizontal)
         .padding(.top, 20)
@@ -568,11 +570,20 @@ struct PopularRow: View {
 
     var body: some View {
         let width: CGFloat = sizeClass == .regular ? 170 : 132
+        if ProcessInfo.processInfo.arguments.contains("--no-rows") { Color.clear.frame(height: 270) } else {
         ScrollView(.horizontal) {
+            (ProcessInfo.processInfo.arguments.contains("--eager") ? AnyLayout(HStackLayout(alignment: .top, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))) {
+                ForEach(items.prefix(PopularRow.eager ? 6 : 0)) { item in
+                    GalleryCard(item: item, style: .grid)
+                        .frame(width: width)
+                }
+                if !PopularRow.eager {
             LazyHStack(alignment: .top, spacing: 12) {
                 ForEach(items) { item in
                     GalleryCard(item: item, style: .grid)
                         .frame(width: width)
+                }
+            }
                 }
             }
             .scrollTargetLayout()
@@ -582,7 +593,9 @@ struct PopularRow: View {
         .scrollTargetBehavior(.viewAligned)
         // The covers are 3:4.
         .cutCards(cutEdges, imageHeight: width * 4 / 3)
+        }
     }
+    static let eager = ProcessInfo.processInfo.arguments.contains("--eager")
 }
 
 /// The site switch: the site's name in the middle of the bar, white and bold
