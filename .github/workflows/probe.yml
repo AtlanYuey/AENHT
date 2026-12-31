@@ -9,7 +9,7 @@ jobs:
     name: scroll
     steps:
       - uses: actions/checkout@v7
-        with: { ref: '24e47c9b678ee0502daee64ad5e2c96d49a0a270', path: new }
+        with: { ref: '98b529f8e07da875d0f81d643dea98d4cea078a0', path: new }
       - run: |
           XC=$(for A in /Applications/Xcode_[0-9]*.app; do (readlink "$A" || echo "$A") | grep -qi beta || echo "$A"; done | sort -V | tail -1)
           sudo xcode-select -s "$XC/Contents/Developer"
