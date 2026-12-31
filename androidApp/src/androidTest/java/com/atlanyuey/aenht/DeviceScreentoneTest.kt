@@ -4,8 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.util.Log
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableStateOf
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import coil3.ImageLoader
@@ -40,7 +41,8 @@ import kotlin.math.sin
 /** An even gray made of dots stays even: no grid over the page. */
 @RunWith(AndroidJUnit4::class)
 class DeviceScreentoneTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    // Drawn by the screen's own frames, as in the app (a Compose test rule draws only when the test asks it to).
+    @get:Rule val activity = ActivityScenarioRule(ComponentActivity::class.java)
 
     private fun screentone(width: Int, height: Int, period: Double): Bitmap {
         val pixels = IntArray(width * height) { i ->
@@ -94,7 +96,7 @@ class DeviceScreentoneTest {
     /** On the screen, in the strip and page by page. */
     @Test fun readerShowsItEven() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val screen = compose.activity.resources.displayMetrics
+        val screen = context.resources.displayMetrics
         // A little larger than the screen: scaled plainly, it shows a grid (38 %, see above).
         val page = screentone((screen.widthPixels / 0.984).toInt(), (screen.widthPixels / 0.984 * 1.4).toInt(), 2.6)
         val file = File(context.cacheDir, "screentone.png").apply { outputStream().use { page.compress(Bitmap.CompressFormat.PNG, 100, it) } }
@@ -110,10 +112,12 @@ class DeviceScreentoneTest {
             }
         }
         val linked = mutableStateOf<GalleryLink?>(null)
-        compose.runOnUiThread { AppSettings.readMode = tabs[0].first }
-        compose.setContent { AppTheme { androidx.compose.runtime.key(shown.value) { RootView(linked, tabs[shown.value].second, 0) } } }
+        activity.scenario.onActivity { AppSettings.readMode = tabs[0].first }
+        activity.scenario.onActivity {
+            it.setContent { AppTheme { androidx.compose.runtime.key(shown.value) { RootView(linked, tabs[shown.value].second, 0) } } }
+        }
         for ((i, entry) in tabs.withIndex()) {
-            compose.runOnUiThread { AppSettings.readMode = entry.first; shown.value = i }
+            activity.scenario.onActivity { AppSettings.readMode = entry.first; shown.value = i }
             var last = 100.0
             val end = System.currentTimeMillis() + 20_000
             while (last >= 14 && System.currentTimeMillis() < end) {
