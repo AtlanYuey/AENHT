@@ -57,8 +57,10 @@ struct HomeView: View {
     var body: some View {
         GalleryList(
             blocks: [
-                // The pinned rows and the feed's header (its bottom is where the header docks in the bar).
-                .view("header") { header },
+                // The pinned rows, then the feed's header (its bottom is where it docks in the bar):
+                // apart, so scrolled back to, they aren't all drawn in the same frame.
+                .view("rows") { pinnedCovers },
+                .view("header") { FeedHeader { startSearch() } },
                 .cards("feed", feed.items),
                 .view("footer") {
                     VStack(spacing: 0) {
@@ -119,11 +121,13 @@ struct HomeView: View {
         .onChange(of: settings.currentSite) { Task { if !feed.hasLoaded { await reload() } } }
     }
 
-    /// The pinned rows, then the feed's header (sort, language, search).
-    private var header: some View {
+    private var pinnedCovers: some View {
         VStack(alignment: .leading, spacing: 0) {
             let pinned = pinnedRows
-            if wide, settings.tabletHome, pinned.count == 2 {
+            if pinned.isEmpty {
+                // A cell needs some height.
+                Color.clear.frame(height: 0.5)
+            } else if wide, settings.tabletHome, pinned.count == 2 {
                 // Wide (a tablet held sideways): the two rows side by side.
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(Array(pinned.enumerated()), id: \.element.id) { index, entry in
@@ -141,7 +145,6 @@ struct HomeView: View {
                     PopularRow(items: entry.items)
                 }
             }
-            FeedHeader { startSearch() }
         }
     }
 
@@ -387,10 +390,21 @@ private final class BarHostView: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    /// Faded out, it takes no touches and isn't read out.
+    private var shown: Bool?
+
+    /// Faded out (by SwiftUI), it takes no touches and isn't read out.
     func shows(_ shown: Bool) {
+        guard shown != self.shown else { return }
+        self.shown = shown
         isUserInteractionEnabled = shown
-        accessibilityElementsHidden = !shown
+        hosted.accessibilityElementsHidden = !shown
+        if shown {
+            hosted.alpha = 1
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                if self?.shown == false { self?.hosted.alpha = 0 }
+            }
+        }
     }
 
     override var intrinsicContentSize: CGSize { hosted.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize) }
