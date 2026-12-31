@@ -9,7 +9,7 @@ jobs:
     name: scroll
     steps:
       - uses: actions/checkout@v7
-        with: { ref: '5a5916179d8519f66fa0fbc085715e1b8ba9d31c', path: new }
+        with: { ref: 'd3c272ed784af759b6426f5a5d2164e13cc702d5', path: new }
       - run: |
           XC=$(for A in /Applications/Xcode_[0-9]*.app; do (readlink "$A" || echo "$A") | grep -qi beta || echo "$A"; done | sort -V | tail -1)
           sudo xcode-select -s "$XC/Contents/Developer"
@@ -40,16 +40,6 @@ jobs:
           xcrun simctl io "$SIM" recordVideo --codec=h264 -f /tmp/aenht-shots/search.mp4 & V=$!
           go testSearchStays
           kill -INT $V; wait $V || true
-          go testCards
-          xcrun simctl install "$SIM" "$APP"
-          shot() { N=$1; shift
-            xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
-            xcrun simctl launch "$SIM" "$ID" --reader-fixture --fixture-list --fixture-titles "$@" > /dev/null
-            sleep 7; xcrun simctl io "$SIM" screenshot "/tmp/aenht-shots/$N.png" > /dev/null 2>&1 || true
-          }
-          for T in waterfall compact list grid; do
-            shot hosted-$T --fixture-hosted --fixture-style=$T; shot native-$T --fixture-style=$T
-          done
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: scroll, path: /tmp/aenht-shots, if-no-files-found: ignore }

@@ -80,7 +80,7 @@ enum ReaderFixture {
     }
 
     /// Galleries with covers of their own, for a list as long as Home's.
-    static func galleries() -> [GalleryItem] {
+    static func galleries(_ name: String = "Gallery") -> [GalleryItem] {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("list-fixture", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let format = UIGraphicsImageRendererFormat()
@@ -102,7 +102,7 @@ enum ReaderFixture {
                 }
                 try? image.jpegData(compressionQuality: 0.8)?.write(to: url, options: .atomic)
             }
-            var item = GalleryItem(id: 900_000 + index, mediaID: "", title: varied ? titles[index % titles.count] : "Gallery number \(index) with a title that takes about two lines",
+            var item = GalleryItem(id: 900_000 + index, mediaID: "", title: varied ? titles[index % titles.count] : "\(name) number \(index) with a title that takes about two lines",
                                    thumbnail: nil, thumbnailWidth: Int(size.width), thumbnailHeight: Int(size.height), numPages: 24)
             item.site = .ehentai
             item.token = "t\(index)"

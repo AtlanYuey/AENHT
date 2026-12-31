@@ -2,8 +2,7 @@ import Shared
 import SwiftUI
 
 extension View {
-    /// The search over this page. Its background is there at once, and the search
-    /// comes up on it: the page under it isn't seen through it.
+    /// The search over this page: there at once, the page under it isn't seen through it.
     func inlineSearch(_ isActive: Binding<Bool>) -> some View {
         toolbar(isActive.wrappedValue ? .hidden : .automatic, for: .navigationBar)
             .overlay {
@@ -31,7 +30,7 @@ struct InlineSearch: View {
     @FocusState private var focused: Bool
     /// The search follows a swipe from the left edge, which closes it (like going back).
     @State private var dragX: CGFloat = 0
-    /// It has come up (back from a gallery opened from the results, it is as it was).
+    /// The keyboard has come up once (back from a gallery opened from the results, it is as it was).
     @State private var opened = false
     /// The text the suggestions are for, or that was searched: not looked up again.
     @State private var lookedUp: String?
@@ -41,9 +40,6 @@ struct InlineSearch: View {
             field
             content
         }
-        .opacity(opened ? 1 : 0)
-        .offset(y: opened ? 0 : 10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.background)
         .offset(x: dragX)
         .simultaneousGesture(
@@ -68,7 +64,7 @@ struct InlineSearch: View {
         .task(id: text) { await loadSuggestions() }
         .task {
             guard !opened else { return }
-            withAnimation(.smooth(duration: 0.25)) { opened = true }
+            opened = true
             // The keyboard comes up as soon as the search opens.
             try? await Task.sleep(for: .milliseconds(80))
             focused = true
@@ -375,7 +371,7 @@ struct SearchResults: View {
         #if DEBUG
         if ReaderFixture.searches {
             let found = GalleryFeed { _ in
-                FeedPage(items: await ReaderFixture.galleries(), next: nil, total: 240)
+                FeedPage(items: await ReaderFixture.galleries("Found"), next: nil, total: 240)
             }
             _nhFeed = State(initialValue: found)
             _ehFeed = State(initialValue: found)
