@@ -221,7 +221,7 @@ final class ReaderGestureUITests: XCTestCase {
     }
 
     /// The controls hidden: no status bar, nothing over the top of the page, and the page where it was.
-    private func checkTop(_ arguments: [String], name: String) {
+    private func checkBareTop(_ arguments: [String], name: String) {
         let app = open(["--fixture-tabs"] + arguments)
         let middle = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         func look(_ when: String) -> (values: [String: Double], shade: Double) {
@@ -272,6 +272,6 @@ final class ReaderGestureUITests: XCTestCase {
         return pixel.prefix(3).map { Double($0) / 255 }
     }
 
-    func testTopPaged() { checkTop([], name: "paged") }
-    func testTopStrip() { checkTop(["--fixture-strip"], name: "strip") }
+    func testBarePaged() { checkBareTop([], name: "paged") }
+    func testBareStrip() { checkBareTop(["--fixture-strip"], name: "strip") }
 }
