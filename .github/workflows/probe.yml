@@ -9,7 +9,7 @@ jobs:
     name: scroll
     steps:
       - uses: actions/checkout@v7
-        with: { ref: 'c6daa40b4c09cd9a4cb8d046d66dda549fca0916', path: new }
+        with: { ref: 'f91b93d6c91949ca1917da9019b1042e59ec7c70', path: new }
       - run: |
           XC=$(for A in /Applications/Xcode_[0-9]*.app; do (readlink "$A" || echo "$A") | grep -qi beta || echo "$A"; done | sort -V | tail -1)
           sudo xcode-select -s "$XC/Contents/Developer"
@@ -55,8 +55,9 @@ jobs:
             sleep 9; if [ "$S" = 1 ]; then sample "$PID" 8 1 -mayDie -file "/tmp/aenht-shots/sample-$N.txt" > /dev/null 2>&1 || true; sleep 14; else sleep 18; fi
             echo "== $N"; cat "/tmp/aenht-shots/self-$N.txt" || true
           }
-          S=0; edge new1; edge new2
-          for K in 1 2; do run pass$K no --fixture-home; done
+          S=0; for K in 1 2 3; do edge kept$K; edge unkept$K --unkept; done
+          run pass1 no --fixture-home; run upass1 no --fixture-home --unkept
+          S=1; edge skept
           shot() { N=$1; shift
             xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
             xcrun simctl launch "$SIM" "$ID" --reader-fixture --fixture-home "$@" > /dev/null

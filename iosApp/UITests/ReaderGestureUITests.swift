@@ -431,7 +431,7 @@ final class ReaderGestureUITests: XCTestCase {
             app.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
                 .first { $0.frame.midY < 90 && screen.contains($0.frame) }
         }
-        for line in app.debugDescription.split(separator: "\n").prefix(45) { print("[home] top \(line)") }
+        for line in app.debugDescription.split(separator: "\n").prefix(400).filter({ $0.contains("Button") || $0.contains("Cell") || $0.contains("CollectionView") }).prefix(60) { print("[home] top \(line)") }
         XCTAssertNil(bar("Search"), "the feed's buttons are still in its header")
         app.swipeUp()
         sleep(2)
@@ -462,6 +462,13 @@ final class ReaderGestureUITests: XCTestCase {
         save("home-top-again")
         XCTAssertNotNil(bar("Random Gallery"))
         XCTAssertNil(bar("Search"))
+        XCUIDevice.shared.orientation = .portrait
+        sleep(3)
+        save("home-portrait")
+        app.swipeUp(); sleep(2); save("home-portrait-down")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(3)
+        save("home-landscape")
     }
 
     func testListScrolls() {
