@@ -256,19 +256,18 @@ private struct HomeBarButtons: ViewModifier {
     }
 
     private var sort: some View {
-        BarHost(key: settings.currentSite == .ehentai ? settings.ehHomeList.rawValue : settings.homeSort.rawValue) {
+        BarPart(dock: dock, whenDocked: true,
+                key: settings.currentSite == .ehentai ? settings.ehHomeList.rawValue : settings.homeSort.rawValue) {
             SortMenu(compact: true)
-                .padding(.horizontal, 10.5)
+                .padding(.horizontal, 10)
                 .frame(height: 44)
-                .modifier(BarFade(dock: dock, whenDocked: true))
-                .environment(settings)
         }
     }
 
     private var trailing: some View {
-        BarHost(key: "\(showsRandom) \(loadingRandom)") {
-            ZStack(alignment: .trailing) {
-                if showsRandom {
+        ZStack(alignment: .trailing) {
+            if showsRandom {
+                BarPart(dock: dock, whenDocked: false, key: "\(loadingRandom)") {
                     Button(action: onRandom) {
                         Group {
                             if loadingRandom {
@@ -280,17 +279,16 @@ private struct HomeBarButtons: ViewModifier {
                         .modifier(BarIcon())
                     }
                     .disabled(loadingRandom)
-                    .modifier(BarFade(dock: dock, whenDocked: false))
                 }
+            }
+            BarPart(dock: dock, whenDocked: true, key: "") {
                 HStack(spacing: 0) {
                     LanguageMenu(compact: true)
                     Button(action: onSearch) {
                         Label("Search", systemImage: "magnifyingglass").modifier(BarIcon(pair: .leading))
                     }
                 }
-                .modifier(BarFade(dock: dock, whenDocked: true))
             }
-            .environment(settings)
         }
     }
 }
@@ -303,8 +301,8 @@ private struct BarIcon: ViewModifier {
     func body(content: Content) -> some View {
         content
             .labelStyle(.iconOnly)
-            .font(.system(size: 17, weight: iconTry == "a" || iconTry == "c" ? .medium : .regular))
-            .imageScale(iconTry == "a" || iconTry == "b" ? .large : .medium)
+            .font(.system(size: 17, weight: .medium))
+            .imageScale(.large)
             .foregroundStyle(.primary)
             .frame(width: pair.isEmpty ? 44 : 48, height: 44)
             .padding(pair, 4)
@@ -313,30 +311,42 @@ private struct BarIcon: ViewModifier {
 }
 
 /// Bar buttons on their glass, there while the feed's header is (or isn't) under the bar.
-private struct BarFade: ViewModifier {
+/// [key]: what their size depends on.
+private struct BarPart<Content: View>: View {
     let dock: HomeDock
     let whenDocked: Bool
+    let key: String
+    @ViewBuilder let content: () -> Content
 
-    func body(content: Content) -> some View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
         let shown = dock.docked == whenDocked
-        Group {
-            if #available(iOS 26.0, *) {
-                content.buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
-            } else {
-                content.buttonStyle(.plain)
-            }
+        BarHost(key: key, shown: shown) {
+            content()
+                .modifier(BarGlass())
+                .opacity(shown ? 1 : 0)
+                .animation(.smooth(duration: 0.25), value: shown)
+                .environment(settings)
         }
-        .opacity(shown ? 1 : 0)
-        .animation(.smooth(duration: 0.25), value: shown)
-        .allowsHitTesting(shown)
-        .accessibilityHidden(!shown)
+    }
+}
+
+private struct BarGlass: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
+        } else {
+            content.buttonStyle(.plain)
+        }
     }
 }
 
 /// Puts its content in the bar as it is: the bar makes buttons of its own out
-/// of SwiftUI's, which don't fade. [key]: what its size depends on.
+/// of SwiftUI's, which don't fade.
 private struct BarHost<Content: View>: UIViewRepresentable {
     let key: String
+    let shown: Bool
     @ViewBuilder let content: () -> Content
 
     private var configuration: some UIContentConfiguration {
@@ -345,9 +355,16 @@ private struct BarHost<Content: View>: UIViewRepresentable {
             .minSize(width: 0, height: 0)
     }
 
-    func makeUIView(context: Context) -> BarHostView { BarHostView(configuration) }
+    func makeUIView(context: Context) -> BarHostView {
+        let view = BarHostView(configuration)
+        view.shows(shown)
+        return view
+    }
 
-    func updateUIView(_ view: BarHostView, context: Context) { view.hosted.configuration = configuration }
+    func updateUIView(_ view: BarHostView, context: Context) {
+        view.hosted.configuration = configuration
+        view.shows(shown)
+    }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: BarHostView, context: Context) -> CGSize? {
         uiView.intrinsicContentSize
@@ -368,6 +385,12 @@ private final class BarHostView: UIView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// Faded out, it takes no touches and isn't read out.
+    func shows(_ shown: Bool) {
+        isUserInteractionEnabled = shown
+        accessibilityElementsHidden = !shown
+    }
 
     override var intrinsicContentSize: CGSize { hosted.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize) }
 
@@ -672,4 +695,3 @@ private struct BarSwitch: ViewModifier {
         if ProcessInfo.processInfo.arguments.contains("--old-bar") { content.modifier(old) } else { content.modifier(new) }
     }
 }
-private let iconTry = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("--icon=") }?.last ?? "a"

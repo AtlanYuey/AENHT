@@ -9,7 +9,7 @@ jobs:
     name: scroll
     steps:
       - uses: actions/checkout@v7
-        with: { ref: '34e18027c18d0d01557ff44febfbc76cf66205da', path: new }
+        with: { ref: 'ace05c804cadd09fa7fd3b71cb56c92b007d0326', path: new }
       - run: |
           XC=$(for A in /Applications/Xcode_[0-9]*.app; do (readlink "$A" || echo "$A") | grep -qi beta || echo "$A"; done | sort -V | tail -1)
           sudo xcode-select -s "$XC/Contents/Developer"
@@ -48,22 +48,17 @@ jobs:
           xcodebuild test-without-building -xctestrun "$T" -destination "platform=iOS Simulator,id=$SIM" -only-testing:AENHTReaderUITests/ReaderGestureUITests/testHomeBar -only-testing:AENHTReaderUITests/ReaderGestureUITests/testSearchStays 2>&1 | grep -E "error:|Test Case|home\]" | head -40
           xcrun simctl install "$SIM" "$APP"
           run warm no --fixture-home > /dev/null
-          for K in 1 2 3; do run new$K no --fixture-home; done
-          run old1 no --fixture-home --old-bar
-          for K in 1 2; do
-            xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
-            PID=$(xcrun simctl launch "$SIM" "$ID" --reader-fixture --fixture-home "--fixture-self=first$K" | awk '{print $NF}')
-            sleep 4; sample "$PID" 4 1 -mayDie -file "/tmp/aenht-shots/sample-first$K.txt" > /dev/null 2>&1 || true; sleep 8
-          done
+          xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
+          for K in 1 2 3; do run old$K no --fixture-home --old-bar; run new$K no --fixture-home; done
           shot() { N=$1; shift
             xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
             xcrun simctl launch "$SIM" "$ID" --reader-fixture --fixture-home "$@" > /dev/null
-            sleep 7; xcrun simctl io "$SIM" screenshot "/tmp/aenht-shots/$N.png" > /dev/null 2>&1 || true
+            sleep 8; xcrun simctl io "$SIM" screenshot "/tmp/aenht-shots/$N.png" > /dev/null 2>&1 || true
           }
           for M in light dark; do
-            xcrun simctl ui "$SIM" appearance $M
+            xcrun simctl ui "$SIM" appearance $M; sleep 3
             shot top-old-$M --old-bar; shot dock-old-$M --old-bar --fixture-down
-            for I in a b c d; do shot top-$I-$M --icon=$I; shot dock-$I-$M --fixture-down --icon=$I; done
+            shot top-new-$M; shot dock-new-$M --fixture-down
           done
       - uses: actions/upload-artifact@v7
         if: always()
