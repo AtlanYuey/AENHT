@@ -95,8 +95,8 @@ class DeviceScreentoneTest {
     @Test fun readerShowsItEven() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val screen = compose.activity.resources.displayMetrics
-        // A little larger than the screen, as most pages are.
-        val page = screentone((screen.widthPixels / 0.92).toInt(), (screen.widthPixels / 0.92 * 1.4).toInt(), 2.6)
+        // A little larger than the screen: scaled plainly, it shows a grid (38 %, see above).
+        val page = screentone((screen.widthPixels / 0.984).toInt(), (screen.widthPixels / 0.984 * 1.4).toInt(), 2.6)
         val file = File(context.cacheDir, "screentone.png").apply { outputStream().use { page.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         SingletonImageLoader.setUnsafe(ImageLoader.Builder(context).build())
         AppSettings.superResolution = SrMode.Off
@@ -118,8 +118,13 @@ class DeviceScreentoneTest {
             val end = System.currentTimeMillis() + 20_000
             while (last >= 14 && System.currentTimeMillis() < end) {
                 Thread.sleep(700)
-                last = unevenness(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
-                Log.i("AENHT-TONE", "${entry.first}: $last")
+                val shot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+                // Page by page, the screen is black above the page; the strip has pages all over it.
+                val above = (shot.height - (shot.width * 1.4).toInt()) / 2 - 8
+                val dark = (0 until 40).all { Color.green(shot.getPixel(shot.width / 2 - 20 + it, above)) < 40 }
+                val even = unevenness(shot)
+                Log.i("AENHT-TONE", "${entry.first}: $even, ${shot.width} x ${shot.height}, dark above: $dark")
+                if (dark == entry.first.isPaged) last = even
             }
             assertTrue("${entry.first}: $last", last < 14)
         }
