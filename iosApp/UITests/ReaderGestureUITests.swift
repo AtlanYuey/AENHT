@@ -387,30 +387,31 @@ final class ReaderGestureUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["240 results"].waitForExistence(timeout: 10))
         sleep(2)
         XCTAssertEqual(app.keyboards.count, 0, "the keyboard is away")
-        app.collectionViews.element(boundBy: app.collectionViews.count - 1).swipeUp()
+        app.swipeUp()
         sleep(2)
         save("search-results")
-        let before = cards(app)
+        let before = found(app)
         XCTAssertFalse(before.isEmpty)
-        let card = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Gallery number"))
-            .allElementsBoundByIndex.last { $0.isHittable }
-        card?.tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap()
         sleep(3)
         save("search-gallery")
-        XCTAssertFalse(field.isHittable, "the gallery is over the search")
+        XCTAssertFalse(field.exists && field.isHittable, "the gallery is over the search")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         sleep(3)
         save("search-back")
         XCTAssertTrue(field.isHittable, "the search is back")
         XCTAssertEqual(field.value as? String, "glasses")
         XCTAssertEqual(app.keyboards.count, 0, "the keyboard stays away")
-        XCTAssertEqual(cards(app), before, "the results are where they were")
+        XCTAssertEqual(found(app), before, "the results are where they were")
     }
 
-    /// The galleries on screen and where.
-    private func cards(_ app: XCUIApplication) -> Set<String> {
-        Set(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Gallery number"))
-            .allElementsBoundByIndex.filter(\.isHittable).map { "\($0.label.prefix(18)) \(Int($0.frame.minY.rounded()))" })
+    /// The results on screen and where.
+    private func found(_ app: XCUIApplication) -> [String] {
+        let screen = app.windows.firstMatch.frame
+        return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Found number"))
+            .allElementsBoundByIndex.map { ($0.label, $0.frame) }
+            .filter { screen.contains(CGPoint(x: $0.1.midX, y: $0.1.midY)) }
+            .map { "\($0.0.prefix(20)) \(Int($0.1.midX.rounded())) \(Int($0.1.midY.rounded()))" }.sorted()
     }
 
     func testListScrolls() {
