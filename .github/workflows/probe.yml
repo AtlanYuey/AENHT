@@ -9,7 +9,7 @@ jobs:
     name: scroll
     steps:
       - uses: actions/checkout@v7
-        with: { ref: '98b529f8e07da875d0f81d643dea98d4cea078a0', path: new }
+        with: { ref: '716e5ce9b0c8a3200082d9a36f5ece069989301d', path: new }
       - run: |
           XC=$(for A in /Applications/Xcode_[0-9]*.app; do (readlink "$A" || echo "$A") | grep -qi beta || echo "$A"; done | sort -V | tail -1)
           sudo xcode-select -s "$XC/Contents/Developer"
@@ -45,8 +45,8 @@ jobs:
             echo "== $N"; cat "/tmp/aenht-shots/self-$N.txt" || true
           }
           run warm no --fixture-list > /dev/null
-          run hosted-list no --fixture-list --fixture-style=list
-          run native-waterfall no --fixture-list
+          run hosted-list no --fixture-list --fixture-hosted --fixture-style=list
+          run native-list no --fixture-list --fixture-style=list
           shot() { # name, arguments
             N=$1; shift
             xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
@@ -55,21 +55,21 @@ jobs:
           }
           for M in light dark; do
             xcrun simctl ui "$SIM" appearance $M
-            for T in waterfall grid compact; do
+            for T in waterfall grid compact list; do
               shot hosted-$T-$M --fixture-hosted --fixture-style=$T
               shot native-$T-$M --fixture-style=$T
             done
           done
           xcrun simctl ui "$SIM" appearance light
           xcrun simctl ui "$SIM" content_size extra-extra-large
-          shot hosted-big --fixture-hosted; shot native-big
+          shot hosted-big --fixture-hosted --fixture-style=list; shot native-big --fixture-style=list
           xcrun simctl ui "$SIM" content_size large
       - name: Gestures
         run: |
           cd new/iosApp
           xcodebuild -project AENHT.xcodeproj -scheme AENHTReaderUITests -configuration Debug \
             -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build/P CODE_SIGNING_ALLOWED=NO -parallel-testing-enabled NO \
-            -only-testing:AENHTReaderUITests/ReaderGestureUITests test-without-building 2>&1 | tee cards.log | grep --line-buffered -E "error:|Test Case|TEST|^ *\[[a-z]+\]" || true
+            -only-testing:AENHTReaderUITests/ReaderGestureUITests/testCards test-without-building 2>&1 | tee cards.log | grep --line-buffered -E "error:|Test Case|TEST|^ *\[[a-z]+\]" || true
           grep -q "TEST EXECUTE SUCCEEDED" cards.log
       - uses: actions/upload-artifact@v7
         if: always()
