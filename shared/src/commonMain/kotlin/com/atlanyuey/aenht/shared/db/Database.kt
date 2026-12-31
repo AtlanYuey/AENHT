@@ -129,6 +129,8 @@ data class FavoriteArtist(
 ) {
     /** "artist", "group", or a tag's kind. */
     val namespace: String get() = key.substringBefore(':')
+    /** The same for Swift, where "namespace" isn't a name a property can have. */
+    val kind: String get() = namespace
     val name: String get() = key.substringAfter(':')
 
     /** An artist or a group (Favorite Artists); false: a tag (Favorite Tags). */

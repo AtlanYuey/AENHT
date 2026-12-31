@@ -71,7 +71,7 @@ struct ArtistsView: View {
     }
 
     @ViewBuilder private func link(_ entry: FavoriteArtist) -> some View {
-        let name = tagStore.displayName(entry.name, type: entry.namespace)
+        let name = tagStore.displayName(entry.name, type: entry.kind)
         // On the site it was added from, unless that one is turned off.
         let added = SiteKind(rawValue: entry.site) ?? .nhentai
         let site = settings.enabledSites.contains(added) ? added : settings.enabledSites.first ?? .nhentai
@@ -84,11 +84,11 @@ struct ArtistsView: View {
     }
 
     private func kind(_ entry: FavoriteArtist) -> String {
-        switch entry.namespace {
+        switch entry.kind {
         case "artist": String(localized: "Artist")
         case "group": String(localized: "Group")
         case "tag": ""
-        default: EhNamespace.title(entry.namespace)
+        default: EhNamespace.title(entry.kind)
         }
     }
 
