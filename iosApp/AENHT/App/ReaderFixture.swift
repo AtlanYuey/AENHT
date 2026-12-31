@@ -136,16 +136,117 @@ final class BusyFrames {
     }
 }
 
+/// Scrolls the page by itself at a steady speed (nothing else touches the app)
+/// and writes to /tmp/aenht-shots how even that was: --fixture-self=name.
+@MainActor
+final class SelfScroll: NSObject {
+    nonisolated static let name = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("--fixture-self=") }?.split(separator: "=").last.map(String.init)
+    nonisolated static var isActive: Bool { name != nil }
+    static let shared = SelfScroll()
+
+    private var link: CADisplayLink?
+    private weak var scroll: UIScrollView?
+    private var began: CFTimeInterval = 0
+    private var last: CFTimeInterval = 0
+    private var expected: CGFloat = 0
+    private var late: [Double] = []
+    private var frames = 0
+    private var pushed: [String] = []
+    private var places: [IndexPath: CGRect] = [:]
+    private var moved = 0
+    private var step = 0
+    private var report: [String] = []
+    /// Points per second, down then up, slow and fast.
+    private static let speeds: [CGFloat] = [300, -300, 1500, -1500, 3000, -3000]
+
+    func start() {
+        guard Self.isActive, link == nil else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [self] in
+            guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows).first(where: \.isKeyWindow) else { return }
+            var found: [UIScrollView] = []
+            func look(_ view: UIView) {
+                if let scroll = view as? UIScrollView { found.append(scroll) }
+                view.subviews.forEach(look)
+            }
+            look(window)
+            scroll = found.max { $0.contentSize.height < $1.contentSize.height }
+            next()
+            link = CADisplayLink(target: self, selector: #selector(tick))
+            link?.add(to: .main, forMode: .common)
+        }
+    }
+
+    private func next() {
+        began = 0
+        last = 0
+        frames = 0
+        moved = 0
+        late = []
+        pushed = []
+        places = [:]
+        BusyFrames.shared.start()
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        guard let scroll else { return }
+        guard began > 0 else {
+            began = link.timestamp
+            last = link.timestamp
+            expected = scroll.contentOffset.y
+            return
+        }
+        let passed = link.timestamp - last
+        last = link.timestamp
+        frames += 1
+        if passed > link.duration * 1.5 { late.append(passed * 1000) }
+        // Moved by something else, or a card on screen that changed its place.
+        if abs(scroll.contentOffset.y - expected) > 0.6 { pushed.append(String(format: "%.1f", scroll.contentOffset.y - expected)) }
+        if let list = scroll as? UICollectionView {
+            var now: [IndexPath: CGRect] = [:]
+            for path in list.indexPathsForVisibleItems {
+                guard let cell = list.cellForItem(at: path) else { continue }
+                now[path] = cell.frame
+                if let before = places[path], before != cell.frame { moved += 1 }
+            }
+            places = now
+        }
+        let speed = Self.speeds[step]
+        let top = -scroll.adjustedContentInset.top
+        let bottom = max(top, scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height)
+        // Even steps, whatever the frames took: a late one is seen as a jump, as with a finger.
+        let target = min(max(scroll.contentOffset.y + speed * passed, top), bottom)
+        scroll.contentOffset.y = target
+        expected = scroll.contentOffset.y
+        let ended = !ListFixture.paged && (speed > 0 ? target >= bottom : target <= top)
+        guard ended || link.timestamp - began > 5 else { return }
+        let worst = late.sorted(by: >).prefix(6).map { String(format: "%.0f", $0) }.joined(separator: "/")
+        report.append("speed=\(Int(speed)) frames=\(frames) late=\(late.count) lost=\(String(format: "%.0f", late.reduce(0) { $0 + $1 - link.duration * 1000 }))ms worst=\(worst) moved=\(moved) pushed=\(pushed.count) \(pushed.prefix(5).joined(separator: "/")) | \(BusyFrames.shared.summary)")
+        try? report.joined(separator: "\n").appending("\n").write(toFile: "/tmp/aenht-shots/self-\(Self.name ?? "").txt", atomically: true, encoding: .utf8)
+        step += 1
+        if step == Self.speeds.count { link.invalidate() } else { next() }
+    }
+}
+
 /// A list of galleries as on Home.
 struct ListFixture: View {
+    /// Read page by page while it scrolls, as from a site.
+    static let paged = ProcessInfo.processInfo.arguments.contains("--fixture-paged")
     @State private var items = ReaderFixture.galleries()
+    @State private var feed = GalleryFeed { cursor in
+        try await Task.sleep(for: .milliseconds(400))
+        let first = Int(cursor ?? "0") ?? 0
+        let all = await ReaderFixture.galleries()
+        return FeedPage(items: Array(all.dropFirst(first).prefix(25)), next: first + 25 < all.count ? "\(first + 25)" : nil, total: nil)
+    }
 
     var body: some View {
         NavigationStack {
             GalleryList(blocks: [
                 .view("header") { Text("List fixture").font(.title).padding() },
-                .cards("feed", items),
-            ])
+                .cards("feed", Self.paged ? feed.items : items),
+                .view("footer") { if Self.paged { FeedFooter(feed: feed) } },
+            ], onItemAppear: { item in if Self.paged { Task { await feed.loadMoreIfNeeded(after: item) } } })
+            .task { if Self.paged { await feed.reload() } }
             .navigationTitle("List fixture")
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -188,6 +289,7 @@ final class ReaderDebugMetrics {
     }
 
     private func show() {
+        if SelfScroll.isActive { return }
         if timer == nil {
             timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
                 MainActor.assumeIsolated { ReaderDebugMetrics.shared.show() }
@@ -272,10 +374,25 @@ struct ReaderFixtureGrid: View {
     }
 }
 
+/// The reader itself, already open.
+private struct OpenedReaderFixture: View {
+    @State private var source = ReaderFixture.source()
+    @Namespace private var namespace
+
+    var body: some View {
+        NavigationStack { ReaderDestination(route: ReaderRoute(source: source, page: 0), namespace: namespace) }
+    }
+}
+
 struct ReaderFixtureScene: View {
 
     var body: some View {
-        if ProcessInfo.processInfo.arguments.contains("--fixture-list") {
+        if SelfScroll.isActive {
+            Group {
+                if ProcessInfo.processInfo.arguments.contains("--fixture-list") { ListFixture() } else { OpenedReaderFixture() }
+            }
+            .onAppear { SelfScroll.shared.start() }
+        } else if ProcessInfo.processInfo.arguments.contains("--fixture-list") {
             ListFixture()
         } else if ReaderFixture.inMe {
             MoreTab()
