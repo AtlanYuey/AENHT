@@ -457,7 +457,7 @@ final class NativeGalleryCardView: UIView, UIContentView {
         let width = bounds.width
         guard width > 0 else { return }
         let item = shown.item
-        let ratio: CGFloat = shown.style == .grid ? 0.75 : max(item.aspectRatio, 0.05)
+        let ratio: CGFloat = shown.style == .grid ? 0.75 : item.aspectRatio
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
@@ -466,7 +466,7 @@ final class NativeGalleryCardView: UIView, UIContentView {
         } else {
             cover.frame = CGRect(x: 0, y: 0, width: width, height: width / ratio)
         }
-        picture.frame = cover.bounds
+        placePicture()
         overlay?.frame = cover.bounds
         failure?.center = CGPoint(x: cover.bounds.midX, y: cover.bounds.midY)
         dot?.frame = CGRect(x: 8, y: 8, width: 10, height: 10)
@@ -553,6 +553,15 @@ final class NativeGalleryCardView: UIView, UIContentView {
 
     // MARK: The cover
 
+    /// The picture fills the cover; of a long one, the top shows.
+    private func placePicture() {
+        var frame = cover.bounds
+        if shown.item.isLongCover, let size = picture.image?.size, size.width > 0 {
+            frame.size.height = max(frame.height, frame.width * size.height / size.width)
+        }
+        picture.frame = frame
+    }
+
     private func load(_ item: GalleryItem) {
         let next = item.thumbURL
         // The same picture, there or on its way.
@@ -569,6 +578,7 @@ final class NativeGalleryCardView: UIView, UIContentView {
         }
         if let ready = ImagePipeline.shared.cache[request(next)]?.image {
             picture.image = ready
+            placePicture()
             return
         }
         picture.image = nil
@@ -582,6 +592,7 @@ final class NativeGalleryCardView: UIView, UIContentView {
             guard let self, !Task.isCancelled, self.url == next else { return }
             guard let image else { return self.fail(true) }
             self.picture.image = image
+            self.placePicture()
             self.picture.alpha = 0
             UIView.animate(withDuration: 0.15, delay: 0, options: .allowUserInteraction) { self.picture.alpha = 1 }
         }

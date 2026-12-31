@@ -182,8 +182,16 @@ struct GalleryItem: Decodable, Identifiable, Hashable {
         return NHHost.gallery(id)
     }
 
-    /// Width / height of the cover thumbnail.
-    var aspectRatio: CGFloat {
+    /// The tallest a cover shows: of a longer picture (a webtoon's strip), the top.
+    static let tallestCover: CGFloat = 0.5
+
+    /// Width / height of the cover as it shows.
+    var aspectRatio: CGFloat { max(pictureRatio, Self.tallestCover) }
+
+    /// The cover's picture is longer than its place.
+    var isLongCover: Bool { pictureRatio < Self.tallestCover }
+
+    private var pictureRatio: CGFloat {
         guard thumbnailWidth > 0, thumbnailHeight > 0 else { return 0.7 }
         return CGFloat(thumbnailWidth) / CGFloat(thumbnailHeight)
     }

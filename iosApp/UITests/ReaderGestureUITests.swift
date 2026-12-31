@@ -369,6 +369,50 @@ final class ReaderGestureUITests: XCTestCase {
         }
     }
 
+    /// Back from a gallery opened from the search's results, the results are where they were.
+    func testSearchStays() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reader-fixture", "--fixture-list", "--fixture-search"]
+        app.launch()
+        XCTAssertTrue(app.buttons["busy-start"].waitForExistence(timeout: 30))
+        sleep(3)
+        save("search-before")
+        app.navigationBars.buttons["Search"].firstMatch.tap()
+        save("search-opening")
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        sleep(1)
+        save("search-open")
+        field.typeText("glasses\n")
+        XCTAssertTrue(app.staticTexts["240 results"].waitForExistence(timeout: 10))
+        sleep(2)
+        XCTAssertEqual(app.keyboards.count, 0, "the keyboard is away")
+        app.collectionViews.element(boundBy: app.collectionViews.count - 1).swipeUp()
+        sleep(2)
+        save("search-results")
+        let before = cards(app)
+        XCTAssertFalse(before.isEmpty)
+        let card = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Gallery number"))
+            .allElementsBoundByIndex.last { $0.isHittable }
+        card?.tap()
+        sleep(3)
+        save("search-gallery")
+        XCTAssertFalse(field.isHittable, "the gallery is over the search")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        sleep(3)
+        save("search-back")
+        XCTAssertTrue(field.isHittable, "the search is back")
+        XCTAssertEqual(field.value as? String, "glasses")
+        XCTAssertEqual(app.keyboards.count, 0, "the keyboard stays away")
+        XCTAssertEqual(cards(app), before, "the results are where they were")
+    }
+
+    /// The galleries on screen and where.
+    private func cards(_ app: XCUIApplication) -> Set<String> {
+        Set(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Gallery number"))
+            .allElementsBoundByIndex.filter(\.isHittable).map { "\($0.label.prefix(18)) \(Int($0.frame.minY.rounded()))" })
+    }
+
     func testListScrolls() {
         let app = XCUIApplication()
         app.launchArguments = ["--reader-fixture", "--fixture-list"]

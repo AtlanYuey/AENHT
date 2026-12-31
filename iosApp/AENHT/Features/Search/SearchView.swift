@@ -1,6 +1,20 @@
 import Shared
 import SwiftUI
 
+extension View {
+    /// The search over this page. Its background is there at once, and the search
+    /// comes up on it: the page under it isn't seen through it.
+    func inlineSearch(_ isActive: Binding<Bool>) -> some View {
+        toolbar(isActive.wrappedValue ? .hidden : .automatic, for: .navigationBar)
+            .overlay {
+                if isActive.wrappedValue {
+                    InlineSearch(isActive: isActive)
+                        .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                }
+            }
+    }
+}
+
 /// In-place search on the Home page: a search field at the top with tag
 /// suggestions, recent searches and results, shown over the feed (which
 /// keeps its scroll position). Cancel goes back to the feed.
@@ -17,12 +31,19 @@ struct InlineSearch: View {
     @FocusState private var focused: Bool
     /// The search follows a swipe from the left edge, which closes it (like going back).
     @State private var dragX: CGFloat = 0
+    /// It has come up (back from a gallery opened from the results, it is as it was).
+    @State private var opened = false
+    /// The text the suggestions are for, or that was searched: not looked up again.
+    @State private var lookedUp: String?
 
     var body: some View {
         VStack(spacing: 0) {
             field
             content
         }
+        .opacity(opened ? 1 : 0)
+        .offset(y: opened ? 0 : 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.background)
         .offset(x: dragX)
         .simultaneousGesture(
@@ -46,6 +67,8 @@ struct InlineSearch: View {
         }
         .task(id: text) { await loadSuggestions() }
         .task {
+            guard !opened else { return }
+            withAnimation(.smooth(duration: 0.25)) { opened = true }
             // The keyboard comes up as soon as the search opens.
             try? await Task.sleep(for: .milliseconds(80))
             focused = true
@@ -120,14 +143,22 @@ struct InlineSearch: View {
                 .padding(.trailing, settings.enabledSites.count > 1 ? 6 : 0)
     }
 
-    @ViewBuilder private var content: some View {
-        if focused, !suggestions.isEmpty {
-            suggestionList
-        } else if query.isEmpty {
-            recentList
-        } else {
-            SearchResults(query: query, site: $site)
-                .id(query)
+    private var content: some View {
+        let suggesting = focused && !suggestions.isEmpty
+        return ZStack {
+            // The results stay under the suggestions, where they were.
+            if !query.isEmpty {
+                SearchResults(query: query, site: $site)
+                    .id(query)
+                    .opacity(suggesting ? 0 : 1)
+                    .allowsHitTesting(!suggesting)
+                    .accessibilityHidden(suggesting)
+            }
+            if suggesting {
+                suggestionList
+            } else if query.isEmpty {
+                recentList
+            }
         }
     }
 
@@ -240,11 +271,19 @@ struct InlineSearch: View {
             )
         }
         suggestions = []
+        lookedUp = value
         focused = false
         query = trimmed
     }
 
     private func loadSuggestions() async {
+        guard text != lookedUp else { return }
+        await lookUp()
+        // Searched meanwhile: nothing to suggest.
+        if text == lookedUp { suggestions = [] } else if !Task.isCancelled { lookedUp = text }
+    }
+
+    private func lookUp() async {
         let word = text.split(separator: " ").last.map(String.init) ?? ""
         guard word.count >= 2, !word.contains(":"), !text.hasSuffix(" ") else {
             suggestions = []
@@ -333,6 +372,15 @@ struct SearchResults: View {
             let full = [ehQuery, AppSettings.shared.searchLanguage.queryTerm].compactMap { $0 }.joined(separator: " ")
             return Bridge.shared.search(query: full, categoriesShown: ehCategories)
         })
+        #if DEBUG
+        if ReaderFixture.searches {
+            let found = GalleryFeed { _ in
+                FeedPage(items: await ReaderFixture.galleries(), next: nil, total: 240)
+            }
+            _nhFeed = State(initialValue: found)
+            _ehFeed = State(initialValue: found)
+        }
+        #endif
     }
 
     /// A pasted E-Hentai link is opened, not searched for.

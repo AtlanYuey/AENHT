@@ -9,7 +9,7 @@ jobs:
     name: scroll
     steps:
       - uses: actions/checkout@v7
-        with: { ref: '0e756fffe4bfdf01b6d65ba1f8be11b7ccdb7357', path: new }
+        with: { ref: '5a5916179d8519f66fa0fbc085715e1b8ba9d31c', path: new }
       - run: |
           XC=$(for A in /Applications/Xcode_[0-9]*.app; do (readlink "$A" || echo "$A") | grep -qi beta || echo "$A"; done | sort -V | tail -1)
           sudo xcode-select -s "$XC/Contents/Developer"
@@ -30,38 +30,26 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build/P CODE_SIGNING_ALLOWED=NO \
             SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule ENABLE_DEBUG_DYLIB=NO ONLY_ACTIVE_ARCH=YES \
             build-for-testing > build.log 2>&1 || { grep -E "error:" -A3 build.log | head -80; exit 1; }
-      - name: Scroll
+      - name: Test
         run: |
           mkdir -p /tmp/aenht-shots
           APP=new/iosApp/build/P/Build/Products/Debug-iphonesimulator/AENHT.app
           ID=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
+          T=$(ls new/iosApp/build/P/Build/Products/*.xctestrun | head -1)
+          go() { xcodebuild test-without-building -xctestrun "$T" -destination "platform=iOS Simulator,id=$SIM" -only-testing:AENHTReaderUITests/ReaderGestureUITests/$1 2>&1 | grep -E "error:|Test Case|cards|passed|failed" | head -40; }
+          xcrun simctl io "$SIM" recordVideo --codec=h264 -f /tmp/aenht-shots/search.mp4 & V=$!
+          go testSearchStays
+          kill -INT $V; wait $V || true
+          go testCards
           xcrun simctl install "$SIM" "$APP"
-          run() { # name, sample?, arguments
-            N=$1; P=$2; shift 2
-            xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
-            PID=$(xcrun simctl launch "$SIM" "$ID" --reader-fixture "$@" "--fixture-self=$N" | awk '{print $NF}')
-            if [ "$P" = sample ]; then sleep 16; sample "$PID" 9 2 -mayDie -file "/tmp/aenht-shots/sample-$N.txt" > /dev/null 2>&1 || true; sleep 14; else sleep 38; fi
-            xcrun simctl io "$SIM" screenshot "/tmp/aenht-shots/$N.png" > /dev/null 2>&1 || true
-            echo "== $N"; cat "/tmp/aenht-shots/self-$N.txt" || true
-          }
-          run warm no --fixture-list > /dev/null
-          shot() { # name, arguments
-            N=$1; shift
+          shot() { N=$1; shift
             xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
             xcrun simctl launch "$SIM" "$ID" --reader-fixture --fixture-list --fixture-titles "$@" > /dev/null
             sleep 7; xcrun simctl io "$SIM" screenshot "/tmp/aenht-shots/$N.png" > /dev/null 2>&1 || true
           }
-          for M in light dark; do
-            xcrun simctl ui "$SIM" appearance $M
-            for T in waterfall compact list; do
-              shot hosted-$T-$M --fixture-hosted --fixture-style=$T
-              shot native-$T-$M --fixture-style=$T
-            done
+          for T in waterfall compact list grid; do
+            shot hosted-$T --fixture-hosted --fixture-style=$T; shot native-$T --fixture-style=$T
           done
-          xcrun simctl ui "$SIM" appearance light
-          xcrun simctl ui "$SIM" content_size extra-extra-large
-          shot hosted-big --fixture-hosted --fixture-style=list; shot native-big --fixture-style=list
-          xcrun simctl ui "$SIM" content_size large
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: scroll, path: /tmp/aenht-shots, if-no-files-found: ignore }

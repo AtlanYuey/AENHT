@@ -79,15 +79,9 @@ struct HomeView: View {
         .navigationBarTitleDisplayMode(.inline)
         // The title's menu switches the site: with one site on, there is no menu (and no arrow).
         .modifier(SiteTitleMenu(sites: settings.enabledSites, current: settings.currentSite) { settings.homeSite = $0 })
-        .toolbar(searching ? .hidden : .automatic, for: .navigationBar)
         .modifier(HomeBarButtons(dock: dock, showsRandom: settings.currentSite == .nhentai, loadingRandom: randomRequest != nil,
                                  onSearch: startSearch, onRandom: openRandom))
-        .overlay {
-            if searching {
-                InlineSearch(isActive: $searching)
-                    .transition(.opacity)
-            }
-        }
+        .inlineSearch($searching)
         .task {
             if !feed.hasLoaded { await reload() }
         }
@@ -145,7 +139,7 @@ struct HomeView: View {
     }
 
     private func startSearch() {
-        withAnimation(.smooth(duration: 0.25)) { searching = true }
+        searching = true
     }
 
     private func cancelRandom() {

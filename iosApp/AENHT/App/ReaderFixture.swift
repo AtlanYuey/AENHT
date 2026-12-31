@@ -6,6 +6,8 @@ import UIKit
 /// pictures, opened from a grid of thumbnails, and what its scroll views do.
 enum ReaderFixture {
     static let isActive = ProcessInfo.processInfo.arguments.contains("--reader-fixture")
+    /// The search over the list; it finds the list's galleries.
+    static let searches = isActive && ProcessInfo.processInfo.arguments.contains("--fixture-search")
     /// The reader opened from the right column of the Me tab.
     static let inMe = isActive && ProcessInfo.processInfo.arguments.contains("--fixture-me")
 
@@ -88,7 +90,8 @@ enum ReaderFixture {
                       "A very long English title with many words that cannot fit into only two lines of one narrow card", "短标题",
                       "한국어 제목 테스트 두 줄 이상이 되어야 합니다 조금 더 길게"]
         return (0..<240).map { index in
-            let size = CGSize(width: 350, height: 440 + (index * 37) % 120)
+            // One is a webtoon: its cover is a long strip.
+            let size = CGSize(width: 350, height: index == 3 ? 4200 : 440 + (index * 37) % 120)
             let url = folder.appendingPathComponent("cover-\(index).jpg")
             if !FileManager.default.fileExists(atPath: url.path) {
                 let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
@@ -244,6 +247,7 @@ struct ListFixture: View {
     /// Read page by page while it scrolls, as from a site.
     static let paged = ProcessInfo.processInfo.arguments.contains("--fixture-paged")
     @State private var items = ReaderFixture.galleries()
+    @State private var searching = false
     @State private var feed = GalleryFeed { cursor in
         try await Task.sleep(for: .milliseconds(400))
         let first = Int(cursor ?? "0") ?? 0
@@ -263,6 +267,12 @@ struct ListFixture: View {
             .navigationBarTitleDisplayMode(.inline)
             .galleryDestinations()
             .environment(\.showsSiteBadge, ProcessInfo.processInfo.arguments.contains("--fixture-titles"))
+            .toolbar {
+                if ReaderFixture.searches {
+                    ToolbarItem(placement: .topBarTrailing) { Button("Search", systemImage: "magnifyingglass") { searching = true } }
+                }
+            }
+            .inlineSearch($searching)
         }
         .overlay(alignment: .bottom) {
             HStack {
