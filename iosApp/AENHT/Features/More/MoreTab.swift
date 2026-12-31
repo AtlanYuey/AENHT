@@ -19,12 +19,17 @@ struct MoreTab: View {
         UIDevice.current.userInterfaceIdiom == .pad && size.width > size.height
     }
 
+    /// The Me page beside the chosen one; not while a page of a gallery is read (the reader takes the whole screen).
+    private var columns: Binding<NavigationSplitViewVisibility> {
+        Binding(get: { AppChrome.shared.readerCovers ? .detailOnly : .all }, set: { _ in })
+    }
+
     private var wide: Bool { settings.tabletMe && WideGalleryPage.fits(size) }
 
     var body: some View {
         Group {
             if wide {
-                NavigationSplitView(columnVisibility: .constant(.all)) {
+                NavigationSplitView(columnVisibility: columns) {
                     MoreView(selection: $page, showsTabletLayout: tabletLandscape)
                         .navigationSplitViewColumnWidth(Self.columnWidth)
                         .toolbar(removing: .sidebarToggle)

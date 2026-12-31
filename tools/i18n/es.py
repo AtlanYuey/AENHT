@@ -710,7 +710,6 @@ T = [
     "Toca el corazón en la lista de galerías de un artista o mantén pulsado un artista o grupo en la página de una galería.",
     "Artista",
     "Grupo",
-    "Historial, progreso y artistas favoritos",
     "Si no pasa nada al tocar Abrir, vuelve a firmar la app con el ID de paquete del certificado o usa la sincronización WebDAV.",
     "¿Dejar de usar esta carpeta? Los archivos que contiene se conservan.",
     "Las cuentas solo se sincronizan si la carpeta tiene contraseña: inicios de sesión de E-Hentai y claves API de nhentai. Los demás inicios de sesión de nhentai no. Cerrar sesión solo afecta a este dispositivo.",
@@ -718,4 +717,10 @@ T = [
     "No se pudo sincronizar. Consulta Perfil › Carpeta de sincronización.",
     "El progreso del otro dispositivo aún no ha llegado.",
     "Mostrar el estado de sincronización al abrir",
+    "Etiquetas favoritas",
+    "Añadir a etiquetas favoritas",
+    "Quitar de etiquetas favoritas",
+    "No hay etiquetas favoritas",
+    "Toca el corazón en la lista de galerías de una etiqueta o mantén pulsada una etiqueta en la página de una galería.",
+    "Historial, progreso, artistas y etiquetas favoritos",
 ]

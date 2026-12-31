@@ -710,7 +710,6 @@ T = [
     "Ketuk ikon hati di daftar galeri artis, atau tekan lama artis atau grup di halaman galeri.",
     "Artis",
     "Grup",
-    "Riwayat, Progres, dan Artis Favorit",
     "Jika tidak terjadi apa-apa saat mengetuk Buka, tanda tangani ulang aplikasi dengan Bundle ID sertifikat, atau gunakan Sinkronisasi WebDAV.",
     "Berhenti menggunakan folder ini? File di dalamnya tetap ada.",
     "Akun hanya disinkronkan jika folder memiliki kata sandi: login E-Hentai dan kunci API nhentai. Login nhentai lainnya tidak. Keluar hanya memengaruhi perangkat ini.",
@@ -718,4 +717,10 @@ T = [
     "Sinkronisasi gagal. Lihat Saya › Folder Sinkronisasi.",
     "Progres dari perangkat lain belum tiba.",
     "Tampilkan Status Sinkronisasi Saat Dibuka",
+    "Tag Favorit",
+    "Tambahkan ke Tag Favorit",
+    "Hapus dari Tag Favorit",
+    "Belum Ada Tag Favorit",
+    "Ketuk ikon hati di daftar galeri tag, atau tekan lama tag di halaman galeri.",
+    "Riwayat Baca, Progres, Artis dan Tag Favorit",
 ]

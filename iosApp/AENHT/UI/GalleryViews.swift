@@ -99,8 +99,8 @@ struct GalleryDestinations: ViewModifier {
                     .pageTint()
                     .environment(\.galleryNamespace, namespace)
             }
-            .navigationDestination(for: ArtistsRoute.self) { _ in
-                ArtistsView()
+            .navigationDestination(for: ArtistsRoute.self) { route in
+                ArtistsView(tags: route.tags)
                     .pageTint()
                     .environment(\.galleryNamespace, namespace)
             }
@@ -403,11 +403,7 @@ struct RatingBadge: View {
             ZStack {
                 Image(systemName: "star.fill").foregroundStyle(.orange.opacity(0.28))
                 Image(systemName: "star.fill").foregroundStyle(.orange)
-                    .mask(alignment: .leading) {
-                        GeometryReader { g in
-                            Rectangle().frame(width: g.size.width * min(max(rating / 5, 0), 1))
-                        }
-                    }
+                    .mask { Rectangle().scaleEffect(x: min(max(rating / 5, 0), 1), anchor: .leading) }
             }
             .font(.system(size: size, weight: .semibold))
             Text(String(format: "%.2f", rating))
@@ -502,12 +498,24 @@ struct CardTagLine: View {
 struct FittingRow: Layout {
     var spacing: CGFloat = 6
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    /// The chips' sizes, each measured once (and only those that may fit).
+    typealias Cache = [Int: CGSize]
+    func makeCache(subviews: Subviews) -> Cache { [:] }
+    func updateCache(_ cache: inout Cache, subviews: Subviews) { cache = [:] }
+
+    private func chipSize(_ index: Int, _ subviews: Subviews, _ cache: inout Cache) -> CGSize {
+        if let known = cache[index] { return known }
+        let size = subviews[index].sizeThatFits(.unspecified)
+        cache[index] = size
+        return size
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
         let maxWidth = proposal.width ?? .infinity
         var width: CGFloat = 0
         var height: CGFloat = 0
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+        for index in subviews.indices {
+            let size = chipSize(index, subviews, &cache)
             let next = width == 0 ? size.width : width + spacing + size.width
             if next > maxWidth { break }
             width = next
@@ -516,11 +524,11 @@ struct FittingRow: Layout {
         return CGSize(width: proposal.width ?? width, height: height)
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
         var x = bounds.minX
         var full = false
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+        for (index, subview) in subviews.enumerated() {
+            let size = full ? .zero : chipSize(index, subviews, &cache)
             if full || x + size.width > bounds.maxX + 0.5 {
                 full = true
                 subview.place(at: CGPoint(x: -10_000, y: -10_000), proposal: .zero)

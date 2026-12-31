@@ -557,7 +557,7 @@ private struct TagsSection: View {
                         TagRow(items: detail.tags(in: group).map { tag in
                             TagRowItem(id: "\(tag.id)", name: tagStore.displayName(tag.name, type: tag.type), count: tag.count,
                                        route: SearchRoute(query: tag.query, title: tag.name), copy: tag.name,
-                                       artist: ArtistStore.key(tag.type, tag.name))
+                                       favorite: ArtistStore.key(tag.type, tag.name))
                         })
                     }
                 }
@@ -576,7 +576,7 @@ struct TagRowItem<Route: Hashable>: Identifiable {
     /// What Copy puts on the clipboard.
     let copy: String
     /// An artist's or group's key: it can be favorited.
-    var artist: String? = nil
+    var favorite: String? = nil
     var site: SiteKind = .nhentai
 }
 
@@ -653,12 +653,12 @@ struct TagRow<Route: Hashable>: View {
     private var chips: some View {
         ForEach(Array(items.enumerated()), id: \.offset) { index, item in
             NavigationLink(value: item.route) {
-                TagChip(name: item.name, count: item.count, favorite: item.artist.map(ArtistStore.shared.contains) ?? false)
+                TagChip(name: item.name, count: item.count, favorite: item.favorite.map(ArtistStore.shared.contains) ?? false)
                     .privacyText()
             }
             .buttonStyle(.plain)
             .contextMenu {
-                if let artist = item.artist { ArtistFavoriteButton(key: artist, site: item.site) }
+                if let key = item.favorite { FavoriteTagButton(key: key, site: item.site) }
                 Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = item.copy }
             }
             .matchedGeometryEffect(id: index, in: namespace)

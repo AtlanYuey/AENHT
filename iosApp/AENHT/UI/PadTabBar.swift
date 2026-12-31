@@ -13,6 +13,9 @@ final class AppChrome {
     var readersOpen = 0
     var hidesTabBar: Bool { readersOpen > 0 }
 
+    /// The reader is opening or open (not being closed): it takes the whole screen, also in the Me tab's two columns.
+    var readerCovers = false
+
     /// The reader is on screen (not being closed), and its controls are hidden: so is the status bar.
     var readerShown = false
     var readerControlsHidden = false

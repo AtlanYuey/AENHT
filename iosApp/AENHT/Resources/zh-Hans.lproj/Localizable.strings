@@ -753,7 +753,6 @@
 "Tap the heart in an artist's list of galleries, or touch and hold an artist or group on a gallery's page." = "在作者的作品列表里点心形，或在作品页长按作者、团体。";
 "Artist" = "作者";
 "Group" = "团体";
-"Reading History, Progress and Favorite Artists" = "阅读历史、进度和收藏的作者";
 "If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead." = "如果点「打开」没有反应，请用证书的 Bundle ID 重新签名安装，或改用 WebDAV 同步。";
 "Stop using this folder? The files in it stay." = "要停用这个文件夹吗？里面的文件会保留。";
 "Accounts are synced only when the folder has a password: E-Hentai logins and nhentai API keys. Other nhentai logins aren't. Logging out only affects this device." = "文件夹设置密码后才能同步账号：包括 E-Hentai 登录和 nhentai 的 API 密钥，用其他方式登录的 nhentai 不会同步。退出登录只影响这台设备。";
@@ -761,3 +760,9 @@
 "Sync failed. See Me › Sync Folder." = "同步失败，详情见「我的 › 同步文件夹」。";
 "The other device's progress hasn't arrived yet." = "另一台设备的进度还没有传到。";
 "Show Sync Status When Opening" = "打开时显示同步状态";
+"Favorite Tags" = "收藏的标签";
+"Add to Favorite Tags" = "收藏标签";
+"Remove from Favorite Tags" = "取消收藏标签";
+"No Favorite Tags" = "还没有收藏标签";
+"Tap the heart in a tag's list of galleries, or touch and hold a tag on a gallery's page." = "在标签的作品列表里点心形，或在作品页长按标签。";
+"Reading History, Progress, Favorite Artists and Tags" = "阅读历史、进度、收藏的作者和标签";

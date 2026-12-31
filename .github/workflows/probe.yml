@@ -3,56 +3,69 @@ on:
   push:
     branches: [claude/font-probe]
 jobs:
-  scroll:
-    runs-on: xcode-27
+  device:
+    name: tone
+    runs-on: ubuntu-latest
     timeout-minutes: 90
-    name: scroll
     steps:
       - uses: actions/checkout@v7
-        with: { ref: '1e881d8696d7297a8e3b3cf3a6743e8a82c38da5', path: old }
-      - uses: actions/checkout@v7
-        with: { ref: '25b0c5daf3f6cb44a20fd64d3f37d4660f1f21a0', path: new }
-      - run: |
-          XC=$(for A in /Applications/Xcode_[0-9]*.app; do (readlink "$A" || echo "$A") | grep -qi beta || echo "$A"; done | sort -V | tail -1)
-          sudo xcode-select -s "$XC/Contents/Developer"
-      - uses: actions/setup-java@v6
-        with: { distribution: temurin, java-version: '25' }
-      - uses: gradle/actions/setup-gradle@v6
-      - run: brew install xcodegen
-      - name: Boot
+        with: { ref: '9d50b3c2f0a09dab16f9c2c89d43ecf0295f4d22' }
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install SDK packages
         run: |
-          SIM=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(v["udid"] for k,vs in sorted(d["devices"].items(), reverse=True) if "iOS" in k for v in vs if "iPad" in v["name"]))')
-          echo "SIM=$SIM" >> "$GITHUB_ENV"
-          xcrun simctl boot "$SIM"
-          perl -e 'alarm 420; exec @ARGV' xcrun simctl bootstatus "$SIM" -b | tail -3
-      - name: Build
+          SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # x86_64 native code too (-Paenht.emulator), for the emulator; never in the published apps.
+      - name: Build the app and its device tests
+        run: ./gradlew --no-daemon -Paenht.emulator :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest
+
+      - name: Enable KVM
         run: |
-          for V in new old; do
-            (cd $V/iosApp && xcodegen generate > /dev/null && xcodebuild -project AENHT.xcodeproj -scheme AENHT -configuration Debug \
-              -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build/P CODE_SIGNING_ALLOWED=NO \
-              SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule ENABLE_DEBUG_DYLIB=NO ONLY_ACTIVE_ARCH=YES \
-              build > build.log 2>&1 || { echo "== $V"; grep -E "error:" -A3 build.log | head -40; exit 1; })
-          done
-      - name: Scroll
-        run: |
-          mkdir -p /tmp/aenht-shots
-          run() { # version, name, sample?, arguments
-            V=$1; N=$2; P=$3; shift 3
-            xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
-            xcrun simctl install "$SIM" "$V/iosApp/build/P/Build/Products/Debug-iphonesimulator/AENHT.app"
-            PID=$(xcrun simctl launch "$SIM" "$ID" --reader-fixture "$@" "--fixture-self=$N" | awk '{print $NF}')
-            if [ "$P" = sample ]; then sleep 16; sample "$PID" 9 2 -mayDie -file "/tmp/aenht-shots/sample-$N.txt" > /dev/null 2>&1 || true; sleep 14; else sleep 38; fi
-            xcrun simctl io "$SIM" screenshot "/tmp/aenht-shots/$N.png" > /dev/null 2>&1 || true
-            echo "== $N"; cat "/tmp/aenht-shots/self-$N.txt" || true
-          }
-          ID=$(plutil -extract CFBundleIdentifier raw new/iosApp/build/P/Build/Products/Debug-iphonesimulator/AENHT.app/Info.plist)
-          run new warm no --fixture-list > /dev/null
-          for R in 1 2; do for V in old new; do
-            run $V $V-list-$R no --fixture-list
-            run $V $V-paged-$R no --fixture-list --fixture-paged
-            run $V $V-strip-$R no --fixture-strip
-          done; done
-          for V in old new; do run $V $V-list-s sample --fixture-list; run $V $V-paged-s sample --fixture-list --fixture-paged; run $V $V-strip-s sample --fixture-strip; done
-      - uses: actions/upload-artifact@v7
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Tests on Android 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            adb logcat -G 16M || true
+            adb logcat -c
+            adb shell "nohup screenrecord --time-limit 180 /sdcard/device-tests.mp4 > /dev/null 2>&1 &"
+            ./gradlew --no-daemon -Paenht.emulator :androidApp:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.atlanyuey.aenht.DeviceScreentoneTest || touch device-tests-failed
+            adb shell pkill -INT screenrecord || true
+            sleep 5
+            adb pull /sdcard/device-tests.mp4 . || true
+            adb pull /sdcard/aenht-device . || true
+            adb logcat -d > logcat.txt
+            test ! -f device-tests-failed
+
+      - name: Keep the recording, the log and the test results
         if: always()
-        with: { name: scroll, path: /tmp/aenht-shots, if-no-files-found: ignore }
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-device
+          path: |
+            device-tests.mp4
+            aenht-device/
+            logcat.txt
+            androidApp/build/reports/androidTests/
+            androidApp/build/outputs/androidTest-results/
+          if-no-files-found: warn

@@ -53,4 +53,36 @@ class DownloadNavigationLayoutTest {
     @Test
     @Config(qualifiers = "w360dp-h780dp-xxhdpi")
     fun titleAndSelectDoNotOverlapAt360Dp() = verify()
+
+    /** A tablet held sideways: opened from the right half of Me, the reader has the whole screen; closed, Me is as it was. */
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    fun readerFromTheRightHalfHasTheWholeScreen() {
+        ScreenshotTest().setUp()
+        AppSettings.tabletMe = true
+        val tabs = Tabs()
+        val linked = mutableStateOf<GalleryLink?>(null)
+        compose.setContent { AppTheme { RootView(linked, tabs, 3) } }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        val pane = com.atlanyuey.aenht.screens.MoreScreen::class.java.getDeclaredField("pane\$delegate").let {
+            it.isAccessible = true
+            @Suppress("UNCHECKED_CAST")
+            (it.get(tabs.more.top) as androidx.compose.runtime.MutableState<com.atlanyuey.aenht.ui.components.Navigator?>).value!!
+        }
+        val reader = com.atlanyuey.aenht.screens.ReaderScreen(com.atlanyuey.aenht.screens.ReaderSource(
+            980009, "Wide reader", (0 until 3).map { com.atlanyuey.aenht.screens.ReaderPage(it, "https://fixture.invalid/wide-$it.png", .7f) },
+            "https://nhentai.net/g/980009/", com.atlanyuey.aenht.shared.site.GallerySummary.from(GalleryItem(980009, numPages = 3)),
+        ), 0)
+        compose.runOnIdle { pane.push(reader) }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        assertTrue(tabs.more.top === reader)
+        assertTrue(pane.top !== reader)
+        compose.onAllNodesWithText("Accounts").assertCountEquals(0)
+        compose.runOnIdle { tabs.more.pop() }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Accounts").onFirst().assertIsDisplayed()
+    }
 }

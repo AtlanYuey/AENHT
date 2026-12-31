@@ -169,8 +169,9 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
         collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         collectionView.backgroundColor = .clear
-        // Cells are drawn again when the width changes (the visible ones): none kept ready off screen.
-        collectionView.isPrefetchingEnabled = false
+        // The next cards are built between frames, before they come on screen. One built
+        // for another width is drawn again when it shows (willDisplay).
+        collectionView.isPrefetchingEnabled = true
         collectionView.delegate = self
         collectionView.allowsSelection = false
         collectionView.alwaysBounceVertical = true
@@ -354,6 +355,7 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         }
         guard let item = items[id], let key = layoutKey else { return }
         let width = cardWidth
+        builtWidths.setObject(width as NSNumber, forKey: cell)
         switch key.style {
         case .list:
             cell.contentConfiguration = UIHostingConfiguration {
@@ -375,6 +377,9 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
             .margins(.all, 0)
         }
     }
+
+    /// The card width each cell was built at (cells built ahead can be of an older one).
+    private let builtWidths = NSMapTable<UICollectionViewCell, NSNumber>.weakToStrongObjects()
 
     // MARK: Layout
 
@@ -500,14 +505,15 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
     private func recordAnchor() {
         atTop = topOffset <= 1
         let top = topOffset
-        var best: (id: String, minY: CGFloat)?
+        var best: (at: IndexPath, minY: CGFloat)?
         for indexPath in collectionView.indexPathsForVisibleItems {
             guard let frame = collectionView.layoutAttributesForItem(at: indexPath)?.frame,
-                  frame.maxY > top + 1,
-                  let id = dataSource.itemIdentifier(for: indexPath) else { continue }
-            if best == nil || frame.minY < best!.minY { best = (id, frame.minY) }
+                  frame.maxY > top + 1 else { continue }
+            if best == nil || frame.minY < best!.minY { best = (indexPath, frame.minY) }
         }
-        anchor = best.map { Anchor(id: $0.id, offset: $0.minY - top) }
+        anchor = best.flatMap { best in
+            dataSource.itemIdentifier(for: best.at).map { Anchor(id: $0, offset: best.minY - top) }
+        }
     }
 
     override func viewDidLayoutSubviews() {
@@ -584,6 +590,9 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
 
     func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
         guard let id = dataSource.itemIdentifier(for: indexPath), let item = items[id] else { return }
+        if let built = builtWidths.object(forKey: cell), abs(built.doubleValue - cardWidth) > 0.1 {
+            configure(cell, id: id, at: indexPath)
+        }
         onItemAppear(item)
     }
 

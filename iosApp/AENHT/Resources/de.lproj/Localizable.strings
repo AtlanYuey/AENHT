@@ -710,7 +710,6 @@
 "Tap the heart in an artist's list of galleries, or touch and hold an artist or group on a gallery's page." = "Tippe auf das Herz in der Galerieliste eines Künstlers oder halte auf einer Galerieseite einen Künstler oder eine Gruppe gedrückt.";
 "Artist" = "Künstler";
 "Group" = "Gruppe";
-"Reading History, Progress and Favorite Artists" = "Verlauf, Fortschritt und Lieblingskünstler";
 "If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead." = "Wenn beim Tippen auf „Öffnen“ nichts passiert, signiere die App erneut mit der Bundle-ID des Zertifikats oder nutze stattdessen die WebDAV-Synchronisierung.";
 "Stop using this folder? The files in it stay." = "Diesen Ordner nicht mehr verwenden? Die Dateien darin bleiben erhalten.";
 "Accounts are synced only when the folder has a password: E-Hentai logins and nhentai API keys. Other nhentai logins aren't. Logging out only affects this device." = "Accounts werden nur synchronisiert, wenn der Ordner ein Passwort hat: E-Hentai-Anmeldungen und nhentai-API-Schlüssel. Andere nhentai-Anmeldungen nicht. Abmelden betrifft nur dieses Gerät.";
@@ -718,3 +717,9 @@
 "Sync failed. See Me › Sync Folder." = "Synchronisierung fehlgeschlagen. Siehe Profil › Sync-Ordner.";
 "The other device's progress hasn't arrived yet." = "Der Fortschritt des anderen Geräts ist noch nicht angekommen.";
 "Show Sync Status When Opening" = "Sync-Status beim Öffnen anzeigen";
+"Favorite Tags" = "Lieblings-Tags";
+"Add to Favorite Tags" = "Zu Lieblings-Tags hinzufügen";
+"Remove from Favorite Tags" = "Aus Lieblings-Tags entfernen";
+"No Favorite Tags" = "Keine Lieblings-Tags";
+"Tap the heart in a tag's list of galleries, or touch and hold a tag on a gallery's page." = "Tippe auf das Herz in der Galerieliste eines Tags oder halte auf einer Galerieseite einen Tag gedrückt.";
+"Reading History, Progress, Favorite Artists and Tags" = "Verlauf, Lesestand, Lieblingskünstler und -Tags";

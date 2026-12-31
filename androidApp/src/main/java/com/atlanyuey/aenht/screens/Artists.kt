@@ -17,46 +17,55 @@ import com.atlanyuey.aenht.ui.components.*
 import com.atlanyuey.aenht.ui.theme.AppTheme
 import com.atlanyuey.aenht.ui.theme.Icons
 
-/** The heart of an artist or group, [key] "artist:name". */
+/** The heart of an artist, group or tag, [key] "artist:name". */
 @Composable
-fun ArtistHeart(key: String, site: Site) {
+fun FavoriteHeart(key: String, site: Site) {
     val on = ArtistStore.contains(key)
     GlassCircleButton(
         if (on) Icons.HeartFill else Icons.Heart,
-        tr(if (on) "Remove from Favorite Artists" else "Add to Favorite Artists"),
+        tr(ArtistStore.action(key)),
         { ArtistStore.toggle(key, site) },
         iconColor = if (on) AppTheme.colors.pink else androidx.compose.ui.graphics.Color.Unspecified,
     )
 }
 
-/** Favorites › Favorite Artists: a tap shows the artist's galleries. */
-class ArtistsScreen : Screen() {
+/** Favorites › Favorite Artists, or Favorite Tags ([tags]): a tap shows the galleries. */
+class ArtistsScreen(private val tags: Boolean = false) : Screen() {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.current
-        val artists = ArtistStore.artists
-        if (artists.isEmpty()) {
-            ScreenScaffold(title = tr("Favorite Artists")) { padding ->
+        val entries = if (tags) ArtistStore.tags else ArtistStore.artists
+        val title = tr(if (tags) "Favorite Tags" else "Favorite Artists")
+        if (entries.isEmpty()) {
+            ScreenScaffold(title = title) { padding ->
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                    EmptyState(Icons.Person, tr("No Favorite Artists"),
+                    if (tags) EmptyState(Icons.Tag, tr("No Favorite Tags"),
+                        tr("Tap the heart in a tag's list of galleries, or touch and hold a tag on a gallery's page."))
+                    else EmptyState(Icons.Person, tr("No Favorite Artists"),
                         tr("Tap the heart in an artist's list of galleries, or touch and hold an artist or group on a gallery's page."))
                 }
             }
             return
         }
-        GroupedListScreen(tr("Favorite Artists")) {
+        GroupedListScreen(title) {
             section {
-                artists.forEachIndexed { i, artist ->
-                    val name = TagStore.displayName(artist.name, artist.namespace)
+                entries.forEachIndexed { i, entry ->
+                    val name = TagStore.displayName(entry.name, entry.namespace)
                     // Its own swipe: the next one doesn't take it when this one goes.
-                    key(artist.key) {
-                        SwipeToDelete(onDelete = { ArtistStore.toggle(artist.key, Site.NHENTAI) }) {
+                    key(entry.key) {
+                        SwipeToDelete(onDelete = { ArtistStore.toggle(entry.key, Site.NHENTAI) }) {
                             Box(Modifier.background(AppTheme.colors.secondaryGroupedBackground)) {
-                                ListRow(name, value = tr(if (artist.namespace == "group") "Group" else "Artist"), chevron = true, last = i == artists.lastIndex, onClick = {
+                                val kind = when (entry.namespace) {
+                                    "group" -> tr("Group")
+                                    "artist" -> tr("Artist")
+                                    "tag" -> null
+                                    else -> ehNamespaceTitle(entry.namespace)
+                                }
+                                ListRow(name, value = kind, chevron = true, last = i == entries.lastIndex, onClick = {
                                     // On the site it was added from, unless that one is turned off.
                                     val sites = AppSettings.enabledSites
-                                    val site = Site.fromKey(artist.site)?.takeIf { it in sites } ?: sites.first()
-                                    navigator.push(SearchResultsScreen(artist.query(site), name, site))
+                                    val site = Site.fromKey(entry.site)?.takeIf { it in sites } ?: sites.first()
+                                    navigator.push(SearchResultsScreen(entry.query(site), name, site))
                                 })
                             }
                         }

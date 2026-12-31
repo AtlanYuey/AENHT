@@ -748,21 +748,21 @@ fun EmptyState(
     }
 }
 
-/** A tag capsule (gallery page). An [artist] (its key) can be favorited with a long press, and shows a heart then. */
+/** A tag capsule (gallery page). One with a [key] (an artist, a tag…) can be favorited with a long press, and shows a heart then. */
 @Composable
-fun TagChip(name: String, count: Int?, artist: String? = null, site: Site = Site.NHENTAI, onClick: () -> Unit) {
+fun TagChip(name: String, count: Int?, key: String? = null, site: Site = Site.NHENTAI, onClick: () -> Unit) {
     val colors = AppTheme.colors
     val anchor = rememberAnchor()
     val overlays = LocalOverlays.current
-    val favorite = artist != null && com.atlanyuey.aenht.core.ArtistStore.contains(artist)
-    val action = tr(if (favorite) "Remove from Favorite Artists" else "Add to Favorite Artists")
+    val favorite = key != null && com.atlanyuey.aenht.core.ArtistStore.contains(key)
+    val action = key?.let { tr(com.atlanyuey.aenht.core.ArtistStore.action(it)) }.orEmpty()
     Row(
         Modifier
             .clip(Capsule())
             .background(colors.tertiaryFill)
             .anchor(anchor)
             .combinedClickable(
-                onLongClick = artist?.let { key ->
+                onLongClick = key?.let {
                     {
                         overlays.menu(anchor.bounds, listOf(listOf(
                             MenuItem(action, if (favorite) Icons.HeartFill else Icons.Heart) { com.atlanyuey.aenht.core.ArtistStore.toggle(key, site) },

@@ -2,7 +2,7 @@ import Nuke
 import UIKit
 
 enum ReaderStripImages {
-    private static let maxWidth = 1400
+    private static let maxWidth = 2400
     private static let maxHeight = 8192
     private static let thumbnail = ImageRequest.ThumbnailOptions(
         size: CGSize(width: CGFloat(maxWidth), height: CGFloat(maxHeight)), unit: .pixels, contentMode: .aspectFit

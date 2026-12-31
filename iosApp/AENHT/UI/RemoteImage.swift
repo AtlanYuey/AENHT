@@ -22,6 +22,8 @@ struct RemoteImage: View {
     var makeRequest: ((URL) -> ImageRequest)? = nil
     var enhancement: ReaderImageEnhancement? = nil
     var enhanceNow = false
+    /// A reader page: the pixels it shows in (it fills its place exactly).
+    var fit: PixelFit? = nil
     /// Shown while it loads (a reader page's thumbnail, already in memory), instead of an empty box.
     var placeholder: UIImage? = nil
     var onLoadState: ((RemoteImageLoadState) -> Void)? = nil
@@ -34,9 +36,9 @@ struct RemoteImage: View {
         LazyImage(request: request) { state in
             if let image = state.image {
                 Group {
-                    if let enhancement, let original = state.imageContainer?.image {
-                        EnhancedRemoteImage(original: original, enhancement: enhancement, active: enhanceNow,
-                                            contentMode: contentMode)
+                    if enhancement != nil || fit != nil, let original = state.imageContainer?.image {
+                        ReaderRemoteImage(original: original, enhancement: enhancement, active: enhanceNow,
+                                          fit: fit, contentMode: contentMode)
                     } else {
                         image.resizable().aspectRatio(contentMode: contentMode)
                     }
@@ -47,7 +49,7 @@ struct RemoteImage: View {
             } else if state.error != nil, let other = fallback?(), other != url {
                 RemoteImage(url: other, contentMode: contentMode, targetWidth: targetWidth, blur: blur,
                             retryOnFailure: retryOnFailure, makeRequest: makeRequest,
-                            enhancement: enhancement, enhanceNow: enhanceNow, onLoadState: onLoadState)
+                            enhancement: enhancement, enhanceNow: enhanceNow, fit: fit, onLoadState: onLoadState)
             } else if state.error != nil {
                 Rectangle()
                     .fill(.quaternary)
@@ -101,23 +103,41 @@ struct RemoteImage: View {
     }
 }
 
-private struct EnhancedRemoteImage: View {
+private struct ReaderRemoteImage: View {
     let original: UIImage
-    let enhancement: ReaderImageEnhancement
+    let enhancement: ReaderImageEnhancement?
     let active: Bool
+    let fit: PixelFit?
     let contentMode: ContentMode
     @State private var result: (ReaderImageEnhancement, UIImage)?
+    @State private var fitted: (FitID, UIImage)?
+
+    private struct FitID: Equatable {
+        let fit: PixelFit
+        let source: ObjectIdentifier
+    }
 
     var body: some View {
-        let prepared = (result?.0 == enhancement ? result?.1 : nil) ?? enhancement.cached(original)
-        Image(uiImage: prepared ?? original)
-            .resizable()
-            .aspectRatio(contentMode: contentMode)
-            .task(id: active ? enhancement : nil) {
-                guard active, prepared == nil,
-                      let image = await enhancement.enhance(original), !Task.isCancelled else { return }
-                result = (enhancement, image)
+        let prepared = enhancement.flatMap { (result?.0 == $0 ? result?.1 : nil) ?? $0.cached(original) }
+        let source = prepared ?? original
+        let id = fit.map { FitID(fit: $0, source: ObjectIdentifier(source)) }
+        let exact = fit.flatMap { PixelFitter.shared.cached(source, $0) } ?? (id != nil && fitted?.0 == id ? fitted?.1 : nil)
+        Group {
+            if fit != nil {
+                Image(uiImage: exact ?? source).resizable()
+            } else {
+                Image(uiImage: source).resizable().aspectRatio(contentMode: contentMode)
             }
+        }
+        .task(id: active ? enhancement : nil) {
+            guard active, prepared == nil, let enhancement,
+                  let image = await enhancement.enhance(original), !Task.isCancelled else { return }
+            result = (enhancement, image)
+        }
+        .task(id: id) {
+            guard let id, let image = await PixelFitter.shared.make(source, id.fit), !Task.isCancelled else { return }
+            fitted = (id, image)
+        }
     }
 }
 

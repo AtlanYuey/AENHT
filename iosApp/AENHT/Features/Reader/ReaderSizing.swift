@@ -42,6 +42,15 @@ enum ContinuousSizing {
         return min(viewport.width, fitsHeight)
     }
 
+    /// [length] points in whole pixels, with as many of them left on both sides of it in [room] points.
+    static func wholePixels(_ length: CGFloat, in room: CGFloat, scale: CGFloat) -> CGFloat {
+        guard scale > 0, length > 0 else { return length }
+        let pixels = (length * scale).rounded()
+        let around = (room * scale).rounded()
+        guard pixels < around, Int(around - pixels) % 2 != 0 else { return pixels / scale }
+        return (pixels + 1) / scale
+    }
+
     /// The smallest scale: the pages stay readable (300 pt, and 60 % of the default at least).
     static func minimumScale(base: CGFloat) -> CGFloat {
         guard base > 0 else { return 1 }

@@ -710,7 +710,6 @@ T = [
     "Tippe auf das Herz in der Galerieliste eines Künstlers oder halte auf einer Galerieseite einen Künstler oder eine Gruppe gedrückt.",
     "Künstler",
     "Gruppe",
-    "Verlauf, Fortschritt und Lieblingskünstler",
     "Wenn beim Tippen auf „Öffnen“ nichts passiert, signiere die App erneut mit der Bundle-ID des Zertifikats oder nutze stattdessen die WebDAV-Synchronisierung.",
     "Diesen Ordner nicht mehr verwenden? Die Dateien darin bleiben erhalten.",
     "Accounts werden nur synchronisiert, wenn der Ordner ein Passwort hat: E-Hentai-Anmeldungen und nhentai-API-Schlüssel. Andere nhentai-Anmeldungen nicht. Abmelden betrifft nur dieses Gerät.",
@@ -718,4 +717,10 @@ T = [
     "Synchronisierung fehlgeschlagen. Siehe Profil › Sync-Ordner.",
     "Der Fortschritt des anderen Geräts ist noch nicht angekommen.",
     "Sync-Status beim Öffnen anzeigen",
+    "Lieblings-Tags",
+    "Zu Lieblings-Tags hinzufügen",
+    "Aus Lieblings-Tags entfernen",
+    "Keine Lieblings-Tags",
+    "Tippe auf das Herz in der Galerieliste eines Tags oder halte auf einer Galerieseite einen Tag gedrückt.",
+    "Verlauf, Lesestand, Lieblingskünstler und -Tags",
 ]

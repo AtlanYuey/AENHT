@@ -20,7 +20,7 @@ settings:
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: minimal
     MARKETING_VERSION: "0.2.8"
-    CURRENT_PROJECT_VERSION: "46"
+    CURRENT_PROJECT_VERSION: "47"
     AENHT_PRERELEASE: ""
     ENABLE_USER_SCRIPT_SANDBOXING: NO
     DEAD_CODE_STRIPPING: YES
@@ -35,6 +35,9 @@ targets:
       - path: AENHT/Features/Reader/AutoReadPin.swift
       - path: Tests/ReaderScrollTests.swift
       - path: AENHT/Features/Reader/ReaderStripImages.swift
+      - path: AENHT/Features/Reader/PixelFit.swift
+      - path: Tests/PixelFitTests.swift
+      - path: ../native
       - path: Tests/ReaderImagePreparationTests.swift
       - path: AENHT/Core/AppVersion.swift
       - path: Tests/AppVersionTests.swift
@@ -58,6 +61,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.atlanyuey.AENHT.ReaderTests
+        SWIFT_OBJC_BRIDGING_HEADER: AENHT/Support/AENHT-Bridging-Header.h
+        GCC_OPTIMIZATION_LEVEL: "3"
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGNING_REQUIRED: NO
@@ -91,6 +96,7 @@ targets:
     platform: iOS
     sources:
       - path: AENHT
+      - path: ../native
     # The shared Kotlin module (../shared), built by Gradle for the SDK and
     # architectures Xcode is building.
     preBuildScripts:
@@ -108,6 +114,9 @@ targets:
     settings:
       base:
         PRODUCT_NAME: AENHT
+        SWIFT_OBJC_BRIDGING_HEADER: AENHT/Support/AENHT-Bridging-Header.h
+        # The page resizing (../native), also in debug builds.
+        GCC_OPTIMIZATION_LEVEL: "3"
         PRODUCT_BUNDLE_IDENTIFIER: com.atlanyuey.ENHentai
         FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
         OTHER_LDFLAGS: $(inherited) -framework Shared

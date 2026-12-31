@@ -11,7 +11,12 @@ enum MorePage: Hashable {
     @MainActor @ViewBuilder
     static func view(for page: MorePage, selection: Binding<MorePage?>) -> some View {
         switch page {
-        case .overview: MoreOverview(selection: selection)
+        case .overview:
+            #if DEBUG
+            if ReaderFixture.inMe { ReaderFixtureGrid() } else { MoreOverview(selection: selection) }
+            #else
+            MoreOverview(selection: selection)
+            #endif
         case .accounts: AccountsView()
         case .downloads: DownloadsView()
         case .applePencil: ApplePencilSettingsView()

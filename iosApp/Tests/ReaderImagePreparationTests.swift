@@ -28,7 +28,7 @@ final class ReaderImagePreparationTests: XCTestCase {
         XCTAssertNil(pipeline.cache[displayRequest], "Downloading alone has not decoded the strip")
         var oldRequest = ImageRequest(url: url)
         oldRequest.thumbnail = ImageRequest.ThumbnailOptions(
-            size: CGSize(width: 1400, height: 8192), unit: .pixels, contentMode: .aspectFit
+            size: CGSize(width: 2400, height: 8192), unit: .pixels, contentMode: .aspectFit
         )
         XCTAssertNotEqual(pipeline.cache.makeDataCacheKey(for: original), pipeline.cache.makeDataCacheKey(for: oldRequest))
         XCTAssertFalse(pipeline.cache.containsData(for: oldRequest))

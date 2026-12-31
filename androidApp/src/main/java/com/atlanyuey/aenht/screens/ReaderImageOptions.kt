@@ -1,14 +1,19 @@
 package com.atlanyuey.aenht.screens
 
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.compose.ui.unit.IntSize
+import coil3.SingletonImageLoader
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.request.transformations
 import coil3.size.Precision
 import coil3.size.Scale
+import coil3.toBitmap
 import com.atlanyuey.aenht.core.AutoCropTransformation
+import com.atlanyuey.aenht.core.PixelFit
 import com.atlanyuey.aenht.core.SrMode
 import com.atlanyuey.aenht.core.SrModel
 import com.atlanyuey.aenht.shared.reader.Spreads
@@ -52,6 +57,24 @@ internal data class ReaderImageOptions(
     // A downsampled long image is not a low-resolution source.
     fun shouldEnhance(result: SuccessResult): Boolean =
         mode == SrMode.Always || (mode == SrMode.Auto && !(continuous && result.isSampled))
+
+    /** The page with (about) all its pixels, for the picture made in just those it shows in. */
+    suspend fun wholePage(context: Context, data: Any, pagesPerTurn: Int): Bitmap? {
+        val loader = SingletonImageLoader.get(context)
+        val shown = loader.execute(request(context, data, pagesPerTurn).build()) as? SuccessResult ?: return null
+        if (!shown.isSampled) return shown.image.toBitmap()
+        // Made smaller while it was read: read again without that, for this only.
+        val whole = request(context, data, pagesPerTurn).size(4096, 16384).allowHardware(false)
+            .memoryCachePolicy(CachePolicy.DISABLED).build()
+        return ((loader.execute(whole) as? SuccessResult) ?: shown).image.toBitmap()
+    }
+
+    /** The pixels page [data] shows in: of the screen, or a row of the strip [stripWidth] pixels wide. */
+    fun fit(data: Any, pagesPerTurn: Int, stripWidth: Int, listedRatio: Float): PixelFit {
+        val target = target(pagesPerTurn)
+        val key = enhancementKey(data)
+        return if (continuous) PixelFit(key, stripWidth, null, listedRatio) else PixelFit(key, target.width, target.height)
+    }
 
     fun request(context: Context, data: Any?, pagesPerTurn: Int): ImageRequest.Builder {
         val width = if (continuous) 1400 else target(pagesPerTurn).width

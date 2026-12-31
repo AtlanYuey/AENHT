@@ -1,5 +1,6 @@
 package com.atlanyuey.aenht.shared.site
 
+import com.atlanyuey.aenht.shared.db.FavoriteArtists
 import com.atlanyuey.aenht.shared.eh.EhCategory
 
 /**
@@ -66,11 +67,11 @@ object QueryConverter {
         return Result(out.joinToString(" "), categories, dropped)
     }
 
-    /** The artist or group ("artist:name") [query] searches for and nothing else; null for any other search. */
-    fun artistKey(query: String): String? {
+    /** The artist, group or tag ("artist:name", "female:name"…) [query] searches for and nothing else; null for any other search. */
+    fun favoriteKey(query: String): String? {
         val term = terms(query).singleOrNull()?.takeIf { !it.negated } ?: return null
-        val namespace = (ehShort[term.namespace] ?: term.namespace).takeIf { it == "artist" || it == "group" } ?: return null
-        return "$namespace:${term.value.lowercase()}"
+        val namespace = ehShort[term.namespace] ?: term.namespace ?: return null
+        return FavoriteArtists.key(namespace, term.value)
     }
 
     /** E-Hentai → nhentai (categories other than the query are not carried over). */

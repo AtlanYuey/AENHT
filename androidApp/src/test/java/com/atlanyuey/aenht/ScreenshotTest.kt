@@ -612,6 +612,41 @@ class ScreenshotTest {
         shoot("20_search_number", tabs)
     }
 
+    /** The heart over a tag's galleries adds the tag; it's in a list of its own, not among the artists. */
+    @Test fun favoriteTags() {
+        val store = com.atlanyuey.aenht.core.ArtistStore
+        fun settled(count: Int) {
+            val end = System.currentTimeMillis() + 5_000
+            while (store.tags.size != count && System.currentTimeMillis() < end) {
+                Thread.sleep(20)
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            }
+            assertEquals(count, store.tags.size)
+            compose.waitForIdle()
+        }
+        com.atlanyuey.aenht.core.AppDb.javaClass.getDeclaredField("db").apply { isAccessible = true }.set(com.atlanyuey.aenht.core.AppDb, null)
+        store.init(ApplicationProvider.getApplicationContext())
+        store.toggle("tag:glasses", com.atlanyuey.aenht.shared.site.Site.NHENTAI)
+        settled(1)
+        val tabs = Tabs()
+        tabs.home.push(com.atlanyuey.aenht.screens.SearchResultsScreen("female:\"long hair$\"", "long hair", com.atlanyuey.aenht.shared.site.Site.EHENTAI))
+        shoot("86_tag_results", tabs)
+        compose.onNodeWithContentDescription("Add to Favorite Tags").performClick()
+        settled(2)
+        compose.onNodeWithContentDescription("Remove from Favorite Tags").assertExists()
+        assertEquals(listOf("female:long hair", "tag:glasses"), store.tags.map { it.key })
+        assertTrue(store.artists.isEmpty())
+        compose.onAllNodesWithText("Favorites")[0].performClick()
+        compose.mainClock.advanceTimeBy(1000); compose.waitForIdle()
+        tabs.favorites.push(com.atlanyuey.aenht.screens.ArtistsScreen(tags = true))
+        compose.mainClock.advanceTimeBy(1500); compose.waitForIdle()
+        compose.onNodeWithText("long hair").assertExists()
+        compose.onNodeWithText("glasses").assertExists()
+        compose.onRoot().captureRoboImage("build/screens/87_tags.png")
+        store.tags.forEach { store.toggle(it.key, com.atlanyuey.aenht.shared.site.Site.NHENTAI) }
+        settled(0)
+    }
+
     /** The heart over an artist's galleries adds the artist; Favorites' title menu lists them. */
     @Test fun favoriteArtists() {
         val store = com.atlanyuey.aenht.core.ArtistStore

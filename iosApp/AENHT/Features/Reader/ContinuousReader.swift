@@ -30,6 +30,8 @@ struct ContinuousReader: View {
 
     @Environment(AppSettings.self) private var settings
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.displayScale) private var displayScale
+    @State private var progress = PageProgress()
     @State private var driver = ReaderScrollDriver()
     @State private var imagePreparation = ReaderImagePreparation()
     @State private var visiblePages: ClosedRange<Int>?
@@ -53,7 +55,32 @@ struct ContinuousReader: View {
 
     private func stripWidth(_ scale: CGFloat, in viewport: CGSize) -> CGFloat {
         let base = ContinuousSizing.baseWidth(viewport: viewport, ratio: typicalRatio)
-        return base * ContinuousSizing.clamp(scale, base: base)
+        // In whole pixels, on both sides of it too.
+        return ContinuousSizing.wholePixels(base * ContinuousSizing.clamp(scale, base: base),
+                                            in: viewport.width, scale: displayScale)
+    }
+
+    /// Tells the reader which page is read. While the strip moves and the
+    /// controls are away that waits until it rests (or a few pages went by).
+    @MainActor
+    private final class PageProgress {
+        var moving = false
+        var waiting: Int?
+    }
+
+    private func reading(_ index: Int) {
+        if progress.moving, AppChrome.shared.readerControlsHidden, abs(index - page) < 3 {
+            progress.waiting = index
+        } else {
+            progress.waiting = nil
+            if page != index { page = index }
+        }
+    }
+
+    private func tellPage() {
+        guard let index = progress.waiting else { return }
+        progress.waiting = nil
+        if page != index { page = index }
     }
 
     /// Where a strip narrower than the screen starts: it stays in the middle
@@ -66,7 +93,10 @@ struct ContinuousReader: View {
             ScrollView([.vertical, .horizontal]) {
                 LazyVStack(spacing: settings.readMode == .verticalGap ? settings.pageGap : 0) {
                     ForEach(pages) { item in
-                        ContinuousReaderPage(item: item, retry: retries[item.index, default: 0] + reloads[item.index, default: 0] * 1000,
+                        ContinuousReaderPage(item: item, width: viewport.width > 0 ? stripWidth(scale) : 1,
+                                             displayScale: displayScale,
+                                             fit: imageOptions.stripFit(for: item, width: viewport.width > 0 ? stripWidth(scale) : 1),
+                                             retry: retries[item.index, default: 0] + reloads[item.index, default: 0] * 1000,
                                              knownRatio: driver.knownRatios[item.index],
                                              enhancement: item.url.flatMap { imageOptions.enhancement(for: $0, continuous: true) },
                                              enhanceNow: scenePhase == .active && visiblePages?.lowerBound == item.index,
@@ -82,6 +112,7 @@ struct ContinuousReader: View {
                                 if failedPage == item.index { failedPage = nil }
                             }
                         }
+                        .equatable()
                         .background(ReaderPageAnchor(index: item.index, driver: driver).allowsHitTesting(false))
                         .id(item.index)
                     }
@@ -115,7 +146,7 @@ struct ContinuousReader: View {
                 }
                 // First laid out: the page that was opened (not the first one, which
                 // shows while the pages have no width yet).
-                let target = first ? request.page : page
+                let target = first ? request.page : progress.waiting ?? page
                 DispatchQueue.main.async {
                     proxy.scrollTo(target, anchor: .top)
                     DispatchQueue.main.async {
@@ -125,9 +156,11 @@ struct ContinuousReader: View {
                     }
                 }
             }
-            .onChange(of: stripWidth(scale)) { updateMovable() }
+            .onChange(of: stripWidth(scale)) { updateMovable(); prepare(visiblePages) }
             .onChange(of: viewport) { updateMovable() }
             .onScrollPhaseChange { _, phase in
+                progress.moving = phase == .interacting || phase == .decelerating
+                if phase == .idle { tellPage() }
                 if phase == .interacting {
                     driver.userInteractionStarted()
                     onInteraction()
@@ -177,7 +210,9 @@ struct ContinuousReader: View {
             .onChange(of: settings.autoScrollSecondsPerScreen) { driver.secondsPerScreen = settings.autoScrollSecondsPerScreen }
             .onChange(of: settings.continueAutoScrollOnDrag) { driver.continueOnDrag = settings.continueAutoScrollOnDrag }
             .onChange(of: imageOptions) { configure(); prepare(visiblePages) }
-            .onChange(of: scenePhase) { configure(); prepare(visiblePages) }
+            .onChange(of: scenePhase) { tellPage(); configure(); prepare(visiblePages) }
+            .onChange(of: AppChrome.shared.readerControlsHidden) { tellPage() }
+            .onChange(of: AppChrome.shared.readerShown) { tellPage() }
             .onChange(of: running) { _, active in
                 guard active else { driver.stop(); return }
                 guard !pages.isEmpty else { running = false; return }
@@ -235,7 +270,7 @@ struct ContinuousReader: View {
         let oldSides = sides(old), newSides = sides(new)
         let factor = newWidth / max(oldWidth, 1)
         let gap = settings.readMode == .verticalGap ? CGFloat(settings.pageGap) : 0
-        let gapsAbove = CGFloat(page) * gap
+        let gapsAbove = CGFloat(progress.waiting ?? page) * gap
         let offset = scroll.contentOffset
         let inset = scroll.adjustedContentInset
         // The point under the anchor, in the strip (from its left side and its top), before and after.
@@ -271,7 +306,7 @@ struct ContinuousReader: View {
         driver.secondsPerScreen = settings.autoScrollSecondsPerScreen
         driver.continueOnDrag = settings.continueAutoScrollOnDrag
         // Not before the reader is on its page (the first page shows while nothing has a width yet).
-        driver.onPage = { index in if placed, page != index { page = index } }
+        driver.onPage = { index in if placed { reading(index) } }
         driver.onVisiblePages = { range in
             visiblePages = range
             prepare(range)
@@ -285,16 +320,23 @@ struct ContinuousReader: View {
     private func prepare(_ range: ClosedRange<Int>?) {
         guard scenePhase == .active, let range else { imagePreparation.stop(); return }
         let ahead = ReaderImagePreparation.ahead(autoScrolling: running, secondsPerScreen: settings.autoScrollSecondsPerScreen)
-        let urls = pages.dropFirst(range.upperBound + 1).prefix(ahead).compactMap(\.url)
-        imagePreparation.prepare(urls.map { url in
-            .init(request: ReaderStripImages.request(for: url, priority: .low),
-                  enhancement: imageOptions.enhancement(for: url, continuous: true))
+        // The one before too: going back, it has its size before it shows.
+        let next = pages.dropFirst(range.upperBound + 1).prefix(ahead) + pages.prefix(max(0, range.lowerBound)).suffix(1)
+        let width = viewport.width > 0 ? stripWidth(scale) : 0
+        imagePreparation.prepare(next.compactMap { item in
+            guard let url = item.url else { return nil }
+            return .init(request: ReaderStripImages.request(for: url, priority: .low),
+                         enhancement: imageOptions.enhancement(for: url, continuous: true),
+                         fit: imageOptions.stripFit(for: item, width: width))
         })
     }
 }
 
-private struct ContinuousReaderPage: View {
+private struct ContinuousReaderPage: View, Equatable {
     let item: ReaderPage
+    let width: CGFloat
+    let displayScale: CGFloat
+    let fit: PixelFit?
     let retry: Int
     let knownRatio: CGFloat?
     let enhancement: ReaderImageEnhancement?
@@ -306,20 +348,27 @@ private struct ContinuousReaderPage: View {
     @State private var loading = true
     @State private var slow = false
 
-    private var ratio: CGFloat {
-        let value = loadedRatio ?? knownRatio ?? item.url.flatMap {
+    /// The same page at the same size: a row isn't made again when another page is read.
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.item == b.item && a.width == b.width && a.displayScale == b.displayScale && a.fit == b.fit
+            && a.retry == b.retry && a.knownRatio == b.knownRatio && a.enhancement == b.enhancement && a.enhanceNow == b.enhanceNow
+    }
+
+    /// The row's height, in whole pixels.
+    private var height: CGFloat {
+        let ratio = PixelFit.rowRatio(listed: item.aspectRatio, actual: loadedRatio ?? knownRatio ?? item.url.flatMap {
             ReaderStripImages.cachedAspectRatio(for: ReaderStripImages.request(for: $0))
-        } ?? item.aspectRatio
-        return value.isFinite && value > 0 ? value : 0.7
+        })
+        return CGFloat(PixelFit.rowHeight(width: Int((width * displayScale).rounded()), ratio: ratio)) / max(displayScale, 1)
     }
 
     var body: some View {
         Color.clear
-            .aspectRatio(ratio, contentMode: .fit)
+            .frame(width: width, height: height)
             .overlay {
                 RemoteImage(url: item.url, contentMode: .fit, targetWidth: nil, retryOnFailure: true,
                             makeRequest: { ReaderStripImages.request(for: $0) },
-                            enhancement: enhancement, enhanceNow: enhanceNow,
+                            enhancement: enhancement, enhanceNow: enhanceNow, fit: fit,
                             // Until it's loaded: its thumbnail, from memory.
                             placeholder: item.url.flatMap { ReaderPlaceholders.image(for: $0) }) { state in
                     if case .ready(let size) = state, size.width > 0, size.height > 0 { loadedRatio = size.width / size.height }

@@ -710,7 +710,6 @@ T = [
     "Tocca il cuore nell’elenco di gallerie di un artista, o tieni premuto un artista o un gruppo nella pagina di una galleria.",
     "Artista",
     "Gruppo",
-    "Cronologia, progressi e artisti preferiti",
     "Se toccando Apri non succede nulla, firma di nuovo l’app con l’ID bundle del certificato oppure usa la sincronizzazione WebDAV.",
     "Smettere di usare questa cartella? I file al suo interno restano.",
     "Gli account vengono sincronizzati solo se la cartella ha una password: accessi E-Hentai e chiavi API di nhentai. Gli altri accessi nhentai no. La disconnessione riguarda solo questo dispositivo.",
@@ -718,4 +717,10 @@ T = [
     "Sincronizzazione non riuscita. Vedi Profilo › Cartella di sincronizzazione.",
     "I progressi dell’altro dispositivo non sono ancora arrivati.",
     "Mostra lo stato di sincronizzazione all’apertura",
+    "Tag preferiti",
+    "Aggiungi ai tag preferiti",
+    "Rimuovi dai tag preferiti",
+    "Nessun tag preferito",
+    "Tocca il cuore nell’elenco di gallerie di un tag, o tieni premuto un tag nella pagina di una galleria.",
+    "Cronologia, avanzamento, artisti e tag preferiti",
 ]
