@@ -341,7 +341,7 @@ final class ReaderGestureUITests: XCTestCase {
     /// How long the main thread is busy while a long list scrolls.
     /// A card opens its gallery and takes it back, and has its menu.
     func testCards() {
-        for style in ["waterfall", "grid", "compact"] {
+        for style in ["waterfall", "grid", "compact", "list"] {
             let app = XCUIApplication()
             app.launchArguments = ["--reader-fixture", "--fixture-list", "--fixture-style=\(style)"]
             app.launch()

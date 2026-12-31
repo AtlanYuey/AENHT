@@ -381,34 +381,32 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         builtWidths.setObject(width as NSNumber, forKey: cell)
         switch key.style {
         case .list:
+            if drawsNative, id != openedID {
+                var card = nativeCard(item, style: .list, fixed: GalleryCard.Fixed(titleLines: 3, titleHeight: 0, footerHeight: nil))
+                let row = metrics.rowSizes(environment)
+                card.titleStep = row.titles[1] - row.titles[0]
+                card.row = row
+                cell.contentConfiguration = card
+                return
+            }
+            let values = rememberingOpened(id)
             cell.contentConfiguration = UIHostingConfiguration {
                 VStack(spacing: 0) {
                     GalleryRow(item: item).padding(.horizontal)
                     Divider().padding(.leading, 114)
                 }
-                .modifier(ListCellEnvironment(values: environment))
+                .modifier(ListCellEnvironment(values: values))
             }
             .margins(.all, 0)
         case .grid, .waterfall, .compact:
             let size = metrics.cardSize(item, style: key.style, width: width, environment: environment, traits: traitCollection)
             if drawsNative, id != openedID {
-                cardVersion += 1
-                var card = NativeGalleryCard(item: item, style: key.style, fixed: size.fixed,
-                                             showsSiteBadge: environment.showsSiteBadge,
-                                             titleStep: metrics.titleStep(environment), version: cardVersion)
-                if let badge = environment.galleryCoverBadge {
-                    card.overlay = {
-                        UIHostingConfiguration { badge(item).modifier(ListCellEnvironment(values: environment)) }.margins(.all, 0)
-                    }
-                }
+                var card = nativeCard(item, style: key.style, fixed: size.fixed)
+                card.titleStep = metrics.titleStep(environment)
                 cell.contentConfiguration = card
                 return
             }
-            var values = environment
-            values.openGallery = { [weak self] item in
-                self?.openedID = id
-                environment.openGallery?(item)
-            }
+            let values = rememberingOpened(id)
             cell.contentConfiguration = UIHostingConfiguration {
                 // The cell's size is the layout's: the card fills it.
                 GalleryCard(item: item, style: key.style, fixed: size.fixed)
@@ -417,6 +415,30 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
             }
             .margins(.all, 0)
         }
+    }
+
+    private func nativeCard(_ item: GalleryItem, style: GalleryListStyle, fixed: GalleryCard.Fixed) -> NativeGalleryCard {
+        cardVersion += 1
+        var card = NativeGalleryCard(item: item, style: style, fixed: fixed,
+                                     showsSiteBadge: environment.showsSiteBadge, version: cardVersion)
+        if let badge = environment.galleryCoverBadge {
+            let environment = environment
+            card.overlay = {
+                UIHostingConfiguration { badge(item).modifier(ListCellEnvironment(values: environment)) }.margins(.all, 0)
+            }
+        }
+        return card
+    }
+
+    /// A SwiftUI card's surroundings: opened, it stays one.
+    private func rememberingOpened(_ id: String) -> EnvironmentValues {
+        let environment = environment
+        var values = environment
+        values.openGallery = { [weak self] item in
+            self?.openedID = id
+            environment.openGallery?(item)
+        }
+        return values
     }
 
     /// The cards are drawn by UIKit, except blurred ones, while choosing, and
@@ -789,6 +811,7 @@ final class CardMetrics {
     func clear() {
         titleHeights = [:]
         footerHeight = nil
+        row = nil
         lines = [:]
     }
 
@@ -846,6 +869,27 @@ final class CardMetrics {
         titleHeight(2, environment) - titleHeight(1, environment)
     }
 
+    private var row: GalleryRowSizes?
+
+    func rowSizes(_ environment: EnvironmentValues) -> GalleryRowSizes {
+        if let row { return row }
+        let titles = (1...3).map { count in
+            let sample = Array(repeating: "Ag", count: count).joined(separator: "\n")
+            return Self.measureSize(Text(sample).font(.subheadline.weight(.semibold)).lineLimit(count), environment).height
+        }
+        let label = Self.measureSize(Label(String("8"), systemImage: "doc.on.doc").font(.footnote), environment)
+        let text = Self.measureSize(Text(String("8")).font(.footnote), environment)
+        let new = GalleryRowSizes(
+            titles: titles,
+            line: label.height,
+            pagesInset: label.width - text.width,
+            category: Self.measureSize(Text(String("Ag")).font(.caption2.weight(.semibold)).padding(.vertical, 2), environment).height,
+            stars: Self.measureSize(RatingStars(rating: 5), environment)
+        )
+        row = new
+        return new
+    }
+
     /// The height of the line of tags and rating.
     private func measuredFooter(_ environment: EnvironmentValues) -> CGFloat {
         if let footerHeight { return footerHeight }
@@ -860,8 +904,12 @@ final class CardMetrics {
     }
 
     private static func measure<V: View>(_ view: V, _ environment: EnvironmentValues) -> CGFloat {
+        ceil(measureSize(view, environment).height)
+    }
+
+    private static func measureSize<V: View>(_ view: V, _ environment: EnvironmentValues) -> CGSize {
         let host = UIHostingController(rootView: view.environment(\.dynamicTypeSize, environment.dynamicTypeSize))
-        return ceil(host.sizeThatFits(in: CGSize(width: 1000, height: CGFloat.greatestFiniteMagnitude)).height)
+        return host.sizeThatFits(in: CGSize(width: 1000, height: CGFloat.greatestFiniteMagnitude))
     }
 }
 

@@ -4,7 +4,19 @@ import Shared
 import SwiftUI
 import UIKit
 
-/// A gallery card (`GalleryCard`) drawn by UIKit alone, for the lists that
+/// The sizes of the lines of a row (`GalleryRow`), as SwiftUI draws them.
+struct GalleryRowSizes {
+    /// The title at one, two and three lines.
+    var titles: [CGFloat]
+    /// Pages, uploader.
+    var line: CGFloat
+    /// From the start of the pages' line to its text, after the icon.
+    var pagesInset: CGFloat
+    var category: CGFloat
+    var stars: CGSize
+}
+
+/// A gallery card (`GalleryCard`, or `GalleryRow` in the list style) drawn by UIKit alone, for the lists that
 /// scroll: the same look, in a small part of the time.
 struct NativeGalleryCard: UIContentConfiguration {
     var item: GalleryItem
@@ -13,6 +25,8 @@ struct NativeGalleryCard: UIContentConfiguration {
     var showsSiteBadge = false
     /// From one line of the title to the next.
     var titleStep: CGFloat = 0
+    /// In the list style.
+    var row: GalleryRowSizes?
     /// Drawn over the cover (reading progress).
     var overlay: (() -> any UIContentConfiguration)?
     /// Another one for every time the card is configured: the same one again only changes [pressed].
@@ -49,6 +63,11 @@ private final class CardLook {
     let chip: UIFont
     let badge: UIFont
     let rating: UIFont
+    let rowTitle: UIFont
+    let rowLine: UIFont
+    let rowCategory: UIFont
+    let pagesIcon: UIImage?
+    private var starRows: [String: UIImage] = [:]
     private let starColor: UIColor
     private var stars: [Int: UIImage] = [:]
     private var widths: [String: CGFloat] = [:]
@@ -67,6 +86,32 @@ private final class CardLook {
         rating = UIFont(descriptor: AppFont.shared.uiFont(size: 11, weight: .semibold).fontDescriptor
             .addingAttributes([.featureSettings: digits]), size: 11)
         starColor = UIColor.systemOrange.resolvedColor(with: traits)
+        let subheadline = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits).pointSize
+        rowTitle = AppFont.shared.uiFont(size: subheadline, weight: .semibold)
+        rowLine = AppFont.shared.uiFont(size: footnote, weight: .regular)
+        rowCategory = AppFont.shared.uiFont(size: caption, weight: .semibold)
+        pagesIcon = UIImage(systemName: "doc.on.doc", withConfiguration: UIImage.SymbolConfiguration(pointSize: footnote, weight: .regular))
+    }
+
+    /// Five stars, in half steps (`RatingStars`).
+    func starRow(_ rating: Double, size: CGSize) -> UIImage {
+        let names = (0..<5).map { index in
+            let fill = min(max(rating - Double(index), 0), 1)
+            return fill >= 0.75 ? "star.fill" : fill >= 0.25 ? "star.leadinghalf.filled" : "star"
+        }
+        let key = names.joined()
+        if let known = starRows[key] { return known }
+        let configuration = UIImage.SymbolConfiguration(pointSize: 12, weight: .regular)
+        let step = (size.width + 1) / 5
+        let image = UIGraphicsImageRenderer(size: size).image { _ in
+            for (index, name) in names.enumerated() {
+                guard let star = UIImage(systemName: name, withConfiguration: configuration)?
+                    .withTintColor(starColor, renderingMode: .alwaysOriginal) else { continue }
+                star.draw(at: CGPoint(x: CGFloat(index) * step + (step - 1 - star.size.width) / 2, y: (size.height - star.size.height) / 2))
+            }
+        }
+        starRows[key] = image
+        return image
     }
 
     /// The width of a chip's text, up to a whole pixel.
@@ -125,10 +170,18 @@ final class NativeGalleryCardView: UIView, UIContentView {
     private let title = UILabel()
     /// The title's height at a width, once its lines are apart like the card's other version.
     private var titleSize: CGSize?
+    private var titleLines = 1
     private var chips: [Pill] = []
     private var names: [String] = []
     private var star: UIImageView?
     private var ratingLabel: UILabel?
+    /// The list style's other lines.
+    private var pagesIcon: UIImageView?
+    private var pagesLabel: UILabel?
+    private var categoryPill: Pill?
+    private var stars: UIImageView?
+    private var uploaderLabel: UILabel?
+    private var divider: UIView?
 
     private var shown: NativeGalleryCard
     private var url: URL?
@@ -162,12 +215,17 @@ final class NativeGalleryCardView: UIView, UIContentView {
 
     func supports(_ configuration: any UIContentConfiguration) -> Bool { configuration is NativeGalleryCard }
 
-    /// The size is the list's.
+    /// The size is the list's, but a row's height is its own.
     override func systemLayoutSizeFitting(_ target: CGSize, withHorizontalFittingPriority horizontal: UILayoutPriority,
-                                          verticalFittingPriority vertical: UILayoutPriority) -> CGSize { target }
+                                          verticalFittingPriority vertical: UILayoutPriority) -> CGSize {
+        guard shown.style == .list, target.width > 0 else { return target }
+        return CGSize(width: target.width, height: placeRow(target.width, place: false))
+    }
 
     private func show(_ card: NativeGalleryCard) {
         let same = card.version == shown.version
+        // Another style's cover is of another size.
+        if card.style != shown.style { url = nil }
         shown = card
         alpha = card.pressed ? 0.75 : 1
         if same { return }
@@ -179,6 +237,7 @@ final class NativeGalleryCardView: UIView, UIContentView {
         let empty = UIColor.quaternaryLabel.resolvedColor(with: traitCollection)
         cover.backgroundColor = empty.withAlphaComponent(empty.cgColor.alpha * 0.6)
         cover.layer.borderColor = UIColor.label.resolvedColor(with: traitCollection).withAlphaComponent(0.08).cgColor
+        cover.layer.cornerRadius = card.style == .list ? 10 : 12
         load(item)
 
         // On the cover: the language in the category's color, or the category; the site.
@@ -205,7 +264,7 @@ final class NativeGalleryCardView: UIView, UIContentView {
         titleSize = nil
         title.attributedText = nil
         title.text = item.prettyTitle
-        title.font = overlaid ? look.overlayTitle : look.title
+        title.font = overlaid ? look.overlayTitle : card.style == .list ? look.rowTitle : look.title
         title.textColor = overlaid ? .white : .label
         title.numberOfLines = card.fixed.titleLines
         title.lineBreakMode = .byTruncatingTail
@@ -260,9 +319,118 @@ final class NativeGalleryCardView: UIView, UIContentView {
             overlay = nil
         }
 
-        accessibilityLabel = ([item.languageBadge, card.showsSiteBadge ? item.site.badge : nil, item.prettyTitle].compactMap { $0 }
-            + names + (rating > 0 ? [String(format: "%.2f", rating)] : [])).joined(separator: ", ")
+        showRow(card, look)
+
+        var spoken: [String] = []
+        if let language = item.languageBadge { spoken.append(language) }
+        if card.showsSiteBadge { spoken.append(item.site.badge) }
+        spoken.append(item.prettyTitle)
+        spoken += names
+        if rating > 0 { spoken.append(String(format: "%.2f", rating)) }
+        if card.style == .list {
+            if item.numPages > 0 { spoken.append(String(localized: "\(item.numPages) pages")) }
+            if item.site == .ehentai {
+                if let category = item.category { spoken.append(category.label) }
+                if let rating = item.rating, rating > 0 { spoken.append(String(format: "%.1f", rating)) }
+                if let uploader = item.uploader { spoken.append(uploader) }
+            }
+        }
+        accessibilityLabel = spoken.joined(separator: ", ")
         setNeedsLayout()
+    }
+
+    /// The lines under the title in the list style.
+    private func showRow(_ card: NativeGalleryCard, _ look: CardLook) {
+        let item = card.item, isRow = card.style == .list, onEh = isRow && item.site == .ehentai
+        let hasPages = isRow && item.numPages > 0
+        if hasPages {
+            pagesLabel = line(pagesLabel, String(localized: "\(item.numPages) pages"), look.rowLine, .secondaryLabel)
+            let icon = pagesIcon ?? UIImageView()
+            if pagesIcon == nil { addSubview(icon); pagesIcon = icon }
+            icon.image = look.pagesIcon
+            icon.tintColor = .secondaryLabel
+        }
+        pagesLabel?.isHidden = !hasPages
+        pagesIcon?.isHidden = !hasPages
+        if onEh, let category = item.category {
+            categoryPill = pill(categoryPill, category.label, look.rowCategory, .white, category.uiColor, in: self)
+        }
+        categoryPill?.isHidden = !(onEh && item.category != nil)
+        let rating = onEh ? item.rating ?? 0 : 0
+        if rating > 0, let row = card.row {
+            let view = stars ?? UIImageView()
+            if stars == nil { addSubview(view); stars = view }
+            view.image = look.starRow(rating, size: row.stars)
+        }
+        stars?.isHidden = rating <= 0
+        if onEh, let uploader = item.uploader { uploaderLabel = line(uploaderLabel, uploader, look.rowLine, .tertiaryLabel) }
+        uploaderLabel?.isHidden = !(onEh && item.uploader != nil)
+        if isRow, divider == nil {
+            let new = UIView()
+            new.backgroundColor = .separator
+            addSubview(new)
+            divider = new
+        }
+        divider?.isHidden = !isRow
+    }
+
+    private func line(_ old: UILabel?, _ text: String, _ font: UIFont, _ color: UIColor) -> UILabel {
+        let label = old ?? UILabel()
+        if old == nil { addSubview(label) }
+        label.text = text
+        label.font = font
+        label.textColor = color
+        return label
+    }
+
+    /// Places the list style's row, and tells its height.
+    @discardableResult
+    private func placeRow(_ width: CGFloat, place: Bool = true) -> CGFloat {
+        guard let row = shown.row else { return 130 }
+        let item = shown.item
+        let image = CGSize(width: 84, height: 84 / 0.72)
+        let x: CGFloat = 16 + image.width + 14
+        // The same room at the end as between the cover and the text.
+        let inner = max(1, width - x - 14 - 16)
+        let text = titleHeight(inner)
+        if place { title.frame = CGRect(x: x, y: 6, width: inner, height: text) }
+        var y = 6 + (titleLines <= row.titles.count ? row.titles[titleLines - 1] : text)
+        if let pagesLabel, let pagesIcon, !pagesLabel.isHidden {
+            y += 6
+            if place {
+                let icon = pagesIcon.image?.size ?? .zero
+                pagesIcon.frame = CGRect(x: x, y: y + (row.line - icon.height) / 2, width: icon.width, height: icon.height)
+                pagesLabel.frame = CGRect(x: x + row.pagesInset, y: y, width: max(0, inner - row.pagesInset), height: row.line)
+            }
+            y += row.line
+        }
+        if item.site == .ehentai {
+            y += 6
+            let category: Pill? = categoryPill?.isHidden == false ? categoryPill : nil
+            let starView: UIImageView? = stars?.isHidden == false ? stars : nil
+            let height = max(category == nil ? 0 : row.category, starView == nil ? 0 : row.stars.height)
+            var left = x
+            if let category {
+                let size = CGSize(width: category.label.intrinsicContentSize.width + 14, height: row.category)
+                if place { category.frame = CGRect(x: left, y: y + (height - size.height) / 2, width: size.width, height: size.height) }
+                left += size.width + 8
+            }
+            if place, let starView { starView.frame = CGRect(origin: CGPoint(x: left, y: y + (height - row.stars.height) / 2), size: row.stars) }
+            y += height
+            if let uploaderLabel, !uploaderLabel.isHidden {
+                y += 6
+                if place { uploaderLabel.frame = CGRect(x: x, y: y, width: inner, height: row.line) }
+                y += row.line
+            }
+        }
+        let line = 1 / max(traitCollection.displayScale, 1)
+        let height = (max(6 + image.height, y) + 6 + line) / line
+        let total = height.rounded(.up) * line
+        if place {
+            cover.frame = CGRect(origin: CGPoint(x: 16, y: 6), size: image)
+            divider?.frame = CGRect(x: x, y: total - line, width: width - x, height: line)
+        }
+        return total
     }
 
     private func pill(_ old: Pill?, _ text: String, _ font: UIFont, _ color: UIColor, _ background: UIColor, in parent: UIView) -> Pill {
@@ -287,7 +455,11 @@ final class NativeGalleryCardView: UIView, UIContentView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        cover.frame = CGRect(x: 0, y: 0, width: width, height: width / ratio)
+        if shown.style == .list {
+            placeRow(width)
+        } else {
+            cover.frame = CGRect(x: 0, y: 0, width: width, height: width / ratio)
+        }
         picture.frame = cover.bounds
         overlay?.frame = cover.bounds
         failure?.center = CGPoint(x: cover.bounds.midX, y: cover.bounds.midY)
@@ -295,9 +467,10 @@ final class NativeGalleryCardView: UIView, UIContentView {
         if let languagePill, !languagePill.isHidden { languagePill.frame = CGRect(origin: CGPoint(x: 6, y: 6), size: badgeSize(languagePill)) }
         if let sitePill, !sitePill.isHidden {
             let size = badgeSize(sitePill)
-            sitePill.frame = CGRect(origin: CGPoint(x: width - 6 - size.width, y: 6), size: size)
+            sitePill.frame = CGRect(origin: CGPoint(x: cover.bounds.width - 6 - size.width, y: 6), size: size)
         }
 
+        if shown.style == .list { return }
         if shown.style == .compact {
             let inner = width - 20
             let text = titleHeight(inner)
@@ -326,7 +499,8 @@ final class NativeGalleryCardView: UIView, UIContentView {
         title.textColor = color
         var height = title.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
         let gap = shown.titleStep - font.lineHeight
-        let lines = (height / font.lineHeight).rounded()
+        let lines = max(1, (height / font.lineHeight).rounded())
+        titleLines = Int(lines)
         if lines > 1, gap > 0.1 {
             let style = NSMutableParagraphStyle()
             style.lineSpacing = gap
@@ -387,16 +561,17 @@ final class NativeGalleryCardView: UIView, UIContentView {
             picture.image = nil
             return
         }
-        if let ready = ImagePipeline.shared.cache[Self.request(next)]?.image {
+        if let ready = ImagePipeline.shared.cache[request(next)]?.image {
             picture.image = ready
             return
         }
         picture.image = nil
+        let wanted = request(next)
         loading = Task { [weak self] in
-            var image = try? await ImagePipeline.shared.image(for: Self.request(next))
+            var image = try? await ImagePipeline.shared.image(for: wanted)
             if image == nil, !Task.isCancelled, let saved = DownloadManager.shared.localURL(item: item, page: 0), saved != next {
                 // Without the network, a downloaded gallery shows its first page.
-                image = try? await ImagePipeline.shared.image(for: Self.request(saved))
+                image = try? await ImagePipeline.shared.image(for: ImageRequest(url: saved, processors: wanted.processors))
             }
             guard let self, !Task.isCancelled, self.url == next else { return }
             guard let image else { return self.fail(true) }
@@ -419,14 +594,14 @@ final class NativeGalleryCardView: UIView, UIContentView {
     }
 
     /// The same request as `CoverView`'s: one picture in memory for both.
-    private static func request(_ url: URL) -> ImageRequest {
-        ImageRequest(url: url, processors: [.resize(width: CoverView.cardWidth)])
+    private func request(_ url: URL) -> ImageRequest {
+        ImageRequest(url: url, processors: [.resize(width: shown.style == .list ? GalleryRow.coverWidth : CoverView.cardWidth)])
     }
 
     /// The card without the empty corners of its cell, for the long press.
     var preview: UITargetedPreview {
         let parameters = UIPreviewParameters()
-        parameters.backgroundColor = .clear
+        parameters.backgroundColor = shown.style == .list ? .systemBackground : .clear
         parameters.visiblePath = UIBezierPath(roundedRect: bounds.insetBy(dx: -4, dy: -4), cornerRadius: 14)
         return UITargetedPreview(view: self, parameters: parameters)
     }

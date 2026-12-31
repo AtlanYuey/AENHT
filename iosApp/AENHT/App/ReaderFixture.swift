@@ -109,6 +109,7 @@ enum ReaderFixture {
             item.ehLanguage = "chinese"
             if varied {
                 if index % 4 == 1 { item.ehLanguage = nil }
+                if index % 5 != 2 { item.uploader = "uploader \(index)" }
                 item.restoreEh(language: "", category: ["Doujinshi", "Manga", "Artist CG", "Non-H"][index % 4])
             }
             return item

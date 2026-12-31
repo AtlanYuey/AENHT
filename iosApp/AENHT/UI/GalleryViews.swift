@@ -546,6 +546,8 @@ struct FittingRow: Layout {
 struct GalleryRow: View {
     let item: GalleryItem
     var subtitle: String? = nil
+    /// The width its cover is decoded at.
+    static let coverWidth: CGFloat = 200
 
     @Environment(\.galleryNamespace) private var namespace
     @Environment(\.galleryCoverBadge) private var badge
@@ -553,7 +555,7 @@ struct GalleryRow: View {
     var body: some View {
         GalleryLinkButton(item: item) {
             HStack(alignment: .top, spacing: 14) {
-                CoverView(item: item, aspectRatio: 0.72, cornerRadius: 10, targetWidth: 200)
+                CoverView(item: item, aspectRatio: 0.72, cornerRadius: 10, targetWidth: Self.coverWidth)
                     .overlay { badge?(item) }
                     .frame(width: 84)
                     .galleryTransitionSource(item.transitionKey, namespace)
