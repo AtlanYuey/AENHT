@@ -31,11 +31,11 @@ enum ReaderFixture {
     }
 
     static func source() -> ReaderSource {
-        // Screentones, at the size sites serve pages in.
+        // Screentones, in pages a little larger than they show on the test iPad (a scale at which plain scaling shows a grid).
         let tone = ProcessInfo.processInfo.arguments.contains("--fixture-tone")
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(tone ? "tone-fixture" : "reader-fixture", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let size = tone ? CGSize(width: 1280, height: 1828) : CGSize(width: 700, height: 1000)
+        let size = tone ? CGSize(width: 1075, height: 1536) : CGSize(width: 700, height: 1000)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let pages = (0..<12).map { index in
