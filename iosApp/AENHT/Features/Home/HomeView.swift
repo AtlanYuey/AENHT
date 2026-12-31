@@ -86,9 +86,8 @@ struct HomeView: View {
         .navigationBarTitleDisplayMode(.inline)
         // The title's menu switches the site: with one site on, there is no menu (and no arrow).
         .modifier(SiteTitleMenu(sites: settings.enabledSites, current: settings.currentSite) { settings.homeSite = $0 })
-        .modifier(BarSwitch(new: HomeBarButtons(dock: dock, showsRandom: settings.currentSite == .nhentai, loadingRandom: randomRequest != nil,
-                                 onSearch: startSearch, onRandom: openRandom), old: OldHomeBarButtons(dock: dock, showsRandom: settings.currentSite == .nhentai, loadingRandom: randomRequest != nil,
-                                 onSearch: startSearch, onRandom: openRandom)))
+        .modifier(HomeBarButtons(dock: dock, showsRandom: settings.currentSite == .nhentai, loadingRandom: randomRequest != nil,
+                                 onSearch: startSearch, onRandom: openRandom))
         .inlineSearch($searching)
         .task {
             if !feed.hasLoaded { await reload() }
@@ -142,7 +141,7 @@ struct HomeView: View {
                     PopularRow(items: entry.items)
                 }
             }
-            FeedHeader { startSearch() }
+            if ProcessInfo.processInfo.arguments.contains("--no-head") { Color.clear.frame(height: 72) } else { FeedHeader { startSearch() } }
         }
     }
 
@@ -285,7 +284,7 @@ private struct HomeBarButtons: ViewModifier {
                 HStack(spacing: 0) {
                     LanguageMenu(compact: true)
                     Button(action: onSearch) {
-                        Label("Search", systemImage: "magnifyingglass").modifier(BarIcon(pair: .leading))
+                        Label("Search", systemImage: "magnifyingglass").offset(y: -0.5).modifier(BarIcon(pair: .leading))
                     }
                 }
             }
@@ -327,8 +326,10 @@ private struct BarPart<Content: View>: View {
                 .modifier(BarGlass())
                 .opacity(shown ? 1 : 0)
                 .animation(.smooth(duration: 0.25), value: shown)
+                .accessibilityHidden(!shown)
                 .environment(settings)
         }
+        .accessibilityHidden(!shown)
     }
 }
 
@@ -400,41 +401,6 @@ private final class BarHostView: UIView {
     }
 }
 
-private struct OldHomeBarButtons: ViewModifier {
-    let dock: HomeDock
-    let showsRandom: Bool
-    let loadingRandom: Bool
-    let onSearch: () -> Void
-    let onRandom: () -> Void
-
-    func body(content: Content) -> some View {
-        content.barToolbar {
-            if dock.docked {
-                ToolbarItem(placement: .topBarLeading) {
-                    SortMenu(compact: true)
-                }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    LanguageMenu(compact: true, old: true)
-                    Button(action: onSearch) {
-                        Label("Search", systemImage: "magnifyingglass")
-                    }
-                }
-            } else if showsRandom {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: onRandom) {
-                        if loadingRandom {
-                            ProgressView().accessibilityLabel("Random Gallery")
-                        } else {
-                            Label("Random Gallery", systemImage: "dice")
-                        }
-                    }
-                    .disabled(loadingRandom)
-                }
-            }
-        }
-    }
-}
-
 /// The feed's header: the sort (a button that switches it, with the
 /// language under it), and on the right the language and search buttons.
 /// Scrolled under the navigation bar, the same buttons show in the bar.
@@ -445,8 +411,10 @@ private struct FeedHeader: View {
         HStack(alignment: .center, spacing: 10) {
             SortMenu(compact: false)
             Spacer(minLength: 0)
+            if !ProcessInfo.processInfo.arguments.contains("--no-glass") {
             LanguageMenu(compact: false)
             CircleButton(systemImage: "magnifyingglass", label: "Search", tint: .primary, action: onSearch)
+            }
         }
         .padding(.horizontal)
         .padding(.top, 20)
@@ -511,7 +479,6 @@ private struct SortMenu: View {
 /// when docked.
 private struct LanguageMenu: View {
     let compact: Bool
-    var old = false
 
     @Environment(AppSettings.self) private var settings
 
@@ -522,9 +489,7 @@ private struct LanguageMenu: View {
                 ForEach(LanguageFilter.allCases) { Text($0.title).tag($0) }
             }
         } label: {
-            if old {
-                Label("Language", systemImage: "globe")
-            } else if compact {
+            if compact {
                 Label("Language", systemImage: "globe").modifier(BarIcon(pair: .trailing))
             } else {
                 Image(systemName: "globe")
@@ -605,11 +570,20 @@ struct PopularRow: View {
 
     var body: some View {
         let width: CGFloat = sizeClass == .regular ? 170 : 132
+        if ProcessInfo.processInfo.arguments.contains("--no-rows") { Color.clear.frame(height: 270) } else {
         ScrollView(.horizontal) {
+            (ProcessInfo.processInfo.arguments.contains("--eager") ? AnyLayout(HStackLayout(alignment: .top, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))) {
+                ForEach(items.prefix(PopularRow.eager ? 6 : 0)) { item in
+                    GalleryCard(item: item, style: .grid)
+                        .frame(width: width)
+                }
+                if !PopularRow.eager {
             LazyHStack(alignment: .top, spacing: 12) {
                 ForEach(items) { item in
                     GalleryCard(item: item, style: .grid)
                         .frame(width: width)
+                }
+            }
                 }
             }
             .scrollTargetLayout()
@@ -619,7 +593,9 @@ struct PopularRow: View {
         .scrollTargetBehavior(.viewAligned)
         // The covers are 3:4.
         .cutCards(cutEdges, imageHeight: width * 4 / 3)
+        }
     }
+    static let eager = ProcessInfo.processInfo.arguments.contains("--eager")
 }
 
 /// The site switch: the site's name in the middle of the bar, white and bold
@@ -685,13 +661,5 @@ private struct SiteGlassButton: ViewModifier {
                 .padding(.vertical, 6)
                 .background(.regularMaterial, in: Capsule())
         }
-    }
-}
-
-private struct BarSwitch: ViewModifier {
-    let new: HomeBarButtons
-    let old: OldHomeBarButtons
-    func body(content: Content) -> some View {
-        if ProcessInfo.processInfo.arguments.contains("--old-bar") { content.modifier(old) } else { content.modifier(new) }
     }
 }
