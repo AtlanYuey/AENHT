@@ -7,16 +7,23 @@ struct HomeView: View {
     @Environment(\.openRoute) private var openRoute
     /// The rows pinned above the feed (Settings › General › Pinned Rows), as loaded.
     @State private var rows: [HomeRow: [GalleryItem]] = [:]
-    @State private var nhFeed = GalleryFeed.nh { page in
-        let settings = AppSettings.shared
-        return try await NHClient.shared.galleries(
-            query: settings.homeLanguage.queryTerm ?? "",
-            sort: settings.homeSort,
-            page: page
-        )
-    }
+    @State private var nhFeed = Self.newNhFeed()
     @State private var ehFeed = GalleryFeed.eh {
         AppSettings.shared.ehHomeList.source(language: AppSettings.shared.homeLanguage)
+    }
+
+    private static func newNhFeed() -> GalleryFeed {
+        #if DEBUG
+        if ReaderFixture.home { return GalleryFeed { _ in FeedPage(items: await ReaderFixture.galleries(), next: nil, total: 240) } }
+        #endif
+        return GalleryFeed.nh { page in
+            let settings = AppSettings.shared
+            return try await NHClient.shared.galleries(
+                query: settings.homeLanguage.queryTerm ?? "",
+                sort: settings.homeSort,
+                page: page
+            )
+        }
     }
 
     private var feed: GalleryFeed { settings.currentSite == .ehentai ? ehFeed : nhFeed }
@@ -79,8 +86,9 @@ struct HomeView: View {
         .navigationBarTitleDisplayMode(.inline)
         // The title's menu switches the site: with one site on, there is no menu (and no arrow).
         .modifier(SiteTitleMenu(sites: settings.enabledSites, current: settings.currentSite) { settings.homeSite = $0 })
-        .modifier(HomeBarButtons(dock: dock, showsRandom: settings.currentSite == .nhentai, loadingRandom: randomRequest != nil,
-                                 onSearch: startSearch, onRandom: openRandom))
+        .modifier(BarSwitch(new: HomeBarButtons(dock: dock, showsRandom: settings.currentSite == .nhentai, loadingRandom: randomRequest != nil,
+                                 onSearch: startSearch, onRandom: openRandom), old: OldHomeBarButtons(dock: dock, showsRandom: settings.currentSite == .nhentai, loadingRandom: randomRequest != nil,
+                                 onSearch: startSearch, onRandom: openRandom)))
         .inlineSearch($searching)
         .task {
             if !feed.hasLoaded { await reload() }
@@ -195,6 +203,9 @@ struct HomeView: View {
     }
 
     private static func load(_ row: HomeRow) async throws -> [GalleryItem] {
+        #if DEBUG
+        if ReaderFixture.home { return Array(await ReaderFixture.galleries(row.titleKey).prefix(25)) }
+        #endif
         switch row {
         case .nhPopular: return try await NHClient.shared.popular()
         case .nhToday: return try await NHClient.shared.galleries(query: "", sort: .popularToday, page: 1).result
@@ -218,8 +229,97 @@ private final class HomeDock {
 }
 
 /// Home's bar buttons: the feed's own once its header is under the bar,
-/// nhentai's random gallery before.
+/// nhentai's random gallery before. All of them are always in the bar and only
+/// fade: a bar that gets other buttons is laid out again, in the middle of the scrolling.
 private struct HomeBarButtons: ViewModifier {
+    let dock: HomeDock
+    let showsRandom: Bool
+    let loadingRandom: Bool
+    let onSearch: () -> Void
+    let onRandom: () -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            // Glass of their own: the bar's would show around the hidden ones too.
+            content.barToolbar {
+                ToolbarItem(placement: .topBarLeading) { sort }.sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarTrailing) { trailing }.sharedBackgroundVisibility(.hidden)
+            }
+        } else {
+            content.barToolbar {
+                ToolbarItem(placement: .topBarLeading) { sort }
+                ToolbarItem(placement: .topBarTrailing) { trailing }
+            }
+        }
+    }
+
+    private var sort: some View {
+        SortMenu(compact: true)
+            .padding(.horizontal, 14)
+            .frame(height: 44)
+            .modifier(BarFade(dock: dock, whenDocked: true))
+    }
+
+    private var trailing: some View {
+        ZStack(alignment: .trailing) {
+            if showsRandom {
+                Button(action: onRandom) {
+                    Group {
+                        if loadingRandom {
+                            ProgressView().accessibilityLabel("Random Gallery")
+                        } else {
+                            Label("Random Gallery", systemImage: "dice")
+                        }
+                    }
+                    .modifier(BarIcon())
+                }
+                .disabled(loadingRandom)
+                .modifier(BarFade(dock: dock, whenDocked: false))
+            }
+            HStack(spacing: 0) {
+                LanguageMenu(compact: true)
+                Button(action: onSearch) {
+                    Label("Search", systemImage: "magnifyingglass").modifier(BarIcon())
+                }
+            }
+            .modifier(BarFade(dock: dock, whenDocked: true))
+        }
+    }
+}
+
+/// An icon in the bar, the size of the system's.
+private struct BarIcon: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .labelStyle(.iconOnly)
+            .font(.system(size: 17, weight: .medium))
+            .foregroundStyle(.primary)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+    }
+}
+
+/// Bar buttons on their glass, there while the feed's header is (or isn't) under the bar.
+private struct BarFade: ViewModifier {
+    let dock: HomeDock
+    let whenDocked: Bool
+
+    func body(content: Content) -> some View {
+        let shown = dock.docked == whenDocked
+        Group {
+            if #available(iOS 26.0, *) {
+                content.buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
+            } else {
+                content.buttonStyle(.plain)
+            }
+        }
+        .opacity(shown ? 1 : 0)
+        .allowsHitTesting(shown)
+        .accessibilityHidden(!shown)
+    }
+}
+
+private struct OldHomeBarButtons: ViewModifier {
     let dock: HomeDock
     let showsRandom: Bool
     let loadingRandom: Bool
@@ -233,7 +333,7 @@ private struct HomeBarButtons: ViewModifier {
                     SortMenu(compact: true)
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    LanguageMenu(compact: true)
+                    LanguageMenu(compact: true, old: true)
                     Button(action: onSearch) {
                         Label("Search", systemImage: "magnifyingglass")
                     }
@@ -330,6 +430,7 @@ private struct SortMenu: View {
 /// when docked.
 private struct LanguageMenu: View {
     let compact: Bool
+    var old = false
 
     @Environment(AppSettings.self) private var settings
 
@@ -340,8 +441,10 @@ private struct LanguageMenu: View {
                 ForEach(LanguageFilter.allCases) { Text($0.title).tag($0) }
             }
         } label: {
-            if compact {
+            if old {
                 Label("Language", systemImage: "globe")
+            } else if compact {
+                Label("Language", systemImage: "globe").modifier(BarIcon())
             } else {
                 Image(systemName: "globe")
                     .font(.system(size: 17, weight: .semibold))
@@ -501,5 +604,13 @@ private struct SiteGlassButton: ViewModifier {
                 .padding(.vertical, 6)
                 .background(.regularMaterial, in: Capsule())
         }
+    }
+}
+
+private struct BarSwitch: ViewModifier {
+    let new: HomeBarButtons
+    let old: OldHomeBarButtons
+    func body(content: Content) -> some View {
+        if ProcessInfo.processInfo.arguments.contains("--old-bar") { content.modifier(old) } else { content.modifier(new) }
     }
 }
