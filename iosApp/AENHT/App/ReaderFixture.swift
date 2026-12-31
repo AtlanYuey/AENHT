@@ -200,6 +200,16 @@ final class SelfScroll: NSObject {
         }
     }
 
+    static func down() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+            guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows).first(where: \.isKeyWindow) else { return }
+            var found: [UIScrollView] = []
+            func look(_ view: UIView) { if let s = view as? UIScrollView { found.append(s) }; view.subviews.forEach(look) }
+            look(window)
+            found.max { $0.contentSize.height < $1.contentSize.height }?.contentOffset.y = 700
+        }
+    }
+
     private func next() {
         began = 0
         last = 0
@@ -462,7 +472,7 @@ struct ReaderFixtureScene: View {
             }
             .onAppear { SelfScroll.shared.start() }
         } else if ReaderFixture.home {
-            RoutedNavigationStack { HomeView().galleryDestinations() }
+            RoutedNavigationStack { HomeView().galleryDestinations() }.onAppear { if ProcessInfo.processInfo.arguments.contains("--fixture-down") { SelfScroll.down() } }
         } else if ProcessInfo.processInfo.arguments.contains("--fixture-list") {
             ListFixture()
         } else if ReaderFixture.inMe {
