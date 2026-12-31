@@ -1103,7 +1103,6 @@ internal fun GalleryInfoDivider() {
 /** The names of E-Hentai's tag namespaces, in the app's language. */
 @Composable
 internal fun ehNamespaceTitle(namespace: String): String = when (namespace) {
-    "tag" -> tr("Tags")
     "language" -> tr("Languages")
     "parody" -> tr("Parodies")
     "character" -> tr("Characters")

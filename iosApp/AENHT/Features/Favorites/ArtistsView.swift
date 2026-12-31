@@ -87,6 +87,7 @@ struct ArtistsView: View {
         switch entry.namespace {
         case "artist": String(localized: "Artist")
         case "group": String(localized: "Group")
+        case "tag": ""
         default: EhNamespace.title(entry.namespace)
         }
     }

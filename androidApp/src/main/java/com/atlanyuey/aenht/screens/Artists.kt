@@ -58,6 +58,7 @@ class ArtistsScreen(private val tags: Boolean = false) : Screen() {
                                 val kind = when (entry.namespace) {
                                     "group" -> tr("Group")
                                     "artist" -> tr("Artist")
+                                    "tag" -> null
                                     else -> ehNamespaceTitle(entry.namespace)
                                 }
                                 ListRow(name, value = kind, chevron = true, last = i == entries.lastIndex, onClick = {

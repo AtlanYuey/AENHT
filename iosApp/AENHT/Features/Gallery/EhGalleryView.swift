@@ -616,7 +616,6 @@ struct EhGalleryView: View {
 enum EhNamespace {
     static func title(_ namespace: String) -> String {
         switch namespace {
-        case "tag": String(localized: "Tags")
         case "language": String(localized: "Languages")
         case "parody": String(localized: "Parodies")
         case "character": String(localized: "Characters")
