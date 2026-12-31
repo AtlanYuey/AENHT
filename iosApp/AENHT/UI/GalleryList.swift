@@ -254,7 +254,7 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         self.environment = environment
         onItemAppear = list.onItemAppear
         onScroll = list.onScroll
-        (collectionView.collectionViewLayout as? ListLayout)?.keepsHeader = list.onScroll != nil
+        (collectionView.collectionViewLayout as? ListLayout)?.keepsHeader = list.onScroll != nil && !ProcessInfo.processInfo.arguments.contains("--old-bar")
         hidesBars = list.hidesBars
         appTab = list.tab
         tabTapEnabled = list.tabTapEnabled
