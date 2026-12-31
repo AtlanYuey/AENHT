@@ -206,7 +206,7 @@ final class SelfScroll: NSObject {
             var found: [UIScrollView] = []
             func look(_ view: UIView) { if let s = view as? UIScrollView { found.append(s) }; view.subviews.forEach(look) }
             look(window)
-            found.max { $0.contentSize.height < $1.contentSize.height }?.contentOffset.y = 700
+            found.max { $0.contentSize.height < $1.contentSize.height }?.contentOffset.y = CGFloat(Int(ProcessInfo.processInfo.arguments.first { $0.hasPrefix("--down=") }?.split(separator: "=").last ?? "") ?? 700)
         }
     }
 
