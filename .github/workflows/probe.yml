@@ -9,7 +9,7 @@ jobs:
     name: scroll
     steps:
       - uses: actions/checkout@v7
-        with: { ref: '42f034a93e14a8161aa269d67ec8a25b39e04062', path: new }
+        with: { ref: 'c6daa40b4c09cd9a4cb8d046d66dda549fca0916', path: new }
       - run: |
           XC=$(for A in /Applications/Xcode_[0-9]*.app; do (readlink "$A" || echo "$A") | grep -qi beta || echo "$A"; done | sort -V | tail -1)
           sudo xcode-select -s "$XC/Contents/Developer"
@@ -55,16 +55,14 @@ jobs:
             sleep 9; if [ "$S" = 1 ]; then sample "$PID" 8 1 -mayDie -file "/tmp/aenht-shots/sample-$N.txt" > /dev/null 2>&1 || true; sleep 14; else sleep 18; fi
             echo "== $N"; cat "/tmp/aenht-shots/self-$N.txt" || true
           }
-          for R in 1 2; do
-            S=0; edge base$R; edge nokeep$R --no-keep; edge norows$R --no-rows; edge noglass$R --no-glass; edge nohead$R --no-head; edge eager$R --eager; edge empty$R --no-rows --no-head
-          done
-          S=1; edge sbase; edge snokeep --no-keep
+          S=0; edge new1; edge new2
+          for K in 1 2; do run pass$K no --fixture-home; done
           shot() { N=$1; shift
             xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
             xcrun simctl launch "$SIM" "$ID" --reader-fixture --fixture-home "$@" > /dev/null
             sleep 8; xcrun simctl io "$SIM" screenshot "/tmp/aenht-shots/$N.png" > /dev/null 2>&1 || true
           }
-          for M in light dark; do xcrun simctl ui "$SIM" appearance $M; sleep 3; shot dock-new-$M --fixture-down; done
+          for M in light dark; do xcrun simctl ui "$SIM" appearance $M; sleep 3; shot top-new-$M; shot dock-new-$M --fixture-down; done
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: scroll, path: /tmp/aenht-shots, if-no-files-found: ignore }

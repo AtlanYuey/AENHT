@@ -63,8 +63,8 @@ struct GalleryList: View {
     var onTabOpened: (() async -> Void)? = nil
     /// Scrolling down hides the tab bar (Appearance › Hide Tab Bar When Scrolling).
     var hidesBars = true
-    /// How far the list is scrolled and where the first block ends (Home's header docking in the bar).
-    var onScroll: ((_ offset: CGFloat, _ firstBlockBottom: CGFloat) -> Void)? = nil
+    /// How far the list is scrolled and where the views over the cards end (Home's header docking in the bar).
+    var onScroll: ((_ offset: CGFloat, _ headerBottom: CGFloat) -> Void)? = nil
 
     @Environment(AppSettings.self) private var settings
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -185,7 +185,7 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
     private let bars = ScrollBarsHiding()
 
     override func loadView() {
-        let layout = ListLayout { [weak self] index, environment in
+        let layout = UICollectionViewCompositionalLayout { [weak self] index, environment in
             self?.section(at: index, environment: environment)
         }
         collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
@@ -254,7 +254,6 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         self.environment = environment
         onItemAppear = list.onItemAppear
         onScroll = list.onScroll
-        (collectionView.collectionViewLayout as? ListLayout)?.keepsHeader = list.onScroll != nil && !ProcessInfo.processInfo.arguments.contains("--no-keep")
         hidesBars = list.hidesBars
         appTab = list.tab
         tabTapEnabled = list.tabTapEnabled
@@ -728,10 +727,12 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
                         maxOffset: collectionView.contentSize.height + inset.top + inset.bottom - collectionView.bounds.height)
         }
         if let onScroll {
-            let firstBottom = collectionView.numberOfSections > 0 && collectionView.numberOfItems(inSection: 0) > 0
-                ? collectionView.layoutAttributesForItem(at: IndexPath(item: 0, section: 0))?.frame.maxY ?? .infinity
+            let cards = blocks.firstIndex { if case .cards = $0.content { true } else { false } } ?? blocks.count
+            let header = cards - 1
+            let bottom = header >= 0 && header < collectionView.numberOfSections && collectionView.numberOfItems(inSection: header) > 0
+                ? collectionView.layoutAttributesForItem(at: IndexPath(item: 0, section: header))?.frame.maxY ?? .infinity
                 : .infinity
-            onScroll(topOffset, firstBottom)
+            onScroll(topOffset, bottom)
         }
     }
 
@@ -783,21 +784,6 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
             self.savedOffset = nil
             self.scroll(to: back)
         }
-    }
-}
-
-/// Home's header, with its rows of covers, stays in the list once it has been
-/// scrolled away: back to it, its rows aren't laid out again in the middle of the scrolling.
-private final class ListLayout: UICollectionViewCompositionalLayout {
-    var keepsHeader = false
-
-    override func layoutAttributesForElements(in rect: CGRect) -> [UICollectionViewLayoutAttributes]? {
-        let found = super.layoutAttributesForElements(in: rect)
-        let first = IndexPath(item: 0, section: 0)
-        guard keepsHeader, let collectionView, collectionView.numberOfSections > 0, collectionView.numberOfItems(inSection: 0) > 0,
-              let found, !found.contains(where: { $0.representedElementCategory == .cell && $0.indexPath == first }),
-              let header = layoutAttributesForItem(at: first) else { return found }
-        return found + [header]
     }
 }
 

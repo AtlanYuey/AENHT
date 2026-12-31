@@ -431,7 +431,7 @@ final class ReaderGestureUITests: XCTestCase {
             app.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
                 .first { $0.frame.midY < 90 && screen.contains($0.frame) }
         }
-        for line in app.debugDescription.split(separator: "\n").prefix(90) { print("[home] top \(line)") }
+        for line in app.debugDescription.split(separator: "\n").prefix(45) { print("[home] top \(line)") }
         XCTAssertNil(bar("Search"), "the feed's buttons are still in its header")
         app.swipeUp()
         sleep(2)

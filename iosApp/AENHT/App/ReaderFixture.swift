@@ -234,8 +234,8 @@ final class SelfScroll: NSObject {
         let passed = min(link.timestamp - last, 0.5)
         edgeWorst = max(edgeWorst, passed * 1000)
         let y = scroll.contentOffset.y + (edgeUp ? -600 : 600) * min(passed, 0.034)
-        scroll.contentOffset.y = min(max(y, top + 425), top + 530)
-        if edgeUp ? y <= top + 425 : y >= top + 530 {
+        scroll.contentOffset.y = min(max(y, top + 300), top + 530)
+        if edgeUp ? y <= top + 300 : y >= top + 530 {
             if edgeUp { ups.append(edgeWorst) } else {
                 downs.append(edgeWorst)
                 kept.append((scroll as? UICollectionView)?.cellForItem(at: IndexPath(item: 0, section: 0)) != nil ? "1" : "0")
