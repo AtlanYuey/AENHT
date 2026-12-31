@@ -402,7 +402,9 @@ final class ReaderGestureUITests: XCTestCase {
         XCTAssertTrue(field.isHittable, "the search is back")
         XCTAssertEqual(field.value as? String, "glasses")
         XCTAssertEqual(app.keyboards.count, 0, "the keyboard stays away")
-        XCTAssertEqual(found(app), before, "the results are where they were")
+        // (The gallery that was opened reads out differently.)
+        let changed = Set(found(app)).symmetricDifference(before).compactMap { label in label.range(of: "number \\d+", options: .regularExpression).map { range in String(label[range]) } }
+        XCTAssertLessThanOrEqual(Set(changed).count, 1, "the results are where they were: \(changed)")
     }
 
     /// The results on screen and where.
@@ -412,6 +414,49 @@ final class ReaderGestureUITests: XCTestCase {
             .allElementsBoundByIndex.map { ($0.label, $0.frame) }
             .filter { screen.contains(CGPoint(x: $0.1.midX, y: $0.1.midY)) }
             .map { "\($0.0.prefix(20)) \(Int($0.1.midX.rounded())) \(Int($0.1.midY.rounded()))" }.sorted()
+    }
+
+    /// Home's bar: the random gallery at the top of the page; once the feed's header is under the bar, its buttons.
+    func testHomeBar() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reader-fixture", "--fixture-home"]
+        app.launch()
+        let random = app.buttons["Random Gallery"].firstMatch
+        XCTAssertTrue(random.waitForExistence(timeout: 30))
+        sleep(4)
+        save("home-top")
+        let screen = app.windows.firstMatch.frame
+        /// A button in the bar.
+        func bar(_ label: String) -> XCUIElement? {
+            app.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
+                .first { $0.frame.midY < 90 && screen.contains($0.frame) }
+        }
+        XCTAssertNil(bar("Search"), "the feed's buttons are still in its header")
+        app.swipeUp()
+        sleep(2)
+        save("home-docked")
+        XCTAssertNotNil(bar("Search"))
+        XCTAssertNotNil(bar("Sort"))
+        XCTAssertNil(bar("Random Gallery"))
+        for (label, choice) in [("Language", "Japanese"), ("Sort", "Popular: All Time")] {
+            bar(label)?.tap()
+            sleep(2)
+            save("home-menu-\(label)")
+            print("[home] \(label): \(app.buttons[choice].exists) \(app.buttons.allElementsBoundByIndex.map(\.label).suffix(12))")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+            sleep(2)
+        }
+        save("home-menus-closed")
+        bar("Search")?.tap()
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5), "the search opens")
+        app.buttons["Cancel"].firstMatch.tap()
+        sleep(2)
+        app.swipeDown()
+        app.swipeDown()
+        sleep(2)
+        save("home-top-again")
+        XCTAssertNotNil(bar("Random Gallery"))
+        XCTAssertNil(bar("Search"))
     }
 
     func testListScrolls() {

@@ -444,7 +444,7 @@ struct ReaderFixtureScene: View {
                     OpenedReaderFixture()
                 }
             }
-    .onAppear { SelfScroll.shared.start() }
+            .onAppear { SelfScroll.shared.start() }
         } else if ReaderFixture.home {
             RoutedNavigationStack { HomeView().galleryDestinations() }.onAppear { if ProcessInfo.processInfo.arguments.contains("--fixture-down") { SelfScroll.down() } }
         } else if ProcessInfo.processInfo.arguments.contains("--fixture-list") {
