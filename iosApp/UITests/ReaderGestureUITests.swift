@@ -295,4 +295,69 @@ final class ReaderGestureUITests: XCTestCase {
         leaveAndReturn(app)
         check("after another app again")
     }
+
+    private func save(_ name: String) {
+        try? FileManager.default.createDirectory(atPath: "/tmp/aenht-shots", withIntermediateDirectories: true)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/aenht-shots/\(name).png"))
+    }
+
+    /// Opened from the right column of the Me tab (Downloads), the reader takes the whole screen; closed, the columns are back.
+    func testReaderFromMe() {
+        let app = open(["--fixture-me", "--fixture-strip"])
+        save("me-open")
+        let values = metrics(app)
+        print("[me] open: \(app.staticTexts["reader-metrics"].label)")
+        XCTAssertEqual(values["left"] ?? -1, 0, accuracy: 1, "The Me page is still beside the reader")
+        XCTAssertEqual(values["right"] ?? -1, 0, accuracy: 1, "The reader doesn't reach the right side")
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.001, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
+        sleep(2)
+        save("me-closed")
+        let thumb = app.buttons["fixture-page-3"]
+        XCTAssertTrue(thumb.isHittable, "The reader didn't close")
+        XCTAssertGreaterThan(thumb.frame.minX, 300, "The Me page isn't beside the list again")
+    }
+
+    /// Pictures of an even gray made of dots, in both ways of reading (looked at afterwards).
+    func testScreentone() {
+        for (name, arguments) in [("strip", ["--fixture-strip"]), ("paged", ["--fixture-single"])] {
+            let app = open(["--fixture-tone"] + arguments)
+            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            sleep(2)
+            save("tone-\(name)-1")
+            if name == "strip" {
+                drag(app, from: CGVector(dx: 0.5, dy: 0.8), to: CGVector(dx: 0.5, dy: 0.303))
+                sleep(1)
+            } else {
+                app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+                sleep(2)
+            }
+            save("tone-\(name)-2")
+            print("[tone] \(name): \(app.staticTexts["reader-metrics"].label)")
+            app.terminate()
+        }
+    }
+
+    /// How long the main thread is busy while a long list scrolls.
+    func testListScrolls() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reader-fixture", "--fixture-list"]
+        app.launch()
+        XCTAssertTrue(app.buttons["busy-start"].waitForExistence(timeout: 30))
+        sleep(4)
+        let list = app.collectionViews.firstMatch
+        for round in 1...2 {
+            app.buttons["busy-start"].tap()
+            for _ in 0..<5 { list.swipeUp(velocity: .default) }
+            sleep(1)
+            app.buttons["busy-read"].tap()
+            print("[list] down \(round): \(app.staticTexts["reader-metrics"].label)")
+            app.buttons["busy-start"].tap()
+            for _ in 0..<3 { list.swipeDown(velocity: .default) }
+            sleep(1)
+            app.buttons["busy-read"].tap()
+            print("[list] up \(round): \(app.staticTexts["reader-metrics"].label)")
+        }
+        save("list")
+    }
 }

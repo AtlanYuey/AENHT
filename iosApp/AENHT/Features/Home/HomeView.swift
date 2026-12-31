@@ -22,9 +22,9 @@ struct HomeView: View {
     private var feed: GalleryFeed { settings.currentSite == .ehentai ? ehFeed : nhFeed }
     /// The search shows over the feed.
     @State private var searching = false
-    /// The feed's header (sort, language, search) has scrolled under the
-    /// navigation bar: its buttons show in the bar instead.
-    @State private var docked = false
+    /// Whether the feed's header is under the bar. Read by the bar's buttons
+    /// only: the page and its cells aren't drawn again when it changes.
+    @State private var dock = HomeDock()
 
     /// Wide (a tablet held sideways): the two pinned rows show side by side.
     @State private var wide = false
@@ -67,7 +67,7 @@ struct HomeView: View {
             onScroll: { offset, headerBottom in
                 // The bar's bottom edge, in the feed's coordinates, is past the header.
                 let under = offset > headerBottom - 4
-                if under != docked { withAnimation(.smooth(duration: 0.25)) { docked = under } }
+                if under != dock.docked { withAnimation(.smooth(duration: 0.25)) { dock.docked = under } }
             }
         )
         .onGeometryChange(for: Bool.self) { WideGalleryPage.fits($0.size) } action: { wide = $0 }
@@ -80,34 +80,8 @@ struct HomeView: View {
         // The title's menu switches the site: with one site on, there is no menu (and no arrow).
         .modifier(SiteTitleMenu(sites: settings.enabledSites, current: settings.currentSite) { settings.homeSite = $0 })
         .toolbar(searching ? .hidden : .automatic, for: .navigationBar)
-        .barToolbar {
-            if docked {
-                ToolbarItem(placement: .topBarLeading) {
-                    SortMenu(compact: true)
-                }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    LanguageMenu(compact: true)
-                    Button {
-                        startSearch()
-                    } label: {
-                        Label("Search", systemImage: "magnifyingglass")
-                    }
-                }
-            } else if settings.currentSite == .nhentai {
-                // nhentai's random gallery; the feed's language and search buttons
-                // take its place once they have scrolled up into the bar.
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: openRandom) {
-                        if randomRequest != nil {
-                            ProgressView().accessibilityLabel("Random Gallery")
-                        } else {
-                            Label("Random Gallery", systemImage: "dice")
-                        }
-                    }
-                    .disabled(randomRequest != nil)
-                }
-            }
-        }
+        .modifier(HomeBarButtons(dock: dock, showsRandom: settings.currentSite == .nhentai, loadingRandom: randomRequest != nil,
+                                 onSearch: startSearch, onRandom: openRandom))
         .overlay {
             if searching {
                 InlineSearch(isActive: $searching)
@@ -238,6 +212,50 @@ struct HomeView: View {
         case .ehMonth: return try await EhService.shared.list(Bridge.shared.toplist(period: 1), cursor: nil).items
         case .ehYear: return try await EhService.shared.list(Bridge.shared.toplist(period: 2), cursor: nil).items
         case .ehAll: return try await EhService.shared.list(Bridge.shared.toplist(period: 3), cursor: nil).items
+        }
+    }
+}
+
+/// The feed's header (sort, language, search) has scrolled under the
+/// navigation bar: its buttons show in the bar instead.
+@MainActor @Observable
+private final class HomeDock {
+    var docked = false
+}
+
+/// Home's bar buttons: the feed's own once its header is under the bar,
+/// nhentai's random gallery before.
+private struct HomeBarButtons: ViewModifier {
+    let dock: HomeDock
+    let showsRandom: Bool
+    let loadingRandom: Bool
+    let onSearch: () -> Void
+    let onRandom: () -> Void
+
+    func body(content: Content) -> some View {
+        content.barToolbar {
+            if dock.docked {
+                ToolbarItem(placement: .topBarLeading) {
+                    SortMenu(compact: true)
+                }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    LanguageMenu(compact: true)
+                    Button(action: onSearch) {
+                        Label("Search", systemImage: "magnifyingglass")
+                    }
+                }
+            } else if showsRandom {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: onRandom) {
+                        if loadingRandom {
+                            ProgressView().accessibilityLabel("Random Gallery")
+                        } else {
+                            Label("Random Gallery", systemImage: "dice")
+                        }
+                    }
+                    .disabled(loadingRandom)
+                }
+            }
         }
     }
 }

@@ -19,8 +19,8 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: minimal
-    MARKETING_VERSION: "0.2.7"
-    CURRENT_PROJECT_VERSION: "43"
+    MARKETING_VERSION: "0.2.8"
+    CURRENT_PROJECT_VERSION: "46"
     AENHT_PRERELEASE: ""
     ENABLE_USER_SCRIPT_SANDBOXING: NO
     DEAD_CODE_STRIPPING: YES
@@ -32,6 +32,7 @@ targets:
     sources:
       - path: AENHT/Features/Reader/ReaderScrollMotion.swift
       - path: AENHT/Features/Reader/ReaderScrollDriver.swift
+      - path: AENHT/Features/Reader/AutoReadPin.swift
       - path: Tests/ReaderScrollTests.swift
       - path: AENHT/Features/Reader/ReaderStripImages.swift
       - path: Tests/ReaderImagePreparationTests.swift

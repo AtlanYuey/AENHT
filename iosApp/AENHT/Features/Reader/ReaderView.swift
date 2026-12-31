@@ -334,7 +334,10 @@ struct ReaderView: View {
                 }
             })
             .onChange(of: chromeVisible) { scheduleHide() }
-            .onChange(of: chromeVisible, initial: true) { settleControls() }
+            .onChange(of: chromeVisible, initial: true) {
+                AppChrome.shared.readerControlsHidden = !chromeVisible
+                settleControls()
+            }
             .onChange(of: settings.autoReadPinned) { recordPin() }
             .onChange(of: settings.screenOn) { awake.touched() }
             .onChange(of: sliderEditing) { scheduleHide() }
@@ -342,6 +345,7 @@ struct ReaderView: View {
             .onChange(of: showAutoReadOptions) { scheduleHide() }
             .onChange(of: scenePhase) { old, phase in
                 if phase != .active { autoRead = false }
+                if phase == .active, panelSettled { recordPin() }
                 // Left right after a page was turned: it counts.
                 if old == .active, page != mark.saved { recordPage() }
             }
@@ -362,7 +366,7 @@ struct ReaderView: View {
     private var readerCanvas: some View {
         content
             // Back from the left edge only: a swipe in the middle is the reader's.
-            .background(EdgeOnlyBackSwipe().frame(width: 0, height: 0))
+            .background(EdgeOnlyBackSwipe(controlsHidden: !chromeVisible).frame(width: 0, height: 0))
             // The Apple Pencil's double-tap and squeeze (Controls › Apple Pencil).
             .background(PencilGestures(onDoubleTap: { pencil(settings.pencilDoubleTap) },
                                        onSqueeze: { pencil(settings.pencilSqueeze) }))
@@ -456,7 +460,7 @@ struct ReaderView: View {
                 }
             }
             .overlay { pinnedAutoRead }
-            .statusBarHidden(!chromeVisible)
+            .coordinateSpace(.named(AutoReadPin.space))
             .persistentSystemOverlays(chromeVisible ? .automatic : .hidden)
             .environment(\.colorScheme, .dark)
             .animation(.smooth(duration: 0.25), value: chromeVisible)
@@ -929,8 +933,8 @@ struct ReaderView: View {
                 autoReadButton(glass: !inBar)
             }
         }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-            touches.autoSlot = frame
+        .onGeometryChange(for: AutoReadPin.Slot.self) { AutoReadPin.Slot($0) } action: { slot in
+            touches.autoSlot = slot
             if panelSettled { recordPin() }
         }
     }
@@ -958,11 +962,9 @@ struct ReaderView: View {
     /// from the side it's nearer and from the bottom (so it stays in its
     /// corner when the screen turns). Taken once the controls are in place.
     private func recordPin() {
-        guard settings.autoReadPinned, chromeVisible, touches.autoSlot.width > 0, touches.canvasFrame.width > 0 else { return }
-        let canvas = touches.canvasFrame
-        let center = CGPoint(x: touches.autoSlot.midX - canvas.minX, y: touches.autoSlot.midY - canvas.minY)
-        let inset = CGPoint(x: ((center.x < canvas.width / 2 ? center.x : center.x - canvas.width) * 2).rounded() / 2,
-                            y: ((canvas.height - center.y) * 2).rounded() / 2)
+        // Not from the sizes the system lays the app out in while it's away.
+        guard scenePhase == .active, settings.autoReadPinned, chromeVisible,
+              let inset = AutoReadPin.inset(of: touches.autoSlot, onLeft: autoOnLeft) else { return }
         if pinnedInset != inset { pinnedInset = inset }
         if pinnedInBar != (placement == .inBar) { pinnedInBar = placement == .inBar }
         if pinnedAbove != (placement == .above) { pinnedAbove = placement == .above }
@@ -987,15 +989,12 @@ struct ReaderView: View {
     @ViewBuilder private var pinnedAutoRead: some View {
         if settings.autoReadButton, settings.autoReadPinned {
             GeometryReader { geometry in
-                let frame = geometry.frame(in: .global)
-                let canvas = touches.canvasFrame
-                let atPlace = chromeVisible && pinnedInset != nil && canvas.width > 0
+                let atPlace = chromeVisible && pinnedInset != nil
                 // The corner: as far in as the bubble beside the bar on an iPhone, as high as the bar's middle.
                 let corner = CGPoint(x: autoOnLeft ? 34 : geometry.size.width - 34, y: geometry.size.height - 35)
                 let place: CGPoint = {
                     guard atPlace, let inset = pinnedInset else { return corner }
-                    let x = inset.x >= 0 ? inset.x : canvas.width + inset.x
-                    return CGPoint(x: x - (frame.minX - canvas.minX), y: canvas.height - inset.y - (frame.minY - canvas.minY))
+                    return AutoReadPin.place(inset, in: geometry.size)
                 }()
                 autoReadButton(glass: false)
                     .background {
@@ -1007,7 +1006,8 @@ struct ReaderView: View {
                     // Above the bar, the pages held on the slider show where it is.
                     .opacity(sliderEditing && pinnedAbove && atPlace ? 0 : 1)
                     .position(place)
-                    .animation(.smooth(duration: 0.35), value: place)
+                    // Between its two places; the screen getting another size isn't a move.
+                    .animation(.smooth(duration: 0.35), value: AutoReadPin.Moves(inset: atPlace ? pinnedInset : nil, onLeft: autoOnLeft))
             }
         }
     }
@@ -1207,8 +1207,8 @@ struct PageMenuRequest: Identifiable, Equatable {
     var longPressed = false
     /// The reader, in the window.
     var canvasFrame: CGRect = .zero
-    /// Auto Read's place among the controls, in the window.
-    var autoSlot: CGRect = .zero
+    /// Auto Read's place among the controls.
+    var autoSlot = AutoReadPin.Slot()
 }
 
 struct GlassPanel: ViewModifier {
@@ -2399,6 +2399,14 @@ final class ZoomableImageView: UIScrollView, UIScrollViewDelegate {
     /// The size the page was fitted to (its zoom is 1 there).
     private var fittedSize: CGSize = .zero
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil, #available(iOS 26.0, *) else { return }
+        // No bars, no edge under them (EdgeOnlyBackSwipe has it follow the controls from here).
+        topEdgeEffect.isHidden = AppChrome.shared.readerControlsHidden
+        bottomEdgeEffect.isHidden = AppChrome.shared.readerControlsHidden
+    }
+
     private static let doubleTapInterval: CFTimeInterval = 0.28
     /// Enlarged: page turns and the back swipe wait until it is back to its size.
     var isEnlarged: Bool { zoomScale > 1.01 }
@@ -2651,6 +2659,10 @@ final class ZoomableImageView: UIScrollView, UIScrollViewDelegate {
     }
     #endif
 
+    /// An enlarged page as it was when the app went away: the system lays it
+    /// out in other sizes meanwhile, and it comes back as it was left.
+    private var leftZoom: (size: CGSize, zoom: CGFloat, offset: CGPoint)?
+
     override func layoutSubviews() {
         super.layoutSubviews()
         #if DEBUG
@@ -2665,6 +2677,10 @@ final class ZoomableImageView: UIScrollView, UIScrollViewDelegate {
             ReaderDebugMetrics.shared.note(String(format: "fit%.0fx%.0f", bounds.width, bounds.height))
             #endif
             // A new size (turned, the first layout): fitted again, a smaller size kept.
+            let away = window?.windowScene?.activationState == .background
+            if away, leftZoom == nil || leftZoom?.size == fittedSize {
+                leftZoom = zoomScale > 1.01 ? (fittedSize, zoomScale, contentOffset) : nil
+            }
             fittedSize = bounds.size
             let kept = min(zoomScale, 1)
             if zoomScale != 1 { zoomScale = 1 }
@@ -2673,6 +2689,14 @@ final class ZoomableImageView: UIScrollView, UIScrollViewDelegate {
             updateMinimum()
             if kept < 1 { zoomScale = max(kept, minimumZoomScale) }
             centerImage()
+            if let left = leftZoom {
+                if left.size == bounds.size {
+                    zoomScale = left.zoom
+                    centerImage()
+                    contentOffset = left.offset
+                }
+                if !away { leftZoom = nil }
+            }
         }
         spinner.center = CGPoint(x: bounds.midX, y: bounds.midY)
         retryButton.sizeToFit()
@@ -2959,10 +2983,22 @@ final class ZoomableImageView: UIScrollView, UIScrollViewDelegate {
 /// anywhere on the screen, and the drag that closes a screen opened with the
 /// zoom transition (the reader opens out of a page's thumbnail).
 private struct EdgeOnlyBackSwipe: UIViewControllerRepresentable {
+    /// The bars are hidden: nothing to fade the pages under.
+    let controlsHidden: Bool
+
     func makeUIViewController(context: Context) -> Controller { Controller() }
-    func updateUIViewController(_ controller: Controller, context: Context) {}
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.controlsHidden = controlsHidden
+    }
 
     final class Controller: UIViewController {
+        var controlsHidden = false {
+            didSet {
+                guard controlsHidden != oldValue, #available(iOS 26.0, *), let navigation = navigationController,
+                      let screen = readerScreen(navigation) else { return }
+                Self.softenEdges(in: screen.view, hidden: controlsHidden)
+            }
+        }
         private var blocked: [UIGestureRecognizer] = []
         private var gated: [UIGestureRecognizer] = []
         private let gate = ReaderCloseGate()
@@ -2971,6 +3007,7 @@ private struct EdgeOnlyBackSwipe: UIViewControllerRepresentable {
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
             shown = true
+            AppChrome.shared.readerShown = true
             arrange()
             // The zoom transition adds its gestures when it has finished,
             // possibly after this: looked for again a moment later.
@@ -2985,6 +3022,8 @@ private struct EdgeOnlyBackSwipe: UIViewControllerRepresentable {
         override func viewWillDisappear(_ animated: Bool) {
             super.viewWillDisappear(animated)
             shown = false
+            // The page under the reader comes back with the status bar in its place.
+            AppChrome.shared.readerShown = false
             // Leaving the reader (or starting to): the other screens have them again.
             for gesture in blocked { gesture.isEnabled = true }
             blocked = []
@@ -3009,7 +3048,7 @@ private struct EdgeOnlyBackSwipe: UIViewControllerRepresentable {
         private func arrange() {
             guard let navigation = navigationController, let screen = readerScreen(navigation) else { return }
             let root = screen.view!
-            if #available(iOS 26.0, *) { Self.softenEdges(in: root) }
+            if #available(iOS 26.0, *) { Self.softenEdges(in: root, hidden: controlsHidden) }
             if gate.view !== root {
                 gate.view?.removeGestureRecognizer(gate)
                 root.addGestureRecognizer(gate)
@@ -3051,14 +3090,21 @@ private struct EdgeOnlyBackSwipe: UIViewControllerRepresentable {
             }
         }
 
-        /// The top bar's edge over the reader: soft (fading, blurred), as on the app's other screens.
+        /// The top bar's edge over the reader: soft (fading, blurred), as on the app's other screens,
+        /// and gone with the bar.
         @available(iOS 26.0, *)
-        private static func softenEdges(in view: UIView) {
-            if let scroll = view as? UIScrollView, scroll.topEdgeEffect.style != .soft {
-                scroll.topEdgeEffect.style = .soft
-                scroll.bottomEdgeEffect.style = .soft
+        private static func softenEdges(in view: UIView, hidden: Bool) {
+            if let scroll = view as? UIScrollView {
+                if scroll.topEdgeEffect.style != .soft {
+                    scroll.topEdgeEffect.style = .soft
+                    scroll.bottomEdgeEffect.style = .soft
+                }
+                if scroll.topEdgeEffect.isHidden != hidden {
+                    scroll.topEdgeEffect.isHidden = hidden
+                    scroll.bottomEdgeEffect.isHidden = hidden
+                }
             }
-            for subview in view.subviews { softenEdges(in: subview) }
+            for subview in view.subviews { softenEdges(in: subview, hidden: hidden) }
         }
 
         private static func isSystemClose(_ gesture: UIGestureRecognizer, _ navigation: UINavigationController,

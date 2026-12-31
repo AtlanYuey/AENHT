@@ -155,6 +155,10 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         var choosing: ObjectIdentifier?
     }
 
+    /// Each view (the header with its rows, the footer) has cells of its own: scrolled
+    /// back to, it's there as it was, not built again in a cell that held a card.
+    private var viewCells: [String: UICollectionView.CellRegistration<UICollectionViewCell, String>] = [:]
+
     private let metrics = CardMetrics()
     private let bars = ScrollBarsHiding()
 
@@ -189,8 +193,8 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         let cell = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, indexPath, id in
             self?.configure(cell, id: id, at: indexPath)
         }
-        dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, id in
-            collectionView.dequeueConfiguredReusableCell(using: cell, for: indexPath, item: id)
+        dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { [weak self] collectionView, indexPath, id in
+            collectionView.dequeueConfiguredReusableCell(using: self?.viewCells[id] ?? cell, for: indexPath, item: id)
         }
     }
 
@@ -291,6 +295,11 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
                 snapshot.appendItems([id], toSection: block.id)
                 newViews[id] = view
                 changed.append(id)
+                if viewCells[id] == nil {
+                    viewCells[id] = UICollectionView.CellRegistration { [weak self] cell, indexPath, id in
+                        self?.configure(cell, id: id, at: indexPath)
+                    }
+                }
             case let .cards(cards):
                 var seen = Set<String>()
                 var ids: [String] = []

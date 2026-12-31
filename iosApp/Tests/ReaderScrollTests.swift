@@ -288,4 +288,90 @@ final class ReaderScrollTests: XCTestCase {
         driver.unregister(index: 1, view: rows[1])
         XCTAssertEqual(driver.knownRatios[1], 0.2)
     }
+
+    private func lay(_ scroll: UIScrollView, _ rows: [UIView], width: CGFloat, screenHeight: CGFloat) {
+        scroll.frame.size = CGSize(width: width, height: screenHeight)
+        scroll.contentSize = CGSize(width: width, height: width * 15)
+        for (index, row) in rows.enumerated() {
+            row.frame = CGRect(x: 0, y: CGFloat(index) * width * 5, width: width, height: width * 5)
+        }
+    }
+
+    func testThePlaceInThePageIsTheSameAfterOtherScreenSizes() async throws {
+        let (driver, scroll, rows) = fixture()
+        defer { driver.disconnect() }
+        var pages: [Int] = []
+        driver.onPage = { pages.append($0) }
+        scroll.setContentOffset(CGPoint(x: 0, y: 2700), animated: false)
+        driver.placed()
+        XCTAssertEqual(driver.place, ReaderScrollDriver.Place(page: 1, fraction: 0.35))
+        for (width, height, offset) in [(800, 400, 5400), (400, 800, 2700)] as [(CGFloat, CGFloat, CGFloat)] {
+            lay(scroll, rows, width: width, screenHeight: height)
+            // The strip shows something else until it's put back: nothing of that is kept.
+            scroll.setContentOffset(.zero, animated: false)
+            driver.viewportChanged(scroll.bounds.size)
+            driver.keepPlace(rowWidth: width) { _ in XCTFail("Its page is laid out") }
+            try await Task.sleep(for: .milliseconds(400))
+            XCTAssertEqual(scroll.contentOffset.y, offset, accuracy: 1)
+        }
+        XCTAssertEqual(pages, [1])
+    }
+
+    func testAPageNotLaidOutIsBroughtOnScreenFirst() async throws {
+        let (driver, scroll, rows) = fixture()
+        defer { driver.disconnect() }
+        scroll.setContentOffset(CGPoint(x: 0, y: 4600), animated: false)
+        driver.placed()
+        lay(scroll, rows, width: 800, screenHeight: 400)
+        driver.unregister(index: 2, view: rows[2])
+        var jumps: [Int] = []
+        driver.keepPlace(rowWidth: 800) { page in
+            jumps.append(page)
+            driver.register(index: page, view: rows[page])
+        }
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(jumps, [2])
+        XCTAssertEqual(scroll.contentOffset.y, 9200, accuracy: 1)
+    }
+
+    func testTheKeptAutoButtonStaysOnItsSide() throws {
+        let landscape = CGSize(width: 1194, height: 814)
+        let slot = AutoReadPin.Slot(center: CGPoint(x: 943, y: 780), reader: landscape)
+        let inset = try XCTUnwrap(AutoReadPin.inset(of: slot, onLeft: false))
+        XCTAssertEqual(AutoReadPin.place(inset, in: landscape), slot.center)
+        // The same corner on the screen held upright.
+        XCTAssertEqual(AutoReadPin.place(inset, in: CGSize(width: 834, height: 1174)), CGPoint(x: 583, y: 1140))
+        // A place from another screen size says nothing.
+        XCTAssertNil(AutoReadPin.inset(of: .init(center: CGPoint(x: 943, y: 780), reader: CGSize(width: 834, height: 1174)), onLeft: false))
+        XCTAssertNil(AutoReadPin.inset(of: .init(), onLeft: true))
+    }
+
+    func testSwipingToAnotherAppDoesNotMoveTheStrip() {
+        let (driver, scroll, _) = fixture()
+        defer { driver.disconnect() }
+        func move(to y: CGFloat) {
+            scroll.setContentOffset(CGPoint(x: 0, y: y), animated: false)
+            driver.reportPage()
+        }
+        // The system takes the swipe over.
+        move(to: 2700)
+        driver.drag(.began, startedAtEdge: false, fingers: 1)
+        move(to: 2780)
+        driver.drag(.cancelled, startedAtEdge: false, fingers: 0)
+        XCTAssertEqual(scroll.contentOffset.y, 2780)
+        driver.leaving()
+        XCTAssertEqual(scroll.contentOffset.y, 2700, accuracy: 1)
+        // A quick one, from the bottom edge.
+        driver.drag(.began, startedAtEdge: true, fingers: 1)
+        move(to: 3100)
+        driver.drag(.ended, startedAtEdge: true, fingers: 0)
+        driver.leaving()
+        XCTAssertEqual(scroll.contentOffset.y, 2700, accuracy: 1)
+        // Read on, then left: where it was read to.
+        driver.drag(.began, startedAtEdge: false, fingers: 1)
+        move(to: 3300)
+        driver.drag(.ended, startedAtEdge: false, fingers: 0)
+        driver.leaving()
+        XCTAssertEqual(scroll.contentOffset.y, 3300, accuracy: 1)
+    }
 }
