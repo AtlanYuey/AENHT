@@ -83,6 +83,10 @@ enum ReaderFixture {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
+        let varied = ProcessInfo.processInfo.arguments.contains("--fixture-titles")
+        let titles = ["Short", "中文标题测试：这是一个比较长的标题，会占用两行甚至更多的位置来显示", "日本語の長いタイトルのテスト、二行以上になるはずです。もっと長く、もっと長く",
+                      "A very long English title with many words that cannot fit into only two lines of one narrow card", "短标题",
+                      "한국어 제목 테스트 두 줄 이상이 되어야 합니다 조금 더 길게"]
         return (0..<240).map { index in
             let size = CGSize(width: 350, height: 440 + (index * 37) % 120)
             let url = folder.appendingPathComponent("cover-\(index).jpg")
@@ -95,7 +99,7 @@ enum ReaderFixture {
                 }
                 try? image.jpegData(compressionQuality: 0.8)?.write(to: url, options: .atomic)
             }
-            var item = GalleryItem(id: 900_000 + index, mediaID: "", title: "Gallery number \(index) with a title that takes about two lines",
+            var item = GalleryItem(id: 900_000 + index, mediaID: "", title: varied ? titles[index % titles.count] : "Gallery number \(index) with a title that takes about two lines",
                                    thumbnail: nil, thumbnailWidth: Int(size.width), thumbnailHeight: Int(size.height), numPages: 24)
             item.site = .ehentai
             item.token = "t\(index)"
@@ -103,10 +107,7 @@ enum ReaderFixture {
             item.rating = Double(index % 50) / 10
             item.ehTags = (0..<8).map { "female:tag \((index + $0 * 3) % 30)" }
             item.ehLanguage = "chinese"
-            if ProcessInfo.processInfo.arguments.contains("--fixture-titles") {
-                item.title = ["Short", "中文标题测试：这是一个比较长的标题，会占用两行甚至更多的位置来显示", "日本語の長いタイトルのテスト、二行以上になるはずです。もっと長く、もっと長く",
-                              "A very long English title with many words that cannot fit into only two lines of one narrow card", "短标题",
-                              "한국어 제목 테스트 두 줄 이상이 되어야 합니다 조금 더 길게"][index % 6]
+            if varied {
                 if index % 4 == 1 { item.ehLanguage = nil }
                 item.category = CategoryInfo.of(["Doujinshi", "Manga", "Artist CG", "Non-H"][index % 4])
             }
