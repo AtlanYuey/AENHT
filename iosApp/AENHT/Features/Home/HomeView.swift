@@ -284,7 +284,7 @@ private struct HomeBarButtons: ViewModifier {
                 HStack(spacing: 0) {
                     LanguageMenu(compact: true)
                     Button(action: onSearch) {
-                        Label("Search", systemImage: "magnifyingglass").modifier(BarIcon(pair: .leading))
+                        Label("Search", systemImage: "magnifyingglass").offset(y: -0.5).modifier(BarIcon(pair: .leading))
                     }
                 }
             }
@@ -326,8 +326,10 @@ private struct BarPart<Content: View>: View {
                 .modifier(BarGlass())
                 .opacity(shown ? 1 : 0)
                 .animation(.smooth(duration: 0.25), value: shown)
+                .accessibilityHidden(!shown)
                 .environment(settings)
         }
+        .accessibilityHidden(!shown)
     }
 }
 
