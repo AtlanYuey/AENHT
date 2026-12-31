@@ -219,4 +219,59 @@ final class ReaderGestureUITests: XCTestCase {
             }
         }
     }
+
+    /// The controls hidden: no status bar, nothing over the top of the page, and the page where it was.
+    private func checkTop(_ arguments: [String], name: String) {
+        let app = open(["--fixture-tabs"] + arguments)
+        let middle = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        func look(_ when: String) -> (values: [String: Double], shade: Double) {
+            let values = metrics(app)
+            let shot = XCUIScreen.main.screenshot()
+            try? FileManager.default.createDirectory(atPath: "/tmp/aenht-shots", withIntermediateDirectories: true)
+            try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/aenht-shots/\(name)-\(when).png"))
+            // The page is one color there: how far its very top is from the part under it.
+            let size = shot.image.size
+            let edge = color(shot.image, CGPoint(x: size.width * 0.3, y: 4))
+            let page = color(shot.image, CGPoint(x: size.width * 0.3, y: 66))
+            let shade = zip(edge, page).map { abs($0 - $1) }.max() ?? 1
+            print("[top] \(name) \(when): bar=\(values["bar"] ?? -1) edges=\(values["edges"] ?? -1) y=\(values["y"] ?? -1) shade=\(shade) \(edge) \(page) \(size)")
+            return (values, shade)
+        }
+        let shown = look("shown")
+        XCTAssertEqual(shown.values["bar"], 1, "\(name): the status bar isn't there with the controls")
+        middle.tap()
+        sleep(2)
+        let hidden = look("hidden")
+        XCTAssertEqual(hidden.values["bar"], 0, "\(name): the status bar stays")
+        XCTAssertLessThan(hidden.shade, 0.04, "\(name): the top of the page is covered")
+        XCTAssertEqual(hidden.values["y"] ?? 0, shown.values["y"] ?? 0, accuracy: 1, "\(name): the page moved")
+        middle.tap()
+        sleep(2)
+        XCTAssertEqual(look("again").values["bar"], 1, "\(name): the status bar doesn't come back with the controls")
+        middle.tap()
+        sleep(2)
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.001, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
+        sleep(2)
+        XCTAssertTrue(app.buttons["fixture-page-3"].isHittable, "\(name): the reader didn't close")
+        XCTAssertEqual(look("closed").values["bar"], 1, "\(name): the status bar doesn't come back after the reader")
+    }
+
+    private func color(_ image: UIImage, _ point: CGPoint) -> [Double] {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        pixel.withUnsafeMutableBytes { bytes in
+            guard let context = CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return }
+            UIGraphicsPushContext(context)
+            context.translateBy(x: 0, y: 1)
+            context.scaleBy(x: 1, y: -1)
+            image.draw(at: CGPoint(x: -point.x, y: -point.y))
+            UIGraphicsPopContext()
+        }
+        return pixel.prefix(3).map { Double($0) / 255 }
+    }
+
+    func testTopPaged() { checkTop([], name: "paged") }
+    func testTopStrip() { checkTop(["--fixture-strip"], name: "strip") }
 }
