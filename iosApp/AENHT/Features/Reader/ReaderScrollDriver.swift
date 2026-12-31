@@ -287,7 +287,8 @@ final class ReaderScrollDriver: NSObject {
     private func ready(_ index: Int, rect: CGRect) -> Bool {
         guard case .ready(let size) = images[index] else { return false }
         let expected = rect.width * size.height / size.width
-        return abs(rect.height - expected) <= max(1, expected * 0.001)
+        // A row keeps the listed shape when that's about right (PixelFit.rowRatio).
+        return abs(rect.height - expected) <= max(1, expected * 0.02)
     }
 
     /// Exposed internally for deterministic UIKit tests. Positions come from UIKit on every frame.

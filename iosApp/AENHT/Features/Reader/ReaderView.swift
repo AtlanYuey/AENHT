@@ -277,7 +277,10 @@ struct ReaderView: View {
                 AppChrome.shared.readersOpen += 1
                 ReaderGestureLock.mode = settings.readMode
             }
-            .onDisappear { AppChrome.shared.readersOpen = max(0, AppChrome.shared.readersOpen - 1) }
+            .onDisappear {
+                AppChrome.shared.readersOpen = max(0, AppChrome.shared.readersOpen - 1)
+                if AppChrome.shared.readersOpen == 0 { AppChrome.shared.readerCovers = false }
+            }
             .onAppear {
                 awake.touched()
                 ReaderProgress.shared.set(page, gallery: source.item.transitionKey)
@@ -622,6 +625,7 @@ struct ReaderView: View {
         }
         ImagePipeline.shared.cache.removeAll(caches: [.memory])
         SuperResolver.shared.forgetEnlarged()
+        PixelFitter.shared.forget()
         Diagnostics.shared.log(category: "reader", message: "Reload Page \(index + 1)")
         reloads[index, default: 0] += 1
     }
@@ -1796,11 +1800,13 @@ struct PagedReader: UIViewControllerRepresentable {
             guard parent.isActive else { imagePreparation.stop(); return }
             let options = parent.imageOptions
             let upcoming = parent.units.dropFirst(index + 1).prefix(ReaderImagePreparation.turns)
+            let size = pageViewController?.viewControllers?.first?.view.bounds.size
             let items = upcoming.flatMap { unit in
                 unit.compactMap { page -> ReaderImagePreparation.Item? in
                     guard let url = page.url else { return nil }
                     return .init(request: AutoCropProcessor.request(url, crop: options.crop, priority: .low),
-                                 enhancement: options.enhancement(for: url, pagesPerTurn: unit.count))
+                                 enhancement: options.enhancement(for: url, pagesPerTurn: unit.count),
+                                 fit: unit.count == 1 ? size.map { options.fit(for: [url], in: $0) } : nil)
                 }
             }
             imagePreparation.prepare(items)
@@ -2575,6 +2581,7 @@ final class ZoomableImageView: UIScrollView, UIScrollViewDelegate {
         loadTask?.cancel()
         slowTask?.cancel()
         enhanceTask?.cancel()
+        fitTask?.cancel()
         pendingTap?.cancel()
     }
 
@@ -2608,6 +2615,33 @@ final class ZoomableImageView: UIScrollView, UIScrollViewDelegate {
         }
     }
 
+    // MARK: The picture in the pixels it shows in
+
+    /// The page with all its pixels (shown enlarged), and in just those it shows in at its fitted size.
+    private var whole: UIImage?
+    private var exact: UIImage?
+    private var fitTask: Task<Void, Never>?
+
+    private func fitPicture() {
+        fitTask?.cancel()
+        fitTask = nil
+        guard let whole, let options, bounds.width > 1, bounds.height > 1 else { return }
+        let fit = options.fit(for: urls, in: bounds.size)
+        exact = PixelFitter.shared.cached(whole, fit)
+        guard exact == nil else { return }
+        fitTask = Task { [weak self] in
+            guard let image = await PixelFitter.shared.make(whole, fit), !Task.isCancelled,
+                  let self, self.whole === whole else { return }
+            exact = image
+            placePicture()
+        }
+    }
+
+    private func placePicture() {
+        guard whole != nil, let wanted = zoomScale > 1.01 ? whole : exact ?? whole, imageView.image !== wanted else { return }
+        imageView.image = wanted
+    }
+
     private func show(_ images: [UIImage], options: ReaderImageOptions, animated: Bool) {
         guard let first = images.first else { return }
         let identifiers = images.map(ObjectIdentifier.init)
@@ -2622,12 +2656,16 @@ final class ZoomableImageView: UIScrollView, UIScrollViewDelegate {
             image = first
         }
         spinner.stopAnimating()
+        whole = image
+        exact = nil
+        fitPicture()
+        let shown = exact ?? image
         if animated {
             UIView.transition(with: imageView, duration: 0.2, options: [.transitionCrossDissolve, .allowUserInteraction]) {
-                self.imageView.image = image
+                self.imageView.image = shown
             }
         } else {
-            imageView.image = image
+            imageView.image = shown
         }
         updateMinimum()
         if zoomScale < minimumZoomScale { setZoomScale(minimumZoomScale, animated: false) }
@@ -2686,6 +2724,8 @@ final class ZoomableImageView: UIScrollView, UIScrollViewDelegate {
             if zoomScale != 1 { zoomScale = 1 }
             imageView.frame = CGRect(origin: .zero, size: bounds.size)
             contentSize = bounds.size
+            fitPicture()
+            placePicture()
             updateMinimum()
             if kept < 1 { zoomScale = max(kept, minimumZoomScale) }
             centerImage()
@@ -2800,6 +2840,9 @@ final class ZoomableImageView: UIScrollView, UIScrollViewDelegate {
         renderedImages = []
         renderedViewport = nil
         imageView.image = nil
+        whole = nil
+        exact = nil
+        fitTask?.cancel()
         resetZoom()
         hideFailure()
         let requests = urls.map { AutoCropProcessor.request($0, crop: options.crop) }
@@ -2896,6 +2939,7 @@ final class ZoomableImageView: UIScrollView, UIScrollViewDelegate {
 
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
         centerImage()
+        placePicture()
         report()
         #if DEBUG
         ReaderDebugMetrics.shared.record(self)
@@ -3004,9 +3048,20 @@ private struct EdgeOnlyBackSwipe: UIViewControllerRepresentable {
         private let gate = ReaderCloseGate()
         private var shown = false
 
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            cover(true)
+        }
+
+        private func cover(_ covers: Bool) {
+            guard AppChrome.shared.readerCovers != covers else { return }
+            withAnimation(.smooth(duration: 0.35)) { AppChrome.shared.readerCovers = covers }
+        }
+
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
             shown = true
+            cover(true)
             AppChrome.shared.readerShown = true
             arrange()
             // The zoom transition adds its gestures when it has finished,
@@ -3024,6 +3079,7 @@ private struct EdgeOnlyBackSwipe: UIViewControllerRepresentable {
             shown = false
             // The page under the reader comes back with the status bar in its place.
             AppChrome.shared.readerShown = false
+            cover(false)
             // Leaving the reader (or starting to): the other screens have them again.
             for gesture in blocked { gesture.isEnabled = true }
             blocked = []

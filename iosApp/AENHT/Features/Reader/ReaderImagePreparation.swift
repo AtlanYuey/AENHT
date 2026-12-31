@@ -25,6 +25,21 @@ struct ReaderImageOptions: Equatable {
     }
 }
 
+extension ReaderImageOptions {
+    /// The pixels the page (or the two pages side by side) at [urls] shows in, in a view of [size] points.
+    func fit(for urls: [URL], in size: CGSize) -> PixelFit {
+        PixelFit(key: urls.map(\.absoluteString).joined(separator: "+") + (crop ? "|crop" : ""),
+                 width: Int((size.width * displayScale).rounded()), height: Int((size.height * displayScale).rounded()))
+    }
+
+    /// The pixels of a row of the strip, [width] points wide.
+    func stripFit(for page: ReaderPage, width: CGFloat) -> PixelFit? {
+        guard let url = page.url, width > 1 else { return nil }
+        return PixelFit(key: url.absoluteString + "|strip", width: Int((width * displayScale).rounded()), height: nil,
+                        listedRatio: page.aspectRatio)
+    }
+}
+
 struct ReaderImageEnhancement: Equatable {
     let key: String
     let target: CGSize
@@ -65,6 +80,7 @@ final class ReaderImagePreparation {
     struct Item {
         let request: ImageRequest
         let enhancement: ReaderImageEnhancement?
+        var fit: PixelFit?
     }
 
     private let pipeline: ImagePipeline
@@ -76,14 +92,15 @@ final class ReaderImagePreparation {
     init(pipeline: ImagePipeline = .shared) {
         self.pipeline = pipeline
         prefetcher = ImagePrefetcher(pipeline: pipeline, destination: .memoryCache, maxConcurrentRequestCount: 1)
-        prefetcher.didComplete = { [weak self] in self?.prepareEnhancements() }
+        prefetcher.didComplete = { [weak self] in self?.prepareDisplay() }
     }
 
     func prepare(_ items: [Item]) {
         var seen: Set<ImageCacheKey> = []
         let next = items.filter { seen.insert(pipeline.cache.makeImageCacheKey(for: $0.request)).inserted }
         let nextKeys = next.map { pipeline.cache.makeImageCacheKey(for: $0.request) }
-        guard nextKeys != keys || next.map(\.enhancement) != upcoming.map(\.enhancement) else { return }
+        guard nextKeys != keys || next.map(\.enhancement) != upcoming.map(\.enhancement)
+            || next.map(\.fit) != upcoming.map(\.fit) else { return }
         enhancementTask?.cancel()
         let stale = zip(keys, upcoming).filter { !seen.contains($0.0) }.map { $0.1.request }
         prefetcher.stopPrefetching(with: stale)
@@ -100,16 +117,23 @@ final class ReaderImagePreparation {
         keys = []
     }
 
-    private func prepareEnhancements() {
+    private func prepareDisplay() {
         enhancementTask?.cancel()
         let items = upcoming
         let pipeline = pipeline
         enhancementTask = Task(priority: .utility) {
+            // Every page in the pixels it shows in (quick) before the enhancements.
+            for item in items {
+                guard !Task.isCancelled else { return }
+                guard let fit = item.fit, let original = pipeline.cache[item.request], !original.isPreview else { continue }
+                _ = await PixelFitter.shared.make(original.image, fit, ahead: true)
+            }
             for item in items {
                 guard !Task.isCancelled else { return }
                 guard let enhancement = item.enhancement,
-                      let original = pipeline.cache[item.request], !original.isPreview else { continue }
-                _ = await enhancement.enhance(original.image, ahead: true)
+                      let original = pipeline.cache[item.request], !original.isPreview,
+                      let enhanced = await enhancement.enhance(original.image, ahead: true) else { continue }
+                if let fit = item.fit { _ = await PixelFitter.shared.make(enhanced, fit, ahead: true) }
             }
         }
     }
