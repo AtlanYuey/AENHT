@@ -97,8 +97,8 @@ jobs:
       - name: Reader gestures (iPad)
         if: startsWith(github.ref, 'refs/heads/claude/')
         continue-on-error: true
-        # Only a log for diagnosis (about 17 minutes): it never holds up the build.
-        timeout-minutes: 25
+        # Only a log for diagnosis (about 25 minutes): it never holds up the build.
+        timeout-minutes: 40
         working-directory: iosApp
         run: |
           set -o pipefail
@@ -108,7 +108,7 @@ jobs:
             -parallel-testing-enabled NO \
             -clonedSourcePackagesDirPath build/SourcePackages -derivedDataPath build/ReaderGestures \
             -resultBundlePath build/ReaderGestures.xcresult CODE_SIGNING_ALLOWED=NO \
-            test 2>&1 | tee reader-gestures.log | grep -E "^\[|error:|Test Case|TEST (SUCCEEDED|FAILED)|XCTAssert" | head -120
+            test 2>&1 | tee reader-gestures.log | grep --line-buffered -E "^\[|error:|Test Case|TEST (SUCCEEDED|FAILED)|XCTAssert"
 
       - name: Build
         working-directory: iosApp
