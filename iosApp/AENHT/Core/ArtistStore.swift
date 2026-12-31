@@ -2,24 +2,26 @@ import Foundation
 import Observation
 import Shared
 
-/// The favorite artists and groups, newest first.
+/// The favorite artists, groups and tags, newest first.
 @MainActor
 @Observable
 final class ArtistStore {
     static let shared = ArtistStore()
 
     @ObservationIgnored private lazy var repository = FavoriteArtists(db: IosDatabase.shared.shared)
-    private(set) var artists: [FavoriteArtist] = []
+    private var all: [FavoriteArtist] = []
+    var artists: [FavoriteArtist] { all.filter(\.isArtist) }
+    var tags: [FavoriteArtist] { all.filter { !$0.isArtist } }
 
     private init() { Task { await reload() } }
 
     /// Reads them again (after a sync).
     func reload() async {
-        if let all = try? await repository.all() { artists = all }
+        if let stored = try? await repository.all() { all = stored }
     }
 
-    /// [key] is "artist:name" or "group:name".
-    func contains(_ key: String) -> Bool { artists.contains { $0.key == key } }
+    /// [key] is "artist:name", "group:name", or a tag ("female:name"…).
+    func contains(_ key: String) -> Bool { all.contains { $0.key == key } }
 
     func toggle(_ key: String, site: SiteKind) {
         let remove = contains(key)
@@ -29,8 +31,8 @@ final class ArtistStore {
         }
     }
 
-    /// The key of a tag, nil when it's neither an artist nor a group.
+    /// The key of a gallery's tag, nil for a language or a category.
     static func key(_ namespace: String, _ name: String) -> String? {
-        namespace == "artist" || namespace == "group" ? "\(namespace):\(name.lowercased())" : nil
+        FavoriteArtists.companion.key(namespace: namespace, name: name)
     }
 }

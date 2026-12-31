@@ -62,6 +62,9 @@ abstract class Screen {
     /** Hides the tab bar while this screen is on top (the reader). */
     open val hidesTabBar: Boolean get() = false
 
+    /** Opened from a part of a page, it shows over all of it (the reader). */
+    open val fillsWindow: Boolean get() = false
+
     /**
      * Where this screen zooms out of and back into (window coordinates),
      * instead of sliding: the reader and the thumbnail of its page.
@@ -116,7 +119,11 @@ class SharedCover(
  * in, or gone), and so does the tab's view going away (another tab chosen),
  * which stops the animation. A stack that isn't shown changes at once.
  */
-class Navigator(root: Screen) {
+class Navigator(
+    root: Screen,
+    /** The stack this one is a part of the screen of (the right half of the Me page): the reader opens in it, over all of it. */
+    private val whole: Navigator? = null,
+) {
     val stack = mutableStateListOf(root)
 
     /** How far the top screen is shown (0 = off to the right, 1 = in place). */
@@ -184,6 +191,7 @@ class Navigator(root: Screen) {
     }
 
     fun push(screen: Screen) {
+        if (whole != null && screen.fillsWindow) return whole.push(screen)
         finishNow()
         BarsState.show()
         stack.add(screen)

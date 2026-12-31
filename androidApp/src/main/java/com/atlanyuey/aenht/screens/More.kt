@@ -153,22 +153,25 @@ class MoreScreen : Screen() {
     /** Wide (Tablet Layout › Me): the right half's own pages, of the entry chosen on the left. */
     private var pane by androidx.compose.runtime.mutableStateOf<com.atlanyuey.aenht.ui.components.Navigator?>(null)
     private var chosen by androidx.compose.runtime.mutableStateOf("overview")
+    /** The tab's own stack. */
+    private var whole: com.atlanyuey.aenht.ui.components.Navigator? = null
 
     private fun show(key: String, screen: Screen) {
         pane?.stack?.forEach { it.onRemoved() }
         chosen = key
-        pane = com.atlanyuey.aenht.ui.components.Navigator(screen)
+        pane = com.atlanyuey.aenht.ui.components.Navigator(screen, whole)
     }
 
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.current
+        whole = navigator
         val configuration = androidx.compose.ui.platform.LocalConfiguration.current
         // A tablet held sideways: Tablet Layout is offered.
         val tabletLandscape = configuration.smallestScreenWidthDp >= 600 && configuration.screenWidthDp > configuration.screenHeightDp
         val wide = AppSettings.tabletMe && com.atlanyuey.aenht.ui.components.isWidePage()
         if (wide) {
-            val current = pane ?: com.atlanyuey.aenht.ui.components.Navigator(OverviewScreen { key, screen -> show(key, screen) })
+            val current = pane ?: com.atlanyuey.aenht.ui.components.Navigator(OverviewScreen { key, screen -> show(key, screen) }, navigator)
                 .also { pane = it }
             androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
                 Box(Modifier.width(400.dp).fillMaxHeight()) {

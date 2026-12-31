@@ -502,7 +502,7 @@ struct EhGalleryView: View {
                     TagRow(items: Bridge.shared.tags(detail: detail, namespace: namespace).map { tag in
                         let name = tagStore.displayName(tag.name, type: namespace)
                         return TagRowItem(id: tag.full, name: name, route: EhSearchRoute(query: tag.query, title: name), copy: tag.full,
-                                           artist: ArtistStore.key(namespace, tag.name), site: .ehentai)
+                                           favorite: ArtistStore.key(namespace, tag.name), site: .ehentai)
                     })
                 }
             }
@@ -616,6 +616,7 @@ struct EhGalleryView: View {
 enum EhNamespace {
     static func title(_ namespace: String) -> String {
         switch namespace {
+        case "tag": String(localized: "Tags")
         case "language": String(localized: "Languages")
         case "parody": String(localized: "Parodies")
         case "character": String(localized: "Characters")
@@ -775,7 +776,7 @@ struct EhListView: View {
         SearchResults(query: route.query, site: $site)
             .navigationTitle(route.title)
             .navigationBarTitleDisplayMode(.inline)
-            .artistHeart(query: route.query, site: site)
+            .favoriteHeart(query: route.query, site: site)
     }
 }
 

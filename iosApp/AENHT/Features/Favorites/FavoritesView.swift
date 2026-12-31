@@ -283,7 +283,8 @@ struct FavoritesView: View {
                 Button("E-Hentai Folders Shown in All", systemImage: "folder") { pickFolders = true }
             }
             Divider()
-            Button("Favorite Artists", systemImage: "person") { openArtists?() }
+            Button("Favorite Artists", systemImage: "person") { openArtists?(false) }
+            Button("Favorite Tags", systemImage: "tag") { openArtists?(true) }
     }
 
     private var subtitle: String {

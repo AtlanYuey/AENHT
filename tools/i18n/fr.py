@@ -710,7 +710,6 @@ T = [
     "Touchez le cœur dans la liste des galeries d’un artiste, ou maintenez le doigt sur un artiste ou un groupe sur la page d’une galerie.",
     "Artiste",
     "Groupe",
-    "Historique, progression et artistes favoris",
     "Si rien ne se passe en touchant Ouvrir, signez à nouveau l’app avec l’identifiant de bundle du certificat, ou utilisez la synchronisation WebDAV.",
     "Ne plus utiliser ce dossier ? Les fichiers qu’il contient sont conservés.",
     "Les comptes ne sont synchronisés que si le dossier a un mot de passe : connexions E-Hentai et clés API nhentai. Les autres connexions nhentai ne le sont pas. La déconnexion ne concerne que cet appareil.",
@@ -718,4 +717,10 @@ T = [
     "Échec de la synchronisation. Voir Profil › Dossier de synchronisation.",
     "La progression de l’autre appareil n’est pas encore arrivée.",
     "Afficher l’état de synchronisation à l’ouverture",
+    "Tags favoris",
+    "Ajouter aux tags favoris",
+    "Retirer des tags favoris",
+    "Aucun tag favori",
+    "Touchez le cœur dans la liste des galeries d’un tag, ou maintenez le doigt sur un tag sur la page d’une galerie.",
+    "Historique, progression, artistes et tags favoris",
 ]

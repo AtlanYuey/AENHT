@@ -115,8 +115,9 @@ data class FavoriteRecord(
 )
 
 /**
- * An artist or group the user favorited, one for both sites: [key] is
- * "artist:name" or "group:name"; [site] is where it was added.
+ * An artist, a group or a tag the user favorited, one for both sites:
+ * [key] is "artist:name", "group:name", or the tag with its kind
+ * ("tag:name", "female:name", "parody:name"…); [site] is where it was added.
  */
 @Serializable
 @Entity(tableName = "favorite_artists")
@@ -126,12 +127,19 @@ data class FavoriteArtist(
     /** Epoch milliseconds. */
     val addedAt: Long,
 ) {
-    /** "artist" or "group". */
+    /** "artist", "group", or a tag's kind. */
     val namespace: String get() = key.substringBefore(':')
     val name: String get() = key.substringAfter(':')
 
-    /** The search for this artist's galleries on [site]. */
-    fun query(site: Site): String = if (site == Site.EHENTAI) EhTag(namespace, name).query else "$namespace:\"$name\""
+    /** An artist or a group (Favorite Artists); false: a tag (Favorite Tags). */
+    val isArtist: Boolean get() = namespace == "artist" || namespace == "group"
+
+    /** The search for its galleries on [site]: nhentai has one kind of general tags, E-Hentai several. */
+    fun query(site: Site): String = when {
+        site == Site.EHENTAI -> EhTag(if (namespace == "tag") "" else namespace, name).query
+        isArtist || namespace == "parody" || namespace == "character" -> "$namespace:\"$name\""
+        else -> "tag:\"$name\""
+    }
 }
 
 @Dao

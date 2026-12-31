@@ -32,7 +32,7 @@ struct FolderSyncSettingsView: View {
 
             if service.isConfigured {
                 Section {
-                    Toggle("Reading History, Progress and Favorite Artists", isOn: $service.history)
+                    Toggle("Reading History, Progress, Favorite Artists and Tags", isOn: $service.history)
                     Toggle("Settings", isOn: $service.settings)
                     if service.hasPassword { Toggle("Accounts", isOn: $service.accounts) }
                 } header: {

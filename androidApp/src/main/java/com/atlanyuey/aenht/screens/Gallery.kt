@@ -627,7 +627,7 @@ class GalleryScreen(private val galleryId: Int, private val preview: GalleryItem
                         style = Type.subheadline.copy(fontWeight = FontWeight.SemiBold),
                         color = AppTheme.colors.secondaryLabel,
                     )
-                    TagRow(d.tags(group).map { it to TagStore.displayName(it.name, it.type) }, count = { it.count }, artist = { com.atlanyuey.aenht.core.ArtistStore.key(it.type, it.name) }) { tag ->
+                    TagRow(d.tags(group).map { it to TagStore.displayName(it.name, it.type) }, count = { it.count }, favorite = { com.atlanyuey.aenht.core.ArtistStore.key(it.type, it.name) }) { tag ->
                         navigator.push(SearchResultsScreen(tag.query, tag.name))
                     }
                 }
@@ -971,8 +971,8 @@ internal fun CommentComposer(draft: String, onDraft: (String) -> Unit, posting: 
 @Composable
 internal fun <T> TagRow(
     tags: List<Pair<T, String>>, count: (T) -> Int? = { null },
-    /** An artist's or group's key, to favorite it with a long press. */
-    artist: (T) -> String? = { null }, site: com.atlanyuey.aenht.shared.site.Site = com.atlanyuey.aenht.shared.site.Site.NHENTAI,
+    /** The key to favorite it with, by a long press. */
+    favorite: (T) -> String? = { null }, site: com.atlanyuey.aenht.shared.site.Site = com.atlanyuey.aenht.shared.site.Site.NHENTAI,
     onTag: (T) -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -985,7 +985,7 @@ internal fun <T> TagRow(
     val fade = 18.dp
     val buttonSpace = margin + buttonSize + 8.dp
     val chips: @Composable () -> Unit = {
-        tags.forEach { (tag, name) -> TagChip(name, count(tag), artist(tag), site) { onTag(tag) } }
+        tags.forEach { (tag, name) -> TagChip(name, count(tag), favorite(tag), site) { onTag(tag) } }
     }
     BoxWithConstraints(Modifier.fillMaxWidth().animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))) {
         val overflows = tagsWidth > 0 && with(density) { tagsWidth.toDp() } + margin * 2 > maxWidth + 0.5.dp
@@ -1103,6 +1103,7 @@ internal fun GalleryInfoDivider() {
 /** The names of E-Hentai's tag namespaces, in the app's language. */
 @Composable
 internal fun ehNamespaceTitle(namespace: String): String = when (namespace) {
+    "tag" -> tr("Tags")
     "language" -> tr("Languages")
     "parody" -> tr("Parodies")
     "character" -> tr("Characters")

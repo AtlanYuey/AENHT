@@ -99,8 +99,8 @@ struct GalleryDestinations: ViewModifier {
                     .pageTint()
                     .environment(\.galleryNamespace, namespace)
             }
-            .navigationDestination(for: ArtistsRoute.self) { _ in
-                ArtistsView()
+            .navigationDestination(for: ArtistsRoute.self) { route in
+                ArtistsView(tags: route.tags)
                     .pageTint()
                     .environment(\.galleryNamespace, namespace)
             }

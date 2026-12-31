@@ -710,7 +710,6 @@ T = [
     "Chạm vào trái tim trong danh sách tác phẩm của tác giả, hoặc nhấn giữ tác giả hay nhóm trên trang tác phẩm.",
     "Tác giả",
     "Nhóm",
-    "Lịch sử, tiến độ và tác giả yêu thích",
     "Nếu chạm Mở mà không có phản hồi, hãy ký lại ứng dụng bằng Bundle ID của chứng chỉ, hoặc dùng đồng bộ WebDAV.",
     "Ngừng dùng thư mục này? Các tệp trong đó vẫn được giữ lại.",
     "Tài khoản chỉ được đồng bộ khi thư mục có mật khẩu: đăng nhập E-Hentai và khóa API nhentai. Các kiểu đăng nhập nhentai khác thì không. Đăng xuất chỉ ảnh hưởng đến thiết bị này.",
@@ -718,4 +717,10 @@ T = [
     "Đồng bộ thất bại. Xem Tôi › Thư mục đồng bộ.",
     "Tiến độ của thiết bị kia chưa tới.",
     "Hiện trạng thái đồng bộ khi mở",
+    "Thẻ yêu thích",
+    "Thêm vào thẻ yêu thích",
+    "Xóa khỏi thẻ yêu thích",
+    "Chưa có thẻ yêu thích",
+    "Chạm vào trái tim trong danh sách tác phẩm của thẻ, hoặc nhấn giữ thẻ trên trang tác phẩm.",
+    "Lịch sử đọc, tiến độ, tác giả và thẻ yêu thích",
 ]

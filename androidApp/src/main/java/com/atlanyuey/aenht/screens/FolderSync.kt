@@ -39,7 +39,7 @@ class FolderSyncScreen : Screen() {
                 section("Sync Content", footer = {
                     FooterText(tr("Accounts are synced only when the folder has a password: E-Hentai logins and nhentai API keys. Other nhentai logins aren't. Logging out only affects this device."))
                 }) {
-                    ToggleRow(tr("Reading History, Progress and Favorite Artists"), service.history, { service.changeHistory(it) })
+                    ToggleRow(tr("Reading History, Progress, Favorite Artists and Tags"), service.history, { service.changeHistory(it) })
                     ToggleRow(tr("Settings"), service.settings, { service.changeSettings(it) }, last = !service.hasPassword)
                     if (service.hasPassword) ToggleRow(tr("Accounts"), service.accounts, { service.changeAccounts(it) }, last = true)
                 }

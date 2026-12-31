@@ -710,7 +710,6 @@
 "Tap the heart in an artist's list of galleries, or touch and hold an artist or group on a gallery's page." = "Ketuk ikon hati di daftar galeri artis, atau tekan lama artis atau grup di halaman galeri.";
 "Artist" = "Artis";
 "Group" = "Grup";
-"Reading History, Progress and Favorite Artists" = "Riwayat, Progres, dan Artis Favorit";
 "If nothing happens when you tap Open, sign the app again with the certificate's bundle ID, or use WebDAV Sync instead." = "Jika tidak terjadi apa-apa saat mengetuk Buka, tanda tangani ulang aplikasi dengan Bundle ID sertifikat, atau gunakan Sinkronisasi WebDAV.";
 "Stop using this folder? The files in it stay." = "Berhenti menggunakan folder ini? File di dalamnya tetap ada.";
 "Accounts are synced only when the folder has a password: E-Hentai logins and nhentai API keys. Other nhentai logins aren't. Logging out only affects this device." = "Akun hanya disinkronkan jika folder memiliki kata sandi: login E-Hentai dan kunci API nhentai. Login nhentai lainnya tidak. Keluar hanya memengaruhi perangkat ini.";
@@ -718,3 +717,9 @@
 "Sync failed. See Me › Sync Folder." = "Sinkronisasi gagal. Lihat Saya › Folder Sinkronisasi.";
 "The other device's progress hasn't arrived yet." = "Progres dari perangkat lain belum tiba.";
 "Show Sync Status When Opening" = "Tampilkan Status Sinkronisasi Saat Dibuka";
+"Favorite Tags" = "Tag Favorit";
+"Add to Favorite Tags" = "Tambahkan ke Tag Favorit";
+"Remove from Favorite Tags" = "Hapus dari Tag Favorit";
+"No Favorite Tags" = "Belum Ada Tag Favorit";
+"Tap the heart in a tag's list of galleries, or touch and hold a tag on a gallery's page." = "Ketuk ikon hati di daftar galeri tag, atau tekan lama tag di halaman galeri.";
+"Reading History, Progress, Favorite Artists and Tags" = "Riwayat Baca, Progres, Artis dan Tag Favorit";

@@ -710,7 +710,6 @@ T = [
     "Toque no coração na lista de galerias de um artista ou mantenha pressionado um artista ou grupo na página de uma galeria.",
     "Artista",
     "Grupo",
-    "Histórico, progresso e artistas favoritos",
     "Se nada acontecer ao tocar em Abrir, assine o app novamente com o ID do pacote do certificado ou use a sincronização WebDAV.",
     "Parar de usar esta pasta? Os arquivos nela são mantidos.",
     "As contas só são sincronizadas quando a pasta tem senha: logins do E-Hentai e chaves de API do nhentai. Outros logins do nhentai não. Sair da conta afeta apenas este dispositivo.",
@@ -718,4 +717,10 @@ T = [
     "Falha na sincronização. Veja Perfil › Pasta de sincronização.",
     "O progresso do outro dispositivo ainda não chegou.",
     "Mostrar status da sincronização ao abrir",
+    "Tags favoritas",
+    "Adicionar às tags favoritas",
+    "Remover das tags favoritas",
+    "Nenhuma tag favorita",
+    "Toque no coração na lista de galerias de uma tag ou mantenha pressionada uma tag na página de uma galeria.",
+    "Histórico, progresso, artistas e tags favoritos",
 ]

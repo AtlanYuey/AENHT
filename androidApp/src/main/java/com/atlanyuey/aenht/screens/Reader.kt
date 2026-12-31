@@ -75,6 +75,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -117,6 +118,8 @@ import com.atlanyuey.aenht.core.AppSettings
 import com.atlanyuey.aenht.core.HistoryStore
 import com.atlanyuey.aenht.core.L10n
 import com.atlanyuey.aenht.core.ReadMode
+import com.atlanyuey.aenht.core.PixelFit
+import com.atlanyuey.aenht.core.PixelFitter
 import com.atlanyuey.aenht.core.SrMode
 import com.atlanyuey.aenht.core.SrModel
 import com.atlanyuey.aenht.core.SrModels
@@ -271,6 +274,7 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
     override fun zoomTarget() = com.atlanyuey.aenht.ui.components.ReaderThumbs.rect(source.thumbsKey, page)
 
     override val hidesTabBar: Boolean get() = true
+    override val fillsWindow: Boolean get() = true
 
     private var page by mutableIntStateOf(start.coerceIn(0, maxOf(0, source.pages.size - 1)))
     private var chromeVisible by mutableStateOf(true)
@@ -911,7 +915,7 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                             if (pageLoads[item.index] != PageLoad.Ready) return false
                             val ratio = pageRatios[item.index] ?: return false
                             val expected = (stripWidth / ratio).coerceAtMost(50_000f * density)
-                            return abs(item.size - expected) <= maxOf(2f, expected * 0.001f)
+                            return abs(item.size - expected) <= maxOf(2f, expected * 0.02f)
                         }
                         val failed = approaching.firstOrNull { pageLoads[it.index] == PageLoad.Failed }
                         if (failed != null) {
@@ -1317,8 +1321,12 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                                 },
                             )
                         }
-                        if (sharp != null && !failed) androidx.compose.foundation.Image(
-                            sharp.asImageBitmap(), null, Modifier.fillMaxSize(), alignment = align, contentScale = ContentScale.Fit,
+                        val exact = exactPage(context, p, options, 2, sharp, attempt, shown)
+                        // Enlarged: with all its pixels.
+                        val enlarged by remember(zoomState) { derivedStateOf { zoomState.userZoom > 1.01f } }
+                        val drawn = exact.takeIf { !enlarged } ?: sharp
+                        if (drawn != null && !failed) androidx.compose.foundation.Image(
+                            drawn.asImageBitmap(), null, Modifier.fillMaxSize(), alignment = align, contentScale = ContentScale.Fit,
                         )
                         if (failed) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { PageRetry(p) }
                         else if (!shown) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { SlowPageReload(p) }
@@ -1372,6 +1380,12 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                     contentScale = ContentScale.Fit,
                     onDoubleClick = doubleTap,
                 )
+            }
+            // At its size: its picture in just the pixels it shows in, over the one that zooms.
+            val exact = exactPage(context, index, options, 1, sharp, attempt, imageState.isImageDisplayed && !failed)
+            val fittedNow by remember(zoomState) { derivedStateOf { zoomState.contentTransformation.isSpecified && abs(zoomState.userZoom - 1f) < 0.001f } }
+            if (exact != null && fittedNow && imageState.isImageDisplayed && !failed) {
+                androidx.compose.foundation.Image(exact.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
             }
             when {
                 failed -> PageRetry(index) { failed = false }
@@ -1524,7 +1538,8 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
             // Never narrower than reads (300 dp, and 60 % of the default).
             val minScale = minOf(1f, maxOf(0.6f, with(density) { 300.dp.toPx() } / base))
             val scale = stripScale.coerceIn(minScale, ContinuousMaxScale)
-            val stripPx = base * scale
+            // In whole pixels, on both sides of it too.
+            val stripPx = PixelFit.centered(base * scale, maxOf(viewportWidth.roundToInt(), (base * scale).roundToInt())).toFloat()
             stripWidth = stripPx
             stripSlack = maxOf(0f, (stripPx - viewportWidth) / 2f)
             val width = with(density) { stripPx.toDp() }
@@ -1558,7 +1573,7 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                     var decodedRatio by remember(readerPage.index) { mutableStateOf(pageRatios[readerPage.index]) }
                     val knownRatio = (readerPage.url as? com.atlanyuey.aenht.core.EhPageRef)
                         ?.let { com.atlanyuey.aenht.core.EhPages.ratios["${it.gid}-${it.page}"] }
-                    val ratio = (decodedRatio ?: knownRatio ?: readerPage.aspectRatio).takeIf { it.isFinite() && it > 0 } ?: 0.7f
+                    val ratio = PixelFit.rowRatio(readerPage.aspectRatio, decodedRatio ?: knownRatio)
                     val request = remember(readerPage.index, attempt, options) { options.request(context, readerPage.url, 1).build() }
                     val sharp = enhancedPage(context, readerPage.index, options, 1, active && readerPage.index == page, attempt)
                     DisposableEffect(readerPage.index) {
@@ -1568,8 +1583,8 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                     Box(
                         Modifier
                             .requiredWidth(width)
-                            .height((width.value / ratio).coerceAtMost(50_000f).dp)
-                            .graphicsLayer { translationX = stripShift.coerceIn(-stripSlack, stripSlack) },
+                            .height(with(density) { minOf(PixelFit.rowHeight(stripPx.roundToInt(), ratio).toDp(), 50_000.dp) })
+                            .graphicsLayer { translationX = stripShift.coerceIn(-stripSlack, stripSlack).roundToInt().toFloat() },
                         contentAlignment = Alignment.Center,
                     ) {
                         // Until the page shows: its thumbnail (from memory) at the page's size.
@@ -1580,7 +1595,7 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                             coil3.compose.AsyncImage(
                                 model = request,
                                 contentDescription = null,
-                                contentScale = ContentScale.Fit,
+                                contentScale = ContentScale.FillBounds,
                                 modifier = Modifier.fillMaxSize(),
                                 onState = {
                                     state = it
@@ -1600,8 +1615,11 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                                 },
                             )
                         }
-                        if (sharp != null) androidx.compose.foundation.Image(sharp.asImageBitmap(), null,
-                            Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                        val exact = exactPage(context, readerPage.index, options, 1, sharp, attempt,
+                            state is coil3.compose.AsyncImagePainter.State.Success)
+                        (exact ?: sharp)?.let {
+                            androidx.compose.foundation.Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+                        }
                         when (state) {
                             is coil3.compose.AsyncImagePainter.State.Error -> PageRetry(readerPage.index)
                             is coil3.compose.AsyncImagePainter.State.Success -> {}
@@ -1625,6 +1643,11 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
         preparedSizes.keys.retainAll(keep.map { PreparedPage(it.index, options, it.pagesPerTurn) }.toSet())
         val loader = SingletonImageLoader.get(context)
         val decoded = mutableListOf<Pair<ReaderPageInTurn, Bitmap>>()
+        // The page before the strip too: going back, it has its size before it shows.
+        if (options.continuous) list.firstVisibleItemIndex.minus(1).takeIf { it >= 0 && it !in pageRatios }?.let { before ->
+            val image = (loader.execute(options.request(context, source.pages[before].url ?: return@let, 1).build()) as? SuccessResult)?.image
+            if (image != null && image.width > 0 && image.height > 0) pageRatios[before] = image.width.toFloat() / image.height
+        }
         val canEnhance = options.mode != SrMode.Off && SuperResolution.available
         // Decode all upcoming originals before running the more expensive inference.
         for (entry in next) {
@@ -1639,13 +1662,41 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                 preparedSizes[PreparedPage(entry.index, options, entry.pagesPerTurn)] = IntSize(image.width, image.height)
                 decoded += entry to image.bitmap
             }
+            // In the pixels it shows in, before it shows.
+            val fit = pixelFit(entry.index, options, entry.pagesPerTurn, sharp = false)
+            if (fit != null && PixelFitter.cached(fit) == null) {
+                options.wholePage(context, data, entry.pagesPerTurn)?.let { PixelFitter.make(it, fit) }
+            }
         }
         for ((entry, original) in decoded) {
             val data = source.pages[entry.index].url ?: continue
             val target = options.target(entry.pagesPerTurn)
-            SuperResolution.enhance(context, original, options.enhancementKey(data),
-                target.width, target.height, options.mode, options.model)
+            val enhanced = SuperResolution.enhance(context, original, options.enhancementKey(data),
+                target.width, target.height, options.mode, options.model) ?: continue
+            pixelFit(entry.index, options, entry.pagesPerTurn, sharp = true)?.let { PixelFitter.make(enhanced, it) }
         }
+    }
+
+    /** The pixels page [index] shows in ([sharp]: enhanced; a reloaded page is another one). */
+    private fun pixelFit(index: Int, options: ReaderImageOptions, pagesPerTurn: Int, sharp: Boolean): PixelFit? {
+        val page = source.pages[index]
+        val data = page.url ?: return null
+        val fit = options.fit(data, pagesPerTurn, stripWidth.roundToInt(), page.aspectRatio)
+        return fit.copy(key = fit.key + (if (sharp) "|sharp" else "") + "|" + (pageRetries[index] ?: 0))
+    }
+
+    /** Page [index] in just the pixels it shows in, once it's [shown]; null until it's made, or when it's best as it is. */
+    @Composable
+    private fun exactPage(context: android.content.Context, index: Int, options: ReaderImageOptions, pagesPerTurn: Int,
+                          sharp: Bitmap?, attempt: Int, shown: Boolean): Bitmap? {
+        val fit = pixelFit(index, options, pagesPerTurn, sharp != null) ?: return null
+        var made by remember(fit, attempt) { mutableStateOf(PixelFitter.cached(fit)) }
+        LaunchedEffect(fit, attempt, shown) {
+            if (!shown || made != null) return@LaunchedEffect
+            val whole = sharp ?: options.wholePage(context, source.pages[index].url ?: return@LaunchedEffect, pagesPerTurn)
+            if (whole != null) made = PixelFitter.make(whole, fit)
+        }
+        return made
     }
 
     @Composable

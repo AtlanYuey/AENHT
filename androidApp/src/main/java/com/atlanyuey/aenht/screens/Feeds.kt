@@ -924,6 +924,7 @@ class FavoritesScreen : Screen(), TabRoot {
         val menuTitle = tr("Favorites")
         val allLabel = tr("All")
         val artistsLabel = tr("Favorite Artists")
+        val tagsLabel = tr("Favorite Tags")
         val navigator = LocalNavigator.current
         val allFolders = tr("All Folders")
         val shownFolders = tr("E-Hentai Folders Shown in All")
@@ -955,7 +956,7 @@ class FavoritesScreen : Screen(), TabRoot {
                     } else {
                         emptyList()
                     }
-                    overlays.menu(anchor.bounds, listOf(siteItems, folderItems, allItems, listOf(MenuItem(artistsLabel, Icons.Person) { navigator.push(ArtistsScreen()) })).filter { it.isNotEmpty() }, menuTitle)
+                    overlays.menu(anchor.bounds, listOf(siteItems, folderItems, allItems, listOf(MenuItem(artistsLabel, Icons.Person) { navigator.push(ArtistsScreen()) }, MenuItem(tagsLabel, Icons.Tag) { navigator.push(ArtistsScreen(tags = true)) })).filter { it.isNotEmpty() }, menuTitle)
                 },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1640,15 +1641,15 @@ class SearchResults(
 /** Results of a tag / artist search, pushed from a gallery. */
 class SearchResultsScreen(private val query: String, private val title: String?, site: Site = Site.NHENTAI) : Screen() {
     private val results = SearchResults(query, scope, site)
-    /** The artist or group these are the galleries of. */
-    private val artist = QueryConverter.artistKey(query)
+    /** The artist, group or tag these are the galleries of. */
+    private val favorite = QueryConverter.favoriteKey(query)
 
     @Composable
     override fun Content() {
         ScreenScaffold(
             title = title ?: query,
             trailing = {
-                artist?.let { ArtistHeart(it, results.site) }
+                favorite?.let { FavoriteHeart(it, results.site) }
                 FeedMenus(AppSettings.searchLanguage, AppSettings.searchSort, { AppSettings.searchLanguage = it }, { AppSettings.searchSort = it })
             },
         ) { padding -> results.Content(padding) }
