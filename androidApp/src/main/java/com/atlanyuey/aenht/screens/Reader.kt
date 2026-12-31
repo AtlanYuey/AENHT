@@ -1690,9 +1690,12 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
     private fun exactPage(context: android.content.Context, index: Int, options: ReaderImageOptions, pagesPerTurn: Int,
                           sharp: Bitmap?, attempt: Int, shown: Boolean): Bitmap? {
         val fit = pixelFit(index, options, pagesPerTurn, sharp != null) ?: return null
+        val openedWidth = remember(index, attempt) { fit.width }
         var made by remember(fit, attempt) { mutableStateOf(PixelFitter.cached(fit)) }
         LaunchedEffect(fit, attempt, shown) {
             if (!shown || made != null) return@LaunchedEffect
+            // The strip pinched to another width: once it stays there.
+            if (fit.width != openedWidth) delay(150)
             val whole = sharp ?: options.wholePage(context, source.pages[index].url ?: return@LaunchedEffect, pagesPerTurn)
             if (whole != null) made = PixelFitter.make(whole, fit)
         }
