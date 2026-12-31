@@ -58,7 +58,7 @@ struct HomeView: View {
         GalleryList(
             blocks: [
                 // The pinned rows and the feed's header (its bottom is where the header docks in the bar).
-                .keptView("header") { header },
+                ProcessInfo.processInfo.arguments.contains("--unkept") ? .view("header") { header } : .keptView("header") { header },
                 .cards("feed", feed.items),
                 .view("footer") {
                     VStack(spacing: 0) {
