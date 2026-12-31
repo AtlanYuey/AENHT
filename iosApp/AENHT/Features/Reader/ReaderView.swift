@@ -334,7 +334,10 @@ struct ReaderView: View {
                 }
             })
             .onChange(of: chromeVisible) { scheduleHide() }
-            .onChange(of: chromeVisible, initial: true) { settleControls() }
+            .onChange(of: chromeVisible, initial: true) {
+                AppChrome.shared.readerControlsHidden = !chromeVisible
+                settleControls()
+            }
             .onChange(of: settings.autoReadPinned) { recordPin() }
             .onChange(of: settings.screenOn) { awake.touched() }
             .onChange(of: sliderEditing) { scheduleHide() }
@@ -363,7 +366,7 @@ struct ReaderView: View {
     private var readerCanvas: some View {
         content
             // Back from the left edge only: a swipe in the middle is the reader's.
-            .background(EdgeOnlyBackSwipe().frame(width: 0, height: 0))
+            .background(EdgeOnlyBackSwipe(controlsHidden: !chromeVisible).frame(width: 0, height: 0))
             // The Apple Pencil's double-tap and squeeze (Controls › Apple Pencil).
             .background(PencilGestures(onDoubleTap: { pencil(settings.pencilDoubleTap) },
                                        onSqueeze: { pencil(settings.pencilSqueeze) }))
@@ -458,7 +461,6 @@ struct ReaderView: View {
             }
             .overlay { pinnedAutoRead }
             .coordinateSpace(.named(AutoReadPin.space))
-            .statusBarHidden(!chromeVisible)
             .persistentSystemOverlays(chromeVisible ? .automatic : .hidden)
             .environment(\.colorScheme, .dark)
             .animation(.smooth(duration: 0.25), value: chromeVisible)
@@ -2397,6 +2399,14 @@ final class ZoomableImageView: UIScrollView, UIScrollViewDelegate {
     /// The size the page was fitted to (its zoom is 1 there).
     private var fittedSize: CGSize = .zero
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil, #available(iOS 26.0, *) else { return }
+        // No bars, no edge under them (EdgeOnlyBackSwipe has it follow the controls from here).
+        topEdgeEffect.isHidden = AppChrome.shared.readerControlsHidden
+        bottomEdgeEffect.isHidden = AppChrome.shared.readerControlsHidden
+    }
+
     private static let doubleTapInterval: CFTimeInterval = 0.28
     /// Enlarged: page turns and the back swipe wait until it is back to its size.
     var isEnlarged: Bool { zoomScale > 1.01 }
@@ -2973,10 +2983,22 @@ final class ZoomableImageView: UIScrollView, UIScrollViewDelegate {
 /// anywhere on the screen, and the drag that closes a screen opened with the
 /// zoom transition (the reader opens out of a page's thumbnail).
 private struct EdgeOnlyBackSwipe: UIViewControllerRepresentable {
+    /// The bars are hidden: nothing to fade the pages under.
+    let controlsHidden: Bool
+
     func makeUIViewController(context: Context) -> Controller { Controller() }
-    func updateUIViewController(_ controller: Controller, context: Context) {}
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.controlsHidden = controlsHidden
+    }
 
     final class Controller: UIViewController {
+        var controlsHidden = false {
+            didSet {
+                guard controlsHidden != oldValue, #available(iOS 26.0, *), let navigation = navigationController,
+                      let screen = readerScreen(navigation) else { return }
+                Self.softenEdges(in: screen.view, hidden: controlsHidden)
+            }
+        }
         private var blocked: [UIGestureRecognizer] = []
         private var gated: [UIGestureRecognizer] = []
         private let gate = ReaderCloseGate()
@@ -2985,6 +3007,7 @@ private struct EdgeOnlyBackSwipe: UIViewControllerRepresentable {
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
             shown = true
+            AppChrome.shared.readerShown = true
             arrange()
             // The zoom transition adds its gestures when it has finished,
             // possibly after this: looked for again a moment later.
@@ -2999,6 +3022,8 @@ private struct EdgeOnlyBackSwipe: UIViewControllerRepresentable {
         override func viewWillDisappear(_ animated: Bool) {
             super.viewWillDisappear(animated)
             shown = false
+            // The page under the reader comes back with the status bar in its place.
+            AppChrome.shared.readerShown = false
             // Leaving the reader (or starting to): the other screens have them again.
             for gesture in blocked { gesture.isEnabled = true }
             blocked = []
@@ -3023,7 +3048,7 @@ private struct EdgeOnlyBackSwipe: UIViewControllerRepresentable {
         private func arrange() {
             guard let navigation = navigationController, let screen = readerScreen(navigation) else { return }
             let root = screen.view!
-            if #available(iOS 26.0, *) { Self.softenEdges(in: root) }
+            if #available(iOS 26.0, *) { Self.softenEdges(in: root, hidden: controlsHidden) }
             if gate.view !== root {
                 gate.view?.removeGestureRecognizer(gate)
                 root.addGestureRecognizer(gate)
@@ -3065,14 +3090,21 @@ private struct EdgeOnlyBackSwipe: UIViewControllerRepresentable {
             }
         }
 
-        /// The top bar's edge over the reader: soft (fading, blurred), as on the app's other screens.
+        /// The top bar's edge over the reader: soft (fading, blurred), as on the app's other screens,
+        /// and gone with the bar.
         @available(iOS 26.0, *)
-        private static func softenEdges(in view: UIView) {
-            if let scroll = view as? UIScrollView, scroll.topEdgeEffect.style != .soft {
-                scroll.topEdgeEffect.style = .soft
-                scroll.bottomEdgeEffect.style = .soft
+        private static func softenEdges(in view: UIView, hidden: Bool) {
+            if let scroll = view as? UIScrollView {
+                if scroll.topEdgeEffect.style != .soft {
+                    scroll.topEdgeEffect.style = .soft
+                    scroll.bottomEdgeEffect.style = .soft
+                }
+                if scroll.topEdgeEffect.isHidden != hidden {
+                    scroll.topEdgeEffect.isHidden = hidden
+                    scroll.bottomEdgeEffect.isHidden = hidden
+                }
             }
-            for subview in view.subviews { softenEdges(in: subview) }
+            for subview in view.subviews { softenEdges(in: subview, hidden: hidden) }
         }
 
         private static func isSystemClose(_ gesture: UIGestureRecognizer, _ navigation: UINavigationController,

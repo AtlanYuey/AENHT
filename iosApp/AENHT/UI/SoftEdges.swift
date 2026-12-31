@@ -35,11 +35,13 @@ extension View {
 /// soft scroll edge (iOS 26), like every other list in the app, for this
 /// pane too (it scrolls on its own beside another one).
 private struct PaneScrollEdges: ViewModifier {
+    let hidden: Bool
+
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
             content
                 .scrollEdgeEffectStyle(.soft, for: .all)
-                .scrollEdgeEffectHidden(false, for: .all)
+                .scrollEdgeEffectHidden(hidden, for: .all)
         } else {
             content
         }
@@ -48,5 +50,6 @@ private struct PaneScrollEdges: ViewModifier {
 
 extension View {
     /// The top and bottom of a scrolling pane blur and fade out under the bars.
-    func paneScrollEdges() -> some View { modifier(PaneScrollEdges()) }
+    /// ([hidden]: there are no bars now).
+    func paneScrollEdges(hidden: Bool = false) -> some View { modifier(PaneScrollEdges(hidden: hidden)) }
 }

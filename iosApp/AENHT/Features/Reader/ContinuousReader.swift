@@ -94,7 +94,7 @@ struct ContinuousReader: View {
             }
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .paneScrollEdges()
+            .paneScrollEdges(hidden: AppChrome.shared.readerControlsHidden)
             .onScrollGeometryChange(for: CGRect.self) {
                 CGRect(origin: $0.contentOffset, size: $0.containerSize)
             } action: { _, new in

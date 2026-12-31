@@ -61,9 +61,27 @@ final class ReaderDebugMetrics {
     private var metrics = "none"
     private var events: [String] = []
     private weak var label: UILabel?
+    private var timer: Timer?
+
+    /// Whether the status bar shows, and how many of the pages' scroll views fade under it.
+    private var top: String {
+        guard let window = label?.window else { return "" }
+        var edges = 0
+        func look(_ view: UIView) {
+            if #available(iOS 26.0, *), let scroll = view as? UIScrollView, scroll.bounds.height > window.bounds.height / 2,
+               !scroll.topEdgeEffect.isHidden { edges += 1 }
+            view.subviews.forEach(look)
+        }
+        look(window)
+        return " bar=\(window.windowScene?.statusBarManager?.isStatusBarHidden == true ? 0 : 1) edges=\(edges)"
+    }
 
     private func show() {
-        let text = metrics + " | " + events.joined(separator: ",")
+        if timer == nil {
+            timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+                MainActor.assumeIsolated { ReaderDebugMetrics.shared.show() }
+            }
+        }
         if label == nil, let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
             .flatMap(\.windows).first(where: \.isKeyWindow) {
             let new = UILabel(frame: CGRect(x: 8, y: window.bounds.height - 40, width: window.bounds.width - 16, height: 30))
@@ -77,6 +95,7 @@ final class ReaderDebugMetrics {
             label = new
         }
         label?.superview?.bringSubviewToFront(label!)
+        let text = metrics + top + " | " + events.joined(separator: ",")
         label?.text = text
         label?.accessibilityLabel = text
     }
@@ -119,6 +138,20 @@ struct ReaderFixtureScene: View {
     @Namespace private var namespace
 
     var body: some View {
+        if ProcessInfo.processInfo.arguments.contains("--fixture-tabs") {
+            // As in the app: the tabs' navigation stacks on top of each other, one showing.
+            ZStack {
+                reader.zIndex(1)
+                ForEach(0..<3, id: \.self) { _ in
+                    NavigationStack { Color.gray.navigationTitle("Tab") }.opacity(0).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+        } else {
+            reader
+        }
+    }
+
+    private var reader: some View {
         NavigationStack {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(100)), count: 4)) {

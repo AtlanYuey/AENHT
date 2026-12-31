@@ -46,6 +46,8 @@ struct AENHTApp: App {
                 .tint(settings.accent.color)
                 .preferredColorScheme(settings.theme.colorScheme)
                 .modifier(SoftScrollEdges())
+                // For the whole window: the tabs' navigation stacks each have their own say otherwise.
+                .statusBarHidden(AppChrome.shared.hidesStatusBar)
                 .task { await session.reload() }
                 .task { await tagStore.prepare() }
         }

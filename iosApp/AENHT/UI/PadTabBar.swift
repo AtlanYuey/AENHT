@@ -13,6 +13,11 @@ final class AppChrome {
     var readersOpen = 0
     var hidesTabBar: Bool { readersOpen > 0 }
 
+    /// The reader is on screen (not being closed), and its controls are hidden: so is the status bar.
+    var readerShown = false
+    var readerControlsHidden = false
+    var hidesStatusBar: Bool { readerShown && readerControlsHidden }
+
     /// A list was scrolled down: the tab bar slides away (keeping its space).
     var barsHidden = false
 
