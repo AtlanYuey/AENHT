@@ -387,7 +387,8 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         }
         let new = KeptView(view) { [weak self] in self?.keptResized() }
         kept[id] = new
-        collectionView.addSubview(new)
+        // Under the soft edge at the bar, like the cells.
+        collectionView.insertSubview(new, at: 0)
     }
 
     /// The view has another height (its rows have loaded): the cards move with it.
@@ -399,7 +400,7 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         }
     }
 
-    /// Each kept view over the empty cell that has its place.
+    /// Each kept view where the empty cell that has its place is.
     private func placeKept() {
         for (id, view) in kept {
             guard let indexPath = dataSource?.indexPath(for: id),
@@ -412,10 +413,10 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
 
     private func configure(_ cell: UICollectionViewCell, id: String, at indexPath: IndexPath) {
         let environment = environment
-        if let kept = kept[id] {
-            // Only its place: the view itself is over it (see placeKept).
+        if kept[id] != nil {
+            // Only its place: the view itself is there already (see placeKept).
             cell.isUserInteractionEnabled = false
-            cell.contentView.accessibilityElements = [kept]
+            cell.accessibilityElementsHidden = true
             return
         }
         if let view = views[id] {
@@ -619,7 +620,7 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
             section = NSCollectionLayoutSection(group: group)
         case .kept:
             let height = kept[Self.viewID(blocks[index].id)]?.height(width: width) ?? 1
-            let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(max(1, height)))
+            let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(max(1, ceil(height))))
             section = NSCollectionLayoutSection(group: .vertical(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)]))
         case .cards:
             let cards = dataSource.snapshot().itemIdentifiers(inSection: blocks[index].id).compactMap { items[$0] }

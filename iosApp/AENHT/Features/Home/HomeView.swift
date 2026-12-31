@@ -394,12 +394,11 @@ private final class BarHostView: UIView {
         guard shown != self.shown else { return }
         self.shown = shown
         isUserInteractionEnabled = shown
-        hosted.accessibilityElementsHidden = !shown
         if shown {
-            hosted.alpha = 1
+            hosted.isHidden = false
         } else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-                if self?.shown == false { self?.hosted.alpha = 0 }
+                if self?.shown == false { self?.hosted.isHidden = true }
             }
         }
     }
