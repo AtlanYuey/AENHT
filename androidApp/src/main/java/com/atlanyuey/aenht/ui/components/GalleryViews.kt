@@ -97,6 +97,7 @@ fun RemoteImage(
     url: Any?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
+    alignment: Alignment = Alignment.Center,
     targetWidth: Dp? = 400.dp,
     blur: Boolean = false,
     /** Where to load the image from when [url] fails (asked only then). */
@@ -129,6 +130,7 @@ fun RemoteImage(
             model = request,
             contentDescription = null,
             contentScale = contentScale,
+            alignment = alignment,
             onError = {
                 if (!failed && fallback != null) failed = true else errored = true
             },
@@ -156,6 +158,9 @@ fun CoverBadge(text: String, modifier: Modifier = Modifier, tint: Color? = null)
     )
 }
 
+/** The tallest a cover shows (width / height): of a longer picture (a webtoon's strip), the top. */
+private const val TALLEST_COVER = 0.5f
+
 /** A gallery cover with rounded corners and the language badge. */
 @Composable
 fun CoverView(
@@ -170,11 +175,12 @@ fun CoverView(
     Box(
         modifier
             .fillMaxWidth()
-            .aspectRatio(aspectRatio ?: item.aspectRatio.coerceIn(0.4f, 2f))
+            .aspectRatio(aspectRatio ?: item.aspectRatio.coerceIn(TALLEST_COVER, 2f))
             .clip(shape)
             .border(0.5.dp, AppTheme.colors.label.copy(alpha = 0.08f), shape),
     ) {
-        RemoteImage(item.thumbnail, Modifier.fillMaxSize(), targetWidth = targetWidth, blur = AppSettings.blurCovers) {
+        val long = item.aspectRatio < TALLEST_COVER
+        RemoteImage(item.thumbnail, Modifier.fillMaxSize(), alignment = if (long) Alignment.TopCenter else Alignment.Center, targetWidth = targetWidth, blur = AppSettings.blurCovers) {
             // Without the network, a downloaded gallery shows its first page.
             Downloads.localFile(item.key, 0)
         }

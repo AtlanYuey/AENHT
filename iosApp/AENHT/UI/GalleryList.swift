@@ -488,7 +488,7 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
             let cover = UIHostingController(rootView: CoverView(item: item, cornerRadius: 0, targetWidth: 600)
                 .frame(width: 280)
                 .modifier(ListCellEnvironment(values: environment)))
-            cover.preferredContentSize = CGSize(width: 280, height: 280 / max(item.aspectRatio, 0.05))
+            cover.preferredContentSize = CGSize(width: 280, height: 280 / item.aspectRatio)
             return cover
         } actionProvider: { _ in
             var parts: [UIMenuElement] = []
@@ -817,7 +817,7 @@ final class CardMetrics {
 
     func cardSize(_ item: GalleryItem, style: GalleryListStyle, width: CGFloat,
                   environment: EnvironmentValues, traits: UITraitCollection) -> Size {
-        let cover = width / max(item.aspectRatio, 0.05)
+        let cover = width / item.aspectRatio
         switch style {
         case .compact:
             return Size(height: ceil(cover), fixed: GalleryCard.Fixed(titleLines: 2, titleHeight: 0, footerHeight: nil))

@@ -482,7 +482,10 @@ class HomeScreen : Screen(), TabRoot {
                         text = search.text,
                         onTextChange = { search.text = it },
                         placeholder = tr("Titles, tags, artists, IDs"),
-                        onSubmit = { search.submit(search.text) },
+                        onSubmit = {
+                            if (search.text.isNotBlank()) focusManager.clearFocus()
+                            search.submit(search.text)
+                        },
                         modifier = Modifier.width(minOf(340.dp, room)).height(44.dp),
                         focusRequester = focus,
                         leading = {
@@ -493,7 +496,11 @@ class HomeScreen : Screen(), TabRoot {
                             } else null)
                         },
                     )
-                    LaunchedEffect(Unit) { focus.requestFocus() }
+                    LaunchedEffect(Unit) {
+                        // As the search opens, not when a gallery opened from its results closes.
+                        if (!search.opened) focus.requestFocus()
+                        search.opened = true
+                    }
                     GlassCircleButton(Icons.Close, tr("Cancel"), endSearch)
                 } else {
                     // nhentai's random gallery at the top right; the feed's language and
@@ -1293,12 +1300,17 @@ class SearchState {
     var query by mutableStateOf("")
     val suggestions = mutableStateListOf<TagSuggestion>()
     var submitCount by mutableStateOf(0)
+    /** The field took the keyboard once. */
+    var opened = false
+    /** The text the suggestions are for, or that was searched: not looked up again. */
+    var lookedUp: String? = null
 
     /** Searches for [term] (typed and submitted, or a recent search). */
     fun submit(term: String) {
         val trimmed = term.trim()
         if (trimmed.isEmpty()) return
         text = term
+        lookedUp = term
         suggestions.clear()
         query = trimmed
         submitCount++
@@ -1308,6 +1320,8 @@ class SearchState {
     fun reset() {
         text = ""
         query = ""
+        opened = false
+        lookedUp = null
         suggestions.clear()
     }
 
@@ -1338,8 +1352,10 @@ class SearchPanel(private val state: SearchState, private val scope: kotlinx.cor
     fun Effects() {
         LaunchedEffect(state.text) {
             val text = state.text
+            if (text == state.lookedUp) return@LaunchedEffect
             val word = text.split(" ").lastOrNull() ?: ""
             if (word.length < 2 || word.contains(":") || text.endsWith(" ")) {
+                state.lookedUp = text
                 state.suggestions.clear()
                 return@LaunchedEffect
             }
@@ -1354,6 +1370,9 @@ class SearchPanel(private val state: SearchState, private val scope: kotlinx.cor
                     local + runCatching { NHClient.suggestTags(word) }.getOrDefault(emptyList()).filter { it.name !in known }
                 }
             }
+            // Searched meanwhile: nothing to suggest.
+            if (text == state.lookedUp) return@LaunchedEffect
+            state.lookedUp = text
             state.suggestions.clear()
             state.suggestions.addAll(found)
         }

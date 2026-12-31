@@ -227,7 +227,7 @@ struct CoverView: View {
     var body: some View {
         Color.clear
             .aspectRatio(aspectRatio ?? item.aspectRatio, contentMode: .fit)
-            .overlay {
+            .overlay(alignment: item.isLongCover ? .top : .center) {
                 RemoteImage(url: item.thumbURL, targetWidth: targetWidth, blur: settings.blurCovers) {
                     // Without the network, a downloaded gallery shows its first page.
                     DownloadManager.shared.localURL(item: item, page: 0)
