@@ -274,4 +274,25 @@ final class ReaderGestureUITests: XCTestCase {
 
     func testBarePaged() { checkBareTop([], name: "paged") }
     func testBareStrip() { checkBareTop(["--fixture-strip"], name: "strip") }
+
+    /// Every other way the controls hide or the screen changes under them.
+    func testBareAfterOtherThings() {
+        let app = open(["--fixture-tabs", "--fixture-strip"])
+        func check(_ when: String) {
+            sleep(2)
+            let values = metrics(app)
+            print("[top] \(when): bar=\(values["bar"] ?? -1) edges=\(values["edges"] ?? -1)")
+            XCTAssertEqual(values["bar"], 0, "The status bar shows \(when)")
+        }
+        drag(app, from: CGVector(dx: 0.5, dy: 0.7), to: CGVector(dx: 0.5, dy: 0.45))
+        check("after a drag")
+        leaveAndReturn(app)
+        check("after another app")
+        XCUIDevice.shared.orientation = .portrait
+        check("upright")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        check("turned back")
+        leaveAndReturn(app)
+        check("after another app again")
+    }
 }

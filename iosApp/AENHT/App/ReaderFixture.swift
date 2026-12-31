@@ -142,9 +142,15 @@ struct ReaderFixtureScene: View {
             // As in the app: the tabs' navigation stacks on top of each other, one showing.
             ZStack {
                 reader.zIndex(1)
-                ForEach(0..<3, id: \.self) { _ in
-                    NavigationStack { Color.gray.navigationTitle("Tab") }.opacity(0).allowsHitTesting(false).accessibilityHidden(true)
+                Group {
+                    RoutedNavigationStack { FavoritesView().galleryDestinations() }
+                    RoutedNavigationStack { HistoryView().galleryDestinations() }
+                    // Two columns on an iPad held sideways.
+                    MoreTab()
                 }
+                .opacity(0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
         } else {
             reader
