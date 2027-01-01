@@ -198,6 +198,7 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
             self?.section(at: index, environment: environment)
         }
         let list = KeepingCollectionView(frame: .zero, collectionViewLayout: layout)
+        list.beforeLayout = { [weak self] in self?.freeKept() }
         list.onLayout = { [weak self] in self?.placeKept() }
         collectionView = list
         collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -387,7 +388,6 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         }
         let new = KeptView(view) { [weak self] in self?.keptResized() }
         kept[id] = new
-        // Under the soft edge at the bar, like the cells.
         collectionView.insertSubview(new, at: 0)
     }
 
@@ -400,12 +400,35 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         }
     }
 
-    /// Each kept view where the empty cell that has its place is.
+    private func keptPlace(_ id: String) -> (at: IndexPath, frame: CGRect)? {
+        guard let indexPath = dataSource?.indexPath(for: id),
+              let frame = collectionView.layoutAttributesForItem(at: indexPath)?.frame else { return nil }
+        return (indexPath, frame)
+    }
+
+    /// Each kept view in its cell while that is on screen (under the bar's soft edge, like
+    /// the other cells), else in the list itself, at the same place.
     private func placeKept() {
         for (id, view) in kept {
-            guard let indexPath = dataSource?.indexPath(for: id),
-                  let frame = collectionView.layoutAttributesForItem(at: indexPath)?.frame else { continue }
+            guard let place = keptPlace(id) else { continue }
+            var home: UIView = collectionView
+            var frame = place.frame
+            if frame.intersects(collectionView.bounds), let cell = collectionView.cellForItem(at: place.at), cell.window != nil {
+                home = cell
+                frame.origin = .zero
+            }
+            if view.superview !== home { home.insertSubview(view, at: home === collectionView ? 0 : home.subviews.count) }
             if view.frame != frame { view.frame = frame }
+        }
+    }
+
+    /// Out of its cell before the list takes the cell away: a view that leaves the
+    /// window is drawn again when it comes back.
+    private func freeKept() {
+        for (id, view) in kept where view.superview !== collectionView {
+            guard let place = keptPlace(id), !place.frame.intersects(collectionView.bounds) else { continue }
+            collectionView.insertSubview(view, at: 0)
+            view.frame = place.frame
         }
     }
 
@@ -413,12 +436,8 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
 
     private func configure(_ cell: UICollectionViewCell, id: String, at indexPath: IndexPath) {
         let environment = environment
-        if kept[id] != nil {
-            // Only its place: the view itself is there already (see placeKept).
-            cell.isUserInteractionEnabled = false
-            cell.accessibilityElementsHidden = true
-            return
-        }
+        // (A kept view is put in its cell by placeKept.)
+        if kept[id] != nil { return }
         if let view = views[id] {
             cell.contentConfiguration = UIHostingConfiguration {
                 view.modifier(ListCellEnvironment(values: environment))
@@ -844,9 +863,11 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
 // MARK: - Kept views
 
 private final class KeepingCollectionView: UICollectionView {
+    var beforeLayout: () -> Void = {}
     var onLayout: () -> Void = {}
 
     override func layoutSubviews() {
+        beforeLayout()
         super.layoutSubviews()
         onLayout()
     }
@@ -877,7 +898,7 @@ private final class KeptView: UIView {
             view
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { [weak self] in self?.resized($0) }
-                .frame(maxHeight: .infinity, alignment: .top)
+                .frame(maxHeight: .infinity)
         }
         .margins(.all, 0)
     }
@@ -886,6 +907,7 @@ private final class KeptView: UIView {
         // (Not the width it had before a turn.)
         guard let measured, abs(size.width - measured.width) < 0.5, abs(size.height - measured.height) > 0.25 else { return }
         self.measured = size
+        setNeedsLayout()
         onResize()
     }
 
@@ -899,7 +921,8 @@ private final class KeptView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        hosted.frame = bounds
+        // (Its own height while its place still grows to it.)
+        hosted.frame = CGRect(x: 0, y: 0, width: bounds.width, height: max(bounds.height, measured?.height ?? 0))
     }
 }
 

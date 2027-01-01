@@ -429,7 +429,7 @@ final class ReaderGestureUITests: XCTestCase {
         /// A button in the bar.
         func bar(_ label: String) -> XCUIElement? {
             app.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
-                .first { $0.frame.midY < 90 && screen.contains($0.frame) }
+                .first { $0.frame.midY < 90 && screen.contains($0.frame) && $0.isHittable }
         }
         XCTAssertNil(bar("Search"), "the feed's buttons are still in its header")
         app.swipeUp()
