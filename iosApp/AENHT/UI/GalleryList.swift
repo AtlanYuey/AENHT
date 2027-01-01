@@ -199,6 +199,7 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         }
         let list = KeepingCollectionView(frame: .zero, collectionViewLayout: layout)
         list.onLayout = { [weak self] in self?.placeKept() }
+        list.beforeLayout = { [weak self] in self?.freeKept() }
         collectionView = list
         collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         collectionView.backgroundColor = .clear
@@ -405,7 +406,37 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         for (id, view) in kept {
             guard let indexPath = dataSource?.indexPath(for: id),
                   let frame = collectionView.layoutAttributesForItem(at: indexPath)?.frame else { continue }
+            switch keptTry {
+            case "z": view.layer.zPosition = -1
+            case "back": if collectionView.subviews.first !== view { collectionView.sendSubviewToBack(view) }
+            case "below":
+                if let cell = collectionView.visibleCells.first, let at = collectionView.subviews.firstIndex(of: cell), let mine = collectionView.subviews.firstIndex(of: view), mine != at - 1 {
+                    collectionView.insertSubview(view, belowSubview: cell)
+                }
+            case "cell":
+                if let cell = collectionView.cellForItem(at: indexPath), cell.window != nil, frame.intersects(collectionView.bounds) {
+                    cell.isUserInteractionEnabled = true
+                    cell.accessibilityElementsHidden = false
+                    if view.superview !== cell.contentView { cell.contentView.addSubview(view) }
+                    let place = CGRect(origin: .zero, size: frame.size)
+                    if view.frame != place { view.frame = place }
+                    continue
+                }
+            default: break
+            }
             if view.frame != frame { view.frame = frame }
+        }
+    }
+
+    /// Out of its cell before the list takes the cell away.
+    private func freeKept() {
+        guard keptTry == "cell" else { return }
+        for (id, view) in kept where view.superview !== collectionView {
+            guard let indexPath = dataSource?.indexPath(for: id),
+                  let frame = collectionView.layoutAttributesForItem(at: indexPath)?.frame,
+                  !frame.intersects(collectionView.bounds) else { continue }
+            collectionView.insertSubview(view, at: 0)
+            view.frame = frame
         }
     }
 
@@ -843,10 +874,14 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
 
 // MARK: - Kept views
 
+private let keptTry = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("--kept=") }?.split(separator: "=").last.map(String.init) ?? "plain"
+
 private final class KeepingCollectionView: UICollectionView {
     var onLayout: () -> Void = {}
+    var beforeLayout: () -> Void = {}
 
     override func layoutSubviews() {
+        beforeLayout()
         super.layoutSubviews()
         onLayout()
     }
