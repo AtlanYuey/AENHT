@@ -461,6 +461,13 @@ final class ReaderGestureUITests: XCTestCase {
         save("home-top-again")
         XCTAssertNotNil(bar("Random Gallery"))
         XCTAssertNil(bar("Search"))
+        app.buttons.matching(NSPredicate(format: "label == %@", "Search")).allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5), "the header's search opens")
+        app.buttons["Cancel"].firstMatch.tap(); sleep(2)
+        XCUIDevice.shared.orientation = .portrait; sleep(3); save("turn-1")
+        app.swipeUp(); sleep(2); save("turn-2")
+        XCUIDevice.shared.orientation = .landscapeLeft; sleep(3); save("turn-3")
+        app.swipeDown(); app.swipeDown(); sleep(2); save("turn-4")
     }
 
     func testListScrolls() {
