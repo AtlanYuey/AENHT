@@ -136,7 +136,7 @@ object EhClient {
         api.useExHentai = AppSettings.useExHentai
         api.block()
     } catch (e: EhException) {
-        throw NHException(localized(e))
+        throw NHException(localized(e), e.kind)
     }
 
     suspend fun list(source: EhListSource, cursor: String? = null): EhListPage = call { list(source, cursor) }
@@ -144,6 +144,8 @@ object EhClient {
     suspend fun thumbnails(gid: Long, token: String, page: Int): List<EhThumbnail> = call { thumbnails(gid, token, page) }
     suspend fun imagePage(pageUrl: String, reloadKey: String? = null): EhImagePage = call { imagePage(pageUrl, reloadKey) }
     suspend fun setFavorite(gid: Long, token: String, folder: Int?, note: String = "") = call { setFavorite(gid, token, folder, note) }
+    suspend fun moveFavorites(gids: List<Long>, folder: Int) = call { moveFavorites(gids, folder) }
+    suspend fun newerVersions(keys: List<com.atlanyuey.aenht.shared.site.GalleryKey>) = call { newerVersions(keys) }
     suspend fun favoriteFolderNames(): List<String> = call { favoriteFolderNames() }
     suspend fun rate(d: EhGalleryDetail, stars: Double): Double = call { rate(d.gid, d.token, d.apiUid, d.apiKey, stars) }
     suspend fun postComment(gid: Long, token: String, text: String): List<EhComment> = call { postComment(gid, token, text) }

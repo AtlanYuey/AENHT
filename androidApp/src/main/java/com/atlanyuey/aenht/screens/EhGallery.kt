@@ -259,6 +259,7 @@ class EhGalleryScreen(private val gid: Long, private val token: String, private 
                 scope.launch {
                     try {
                         EhClient.setFavorite(gid, token, current, text.take(200))
+                        FavoritesStore.noted(com.atlanyuey.aenht.shared.site.GalleryKey(com.atlanyuey.aenht.shared.site.Site.EHENTAI, gid, token), text.take(200))
                     } catch (e: Exception) {
                         overlays.alert(labels[5], com.atlanyuey.aenht.core.errorText(e))
                     }
@@ -332,6 +333,7 @@ class EhGalleryScreen(private val gid: Long, private val token: String, private 
                     val d = detail?.takeIf { arrived }
                     if (d != null) {
                         item("actions") { FadeIn { Actions(d) } }
+                        d.newestVersion?.let { newest -> item("newer") { FadeIn { NewerVersion(d, newest) } } }
                         item("info") { FadeIn { Info(d) } }
                         item("tags") { FadeIn { Tags(d) } }
                         // The pages, unless they have the right half to themselves.
@@ -525,6 +527,48 @@ class EhGalleryScreen(private val gid: Long, private val token: String, private 
                 DownloadRecord.PAUSED, DownloadRecord.FAILED ->
                     GlassCircleButton(Icons.Refresh, tr("Resume Download"), onClick = { Downloads.resume(d.key) }, size = 46.dp, iconColor = AppTheme.tint, iconSize = 18.dp)
                 else -> GlassCircleButton(Icons.ArrowDown, tr("Download"), onClick = { Downloads.start(d, card) }, size = 46.dp, iconColor = AppTheme.tint)
+            }
+        }
+    }
+
+    /** This gallery was replaced: its newest version opens from here; a download of this one can be updated to it. */
+    @Composable
+    private fun NewerVersion(d: EhGalleryDetail, newest: com.atlanyuey.aenht.shared.site.GalleryKey) {
+        val navigator = LocalNavigator.current
+        val overlays = LocalOverlays.current
+        val errorTitle = tr("Couldn't Update")
+        var busy by remember { mutableStateOf(false) }
+        val downloaded = Downloads.record(d.key)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(AppTheme.colors.quaternaryFill)
+                .clickable { navigator.push(EhGalleryScreen(newest.id, newest.token.orEmpty(), null)) }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Txt(tr("Newer Version Available"), Modifier.weight(1f), style = Type.subheadline.copy(fontWeight = FontWeight.SemiBold))
+                AppIcon(Icons.ChevronForward, null, tint = AppTheme.colors.tertiaryLabel, size = 14.dp)
+            }
+            if (downloaded != null && Downloads.record(newest)?.replaces != d.key.storageKey) {
+                if (busy) ActivityIndicator(size = 18.dp)
+                else com.atlanyuey.aenht.ui.components.TextButton(tr("Update Download"), {
+                    busy = true
+                    scope.launch {
+                        try {
+                            Downloads.updateToNewest(d.key, newest)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            overlays.alert(errorTitle, com.atlanyuey.aenht.core.errorText(e))
+                        } finally {
+                            busy = false
+                        }
+                    }
+                })
             }
         }
     }

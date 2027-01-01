@@ -130,7 +130,14 @@ var average_rating = 4.37;</script></head><body>
 <div id="cdiv"><div class="c1"><div class="c3">Posted on 13 November 2026, 22:10 by: &nbsp; <a href="#">someone</a></div><div class="c6" id="comment_0">Thanks for reading!</div></div><div class="c1"><div class="c3">Posted on 14 November 2026, 01:02 by: &nbsp; <a href="#">reader</a></div><div class="c5 nosel">Score <span>+12</span></div><div class="c6" id="comment_55">Great art and a fun story.</div></div></div>
 </body></html>"""
 
+    /** A test's own answers (status, content type, body); null: the samples. */
+    @Volatile var answer: ((okhttp3.Request) -> Triple<Int, String, ByteArray>?)? = null
+
     override fun intercept(chain: okhttp3.Interceptor.Chain): Response {
+        answer?.invoke(chain.request())?.let { (code, type, body) ->
+            return Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("")
+                .body(body.toResponseBody(type.toMediaType())).build()
+        }
         val url = chain.request().url
         val path = url.encodedPath
         if (url.host == "e-hentai.org" || url.host == "exhentai.org") {

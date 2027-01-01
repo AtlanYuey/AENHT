@@ -34,6 +34,10 @@ class MainActivity : ComponentActivity() {
         com.atlanyuey.aenht.core.ExternalKeys.start(this)
         window.isNavigationBarContrastEnforced = false
         handle(intent)
+        val notifications = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
+        com.atlanyuey.aenht.core.DownloadWork.askPermission = {
+            if (android.os.Build.VERSION.SDK_INT >= 33) notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
         if (savedInstanceState == null) com.atlanyuey.aenht.core.AppLock.onLaunch()
         setContent {
             AppTheme {
@@ -74,8 +78,18 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
+    override fun onStart() {
+        super.onStart()
+        com.atlanyuey.aenht.core.DownloadWork.visible = true
+        com.atlanyuey.aenht.core.Downloads.resumeInterrupted()
+        com.atlanyuey.aenht.core.Downloads.checkNewer()
+        // Downloads that began while the app was away run in the background from here on.
+        com.atlanyuey.aenht.core.DownloadWork.changed()
+    }
+
     override fun onStop() {
         super.onStop()
+        if (!isChangingConfigurations) com.atlanyuey.aenht.core.DownloadWork.visible = false
         if (!isChangingConfigurations) com.atlanyuey.aenht.core.AppLock.onBackground()
     }
 
@@ -157,6 +171,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(intent: Intent?) {
+        if (intent?.action == com.atlanyuey.aenht.core.DownloadWork.OPEN) com.atlanyuey.aenht.core.DownloadWork.opensList = true
         val url = intent?.data?.toString() ?: return
         com.atlanyuey.aenht.shared.site.SiteLinks.find(url)?.let { linkedGallery.value = it }
     }

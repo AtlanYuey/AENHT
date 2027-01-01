@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -21,7 +22,14 @@ object Connectivity {
     var restored by mutableIntStateOf(0)
         private set
 
-    @Volatile private var online = true
+    private val state = kotlinx.coroutines.flow.MutableStateFlow(true)
+    private var online by state::value
+
+    /** There is a network (it may still not reach a site). */
+    val isOnline: Boolean get() = online
+
+    /** Waits for a network when there is none. */
+    suspend fun awaitOnline() { state.first { it } }
 
     fun init(context: Context) {
         val manager = context.getSystemService(ConnectivityManager::class.java) ?: return

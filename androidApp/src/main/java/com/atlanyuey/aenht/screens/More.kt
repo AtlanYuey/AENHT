@@ -526,6 +526,7 @@ class DownloadsScreen : Screen() {
         val all = Downloads.records
         val records = all.filter { r -> site == null || r.site == site?.key }
         LaunchedEffect(all.size) { usage = withContext(Dispatchers.IO) { Downloads.diskUsage() } }
+        LaunchedEffect(Unit) { Downloads.checkNewer() }
         val menu = downloadMenu()
         ScreenScaffold(
             title = tr("Downloads"),
@@ -559,6 +560,8 @@ class DownloadsScreen : Screen() {
                             if (records.any { it.errorKind == "unsupported_avif" }) fullLine("format-warning") {
                                 FooterText(tr("This Android version can't decode AVIF images. These pages were not marked as downloaded."))
                             }
+                            if (records.any { it.isStopped }) fullLine("stopped") { StoppedNotice(records) }
+                            if (records.any { it.canUpdate }) fullLine("newer") { NewerNotice(records) }
                             // The same space under the bar as Favorites and History.
                             if (records.isEmpty()) fullLine("empty") { NoDownloads() }
                             else fullLine("top") { androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp)) }
@@ -599,6 +602,47 @@ class DownloadsScreen : Screen() {
         }
     }
 
+    /** E-Hentai's downloads were paused: why, and all of them on again. */
+    @Composable
+    private fun StoppedNotice(records: List<DownloadRecord>) {
+        val kind = records.firstOrNull { it.isStopped }?.errorKind ?: return
+        DownloadNotice(Icons.Pause, com.atlanyuey.aenht.core.DownloadWork.stoppedText(kind), tr("Resume All")) { Downloads.resumeStopped() }
+    }
+
+    /** Downloaded galleries that have a newer version, updated all at once. */
+    @Composable
+    private fun NewerNotice(records: List<DownloadRecord>) {
+        val newer = records.filter { it.canUpdate }
+        val overlays = LocalOverlays.current
+        val failed = tr("Couldn't Update")
+        DownloadNotice(
+            Icons.ArrowDown, tr("%lld downloads have a newer version.", newer.size), tr("Update All"),
+            busy = newer.any { it.key.storageKey in updating },
+        ) { update(newer.map { it.key }) { overlays.alert(failed, it) } }
+    }
+
+    /** Downloads whose newer version is being asked for. */
+    private val updating = mutableStateListOf<String>()
+
+    private fun update(keys: List<GalleryKey>, onError: (String) -> Unit) {
+        val wanted = keys.filter { it.storageKey !in updating }
+        updating.addAll(wanted.map { it.storageKey })
+        scope.launch {
+            try {
+                for (key in wanted) {
+                    Downloads.updateToNewest(key)
+                    updating.remove(key.storageKey)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError(com.atlanyuey.aenht.core.errorText(e))
+            } finally {
+                updating.removeAll(wanted.map { it.storageKey })
+            }
+        }
+    }
+
     @Composable
     private fun NoDownloads() {
         EmptyState(Icons.DownloadCircle, tr("No Downloads"), tr("Download a gallery from its page to read it offline."))
@@ -613,6 +657,8 @@ class DownloadsScreen : Screen() {
         val resume = tr("Resume")
         val retry = tr("Retry")
         val delete = tr("Delete")
+        val updateLabel = tr("Update to Newer Version")
+        val updateFailed = tr("Couldn't Update")
         val exportCbz = tr("Share as CBZ")
         val saveCbz = tr("Save CBZ to Downloads")
         val saved = tr("Saved to Downloads › AENHT.")
@@ -631,6 +677,9 @@ class DownloadsScreen : Screen() {
                     DownloadRecord.PAUSED -> add(MenuItem(resume, Icons.Refresh) { Downloads.resume(key) })
                     DownloadRecord.FAILED -> add(MenuItem(retry, Icons.Refresh) { Downloads.resume(key) })
                     else -> {}
+                }
+                if (record?.canUpdate == true) {
+                    add(MenuItem(updateLabel, Icons.ArrowDown) { update(listOf(key)) { overlays.alert(updateFailed, it) } })
                 }
                 if (record?.state == DownloadRecord.FINISHED) {
                     add(MenuItem(exportCbz, Icons.Share) {
@@ -684,6 +733,8 @@ class DownloadsScreen : Screen() {
                     FooterText(tr("This Android version can't decode AVIF images. These pages were not marked as downloaded."))
                 }
             }
+            if (records.any { it.isStopped }) item(key = "stopped") { Box(Modifier.padding(horizontal = 16.dp)) { StoppedNotice(records) } }
+            if (records.any { it.canUpdate }) item(key = "newer") { Box(Modifier.padding(horizontal = 16.dp)) { NewerNotice(records) } }
             groups.forEach { (title, group) ->
             item(key = "header-$title") {
                 Txt(
@@ -736,6 +787,7 @@ class DownloadsScreen : Screen() {
                                 Txt(GalleryItem.pretty(record.title), style = Type.subheadline.copy(fontWeight = FontWeight.SemiBold), maxLines = 2)
                                 if (record.state == DownloadRecord.FINISHED) {
                                     Txt(tr("%lld pages", record.totalPages), style = Type.footnote, color = AppTheme.colors.secondaryLabel)
+                                    if (record.canUpdate) Txt(tr("Newer Version Available"), style = Type.footnote, color = AppTheme.tint)
                                 } else {
                                     ProgressBar(record.progress)
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -758,11 +810,39 @@ class DownloadsScreen : Screen() {
     }
 }
 
-/** A download's progress over its cover until it has finished. */
+/** A line about the downloads, with what to do about it. */
+@Composable
+private fun DownloadNotice(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, action: String, busy: Boolean = false, onAction: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp)
+            .background(AppTheme.colors.secondaryGroupedBackground, RoundedCornerShape(16.dp))
+            .border(0.5.dp, AppTheme.colors.separator, RoundedCornerShape(16.dp))
+            .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppIcon(icon, null, tint = AppTheme.colors.secondaryLabel, size = 18.dp)
+        Txt(text, Modifier.weight(1f), style = Type.footnote)
+        if (busy) ActivityIndicator(size = 18.dp)
+        else com.atlanyuey.aenht.ui.components.TextButton(action, onAction)
+    }
+}
+
+/** A download's progress over its cover until it has finished; then a mark when it has a newer version. */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.DownloadBadge(key: GalleryKey) {
     val record = Downloads.record(key) ?: return
-    if (record.state == DownloadRecord.FINISHED) return
+    if (record.state == DownloadRecord.FINISHED) {
+        if (record.canUpdate) {
+            Box(
+                Modifier.align(Alignment.Center).padding(6.dp).size(34.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.Center,
+            ) { AppIcon(Icons.ArrowDown, tr("Newer Version Available"), tint = Color.White, size = 18.dp) }
+        }
+        return
+    }
     val icon = when (record.state) {
         DownloadRecord.DOWNLOADING -> Icons.ArrowDown
         DownloadRecord.QUEUED -> Icons.Hourglass
@@ -1317,7 +1397,17 @@ class DownloadSettingsScreen : Screen() {
                     )
                 }
             }
+            section(footer = { FooterText(tr("Downloads go on while another app is in front. The notifications say how many, not which galleries.")) }) {
+                ToggleRow(tr("Download in Background"), AppSettings.downloadInBackground, {
+                    AppSettings.downloadInBackground = it
+                    com.atlanyuey.aenht.core.DownloadWork.changed()
+                })
+                ToggleRow(tr("Notify When Finished"), AppSettings.downloadNotices, { AppSettings.downloadNotices = it }, last = true)
+            }
             if (AppSettings.ehentaiEnabled) {
+                section(footer = { FooterText(tr("Once a day, looks for newer versions of your E-Hentai downloads. Nothing is downloaded until you choose Update.")) }) {
+                    ToggleRow(tr("Check for Newer Versions"), AppSettings.checkNewerVersions, { AppSettings.checkNewerVersions = it }, last = true)
+                }
                 section(Site.EHENTAI.label, footer = { FooterText(tr("Original images are larger; on E-Hentai they cost GP from your account when the file is big.")) }) {
                     ToggleRow(tr("Download Original Images"), AppSettings.ehOriginalImages, { AppSettings.ehOriginalImages = it }, last = true)
                 }

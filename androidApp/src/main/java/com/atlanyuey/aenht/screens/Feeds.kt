@@ -747,6 +747,39 @@ class FavoritesScreen : Screen(), TabRoot {
         }
     }
 
+    /**
+     * Moves the E-Hentai favorites among [chosen] to [folder], each with its
+     * note; stops at the first error, which is shown.
+     */
+    private fun moveChosen(chosen: List<GallerySummary>, folder: Int, onError: (String) -> Unit) {
+        val moving = chosen.filter { it.site == Site.EHENTAI }
+        if (removing || moving.isEmpty()) return
+        removing = true
+        scope.launch {
+            val done = mutableSetOf<String>()
+            var failure: String? = null
+            for (some in moving.chunked(com.atlanyuey.aenht.shared.eh.EhApi.MOVE_AT_ONCE)) {
+                try {
+                    EhClient.moveFavorites(some.map { it.key.id }, folder)
+                    done += some.map { it.key.storageKey }
+                    FavoritesStore.moved(some.map { it.key }, folder)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failure = com.atlanyuey.aenht.core.errorText(e)
+                    break
+                }
+            }
+            val shown = ehFolder
+            if (shown != null && shown != folder) ehFeedState.items.removeAll { it.key.storageKey in done }
+            else ehFeedState.items.forEachIndexed { i, item -> if (item.key.storageKey in done) ehFeedState.items[i] = item.copy(favoriteFolder = folder) }
+            removing = false
+            val left = selection
+            if (failure == null) selection = null else left?.keys?.removeAll(done)
+            failure?.let(onError)
+        }
+    }
+
     override fun tabTapped() {
         taps.tapped(
             grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset,
@@ -808,6 +841,8 @@ class FavoritesScreen : Screen(), TabRoot {
         val cancelLabel = tr("Cancel")
         val removeMessage = tr("They are removed from your favorites on the site too.")
         val removeFailed = tr("Couldn't Remove")
+        val moveLabel = tr("Move to Folder")
+        val moveFailed = tr("Couldn't Update")
         // What shows now (Select All chooses these).
         val shown = if (current == null) {
             FavoritesStore.cards(null, AppSettings.favoritesAllFolders.takeIf { it.size < 10 })
@@ -828,7 +863,14 @@ class FavoritesScreen : Screen(), TabRoot {
             }),
             overlay = {
                 if (chosen != null && !needsLogin) {
-                    GallerySelectionBar(chosen, shown, if (removing) tr("Removing…") else removeLabel) {
+                    val moving = shown.filter { it in chosen && it.site == Site.EHENTAI }
+                    val move = if (current == Site.NHENTAI || shown.none { it.site == Site.EHENTAI }) null
+                    else com.atlanyuey.aenht.ui.components.SelectionAction(Icons.Folder, moveLabel, moving.isNotEmpty() && !removing) { bounds ->
+                        overlays.menu(bounds, listOf(EhFolders.names.mapIndexed { i, name ->
+                            MenuItem(name, Icons.Folder, checked = i == ehFolder) { moveChosen(moving, i) { error -> overlays.alert(moveFailed, error) } }
+                        }), moveLabel)
+                    }
+                    GallerySelectionBar(chosen, shown, if (removing) tr("Working…") else removeLabel, move) {
                         if (removing) return@GallerySelectionBar
                         val items = shown.filter { it in chosen }
                         overlays.alert(

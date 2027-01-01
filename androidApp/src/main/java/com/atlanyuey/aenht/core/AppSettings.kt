@@ -463,6 +463,10 @@ object AppSettings {
         downloadGalleries = p.getInt("downloadGalleries", 2).coerceIn(1, 5)
         downloadPages = p.getInt("downloadPages", 3).coerceIn(1, 6)
         downloadRetries = p.getInt("downloadRetries", 2).coerceIn(0, 5)
+        favoriteNotes = p.getBoolean("favoriteNotes", true)
+        downloadInBackground = p.getBoolean("downloadInBackground", true)
+        downloadNotices = p.getBoolean("downloadNotices", true)
+        checkNewerVersions = p.getBoolean("checkNewerVersions", true)
         downloadInterval = p.getFloat("downloadInterval", 0f).toDouble().coerceIn(0.0, 5.0)
         ehOriginalImages = p.getBoolean("ehOriginalImages", false)
         appLock = p.getBoolean("appLock", false)
@@ -699,6 +703,14 @@ object AppSettings {
     var downloadRetries by Pref(2) { save("downloadRetries", it) }
     /** Downloads: seconds to wait before each page. */
     var downloadInterval by Pref(0.0) { save("downloadInterval", it) }
+    /** Favorites: the note kept with each (E-Hentai). */
+    var favoriteNotes by Pref(true) { save("favoriteNotes", it) }
+    /** Downloads go on while another app is in front. */
+    var downloadInBackground by Pref(true) { save("downloadInBackground", it) }
+    /** A notification when the downloads are done (or stopped) while the app isn't in front. */
+    var downloadNotices by Pref(true) { save("downloadNotices", it) }
+    /** E-Hentai: asks once a day which downloads have a newer version. */
+    var checkNewerVersions by Pref(true) { save("checkNewerVersions", it) }
     /** E-Hentai downloads: the original images (cost GP when large). */
     var ehOriginalImages by Pref(false) { save("ehOriginalImages", it) }
     /** Ask for the fingerprint / face or the device PIN when the app opens or comes back (kept on this device). */
@@ -862,6 +874,10 @@ object AppSettings {
         "downloadPages" to downloadPages,
         "downloadRetries" to downloadRetries,
         "downloadInterval" to downloadInterval,
+        "favoriteNotes" to favoriteNotes,
+        "downloadInBackground" to downloadInBackground,
+        "downloadNotices" to downloadNotices,
+        "checkNewerVersions" to checkNewerVersions,
         "ehOriginalImages" to ehOriginalImages,
         "backgroundPrivacy" to backgroundPrivacy.raw,
         "useNhBlacklist" to useNhBlacklist,
@@ -994,6 +1010,10 @@ object AppSettings {
                 "downloadPages" -> number?.let { downloadPages = it.toInt().coerceIn(1, 6) }
                 "downloadRetries" -> number?.let { downloadRetries = it.toInt().coerceIn(0, 5) }
                 "downloadInterval" -> number?.let { downloadInterval = it.toDouble().coerceIn(0.0, 5.0) }
+                "favoriteNotes" -> bool?.let { favoriteNotes = it }
+                "downloadInBackground" -> bool?.let { downloadInBackground = it }
+                "downloadNotices" -> bool?.let { downloadNotices = it }
+                "checkNewerVersions" -> bool?.let { checkNewerVersions = it }
                 "ehOriginalImages" -> bool?.let { ehOriginalImages = it }
                 "backgroundPrivacy" -> string?.let { backgroundPrivacy = BackgroundPrivacy.of(it) }
                 "useNhBlacklist" -> bool?.let { if (it != useNhBlacklist) { useNhBlacklist = it; Filters.changed() } }

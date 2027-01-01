@@ -173,6 +173,29 @@ object HistoryStore {
     fun record(detail: GalleryDetail, page: Int? = null) =
         record(detail.asItem, detail.displayTitle, detail.numPages, page)
 
+    /** [item], a newer version of [old], takes its place: read when that one was, at [page]. Not when it was read already. */
+    fun carry(old: GalleryKey, item: GallerySummary, page: Int) {
+        val index = entries.indexOfFirst { it.key == old }
+        val previous = entries.getOrNull(index) ?: return
+        if ((lastReadPage(item.key) ?: 0) > 0) return
+        entries.removeAll { it.key == item.key }
+        val entry = previous.copy(
+            gid = item.key.id.toInt(), token = item.key.token, title = item.title, thumbnail = item.thumbnail ?: previous.thumbnail,
+            thumbWidth = if (item.thumbWidth > 0) item.thumbWidth else previous.thumbWidth,
+            thumbHeight = if (item.thumbHeight > 0) item.thumbHeight else previous.thumbHeight,
+            numPages = item.pages, lastPage = page,
+        )
+        entries.add(entries.indexOfFirst { it.key == old }.coerceAtLeast(0), entry)
+        write {
+            repo.put(listOf(HistoryRecord(
+                key = entry.key.storageKey, site = entry.site, galleryId = entry.key.id, token = entry.token, mediaId = entry.mediaId,
+                title = entry.title, thumbnail = entry.thumbnail, thumbWidth = entry.thumbWidth, thumbHeight = entry.thumbHeight,
+                numPages = entry.numPages, lastPage = page, readAt = entry.lastRead, tagIds = entry.tagIds.joinToString(","),
+                rating = entry.rating, language = entry.language, category = entry.category, pageAt = entry.lastRead,
+            )))
+        }
+    }
+
     fun lastReadPage(key: GalleryKey): Int? = entries.firstOrNull { it.key == key }?.lastPage
     fun lastReadPage(gid: Int): Int? = lastReadPage(GalleryKey.nh(gid))
 
@@ -246,6 +269,10 @@ data class DownloadRecord(
     val language: String? = null,
     /** Stable failure code, kept in the index and localized by the UI. */
     val errorKind: String? = null,
+    /** E-Hentai: the older version this one takes the place of (its key); that one is deleted once this one is whole. */
+    val replaces: String? = null,
+    /** E-Hentai: the newest version of this gallery (its key), when it was replaced on the site. */
+    val newest: String? = null,
 ) {
     val key: GalleryKey get() = GalleryKey(Site.fromKey(site) ?: Site.NHENTAI, id.toLong(), token)
     val isEh: Boolean get() = site == Site.EHENTAI.key
@@ -276,7 +303,18 @@ data class DownloadRecord(
         const val PAUSED = "paused"
         const val FINISHED = "finished"
         const val FAILED = "failed"
+
+        /** [errorKind]: every E-Hentai download stopped (the account's images are used up; this network is paused). */
+        const val EH_LIMIT = "eh_limit"
+        const val EH_BANNED = "eh_banned"
     }
+
+    /** Waiting or downloading. */
+    val isActive: Boolean get() = state == DOWNLOADING || state == QUEUED
+    /** A newer version is there, and isn't being downloaded yet. */
+    val canUpdate: Boolean get() = newest?.let(GalleryKey::parse)?.let { new -> new.id != id.toLong() && Downloads.record(new)?.replaces != key.storageKey } == true
+    /** Paused by the app because E-Hentai answers no more pages for now. */
+    val isStopped: Boolean get() = state == PAUSED && (errorKind == EH_LIMIT || errorKind == EH_BANNED)
 }
 
 /** Downloads gallery pages of both sites for offline reading (three at a time). */
@@ -312,14 +350,20 @@ object Downloads {
         val loaded = listOf(indexFile, indexBackup).firstNotNullOfOrNull { file ->
             runCatching { Net.json.decodeFromString(ListSerializer(DownloadRecord.serializer()), file.readText()) }.getOrNull()
         } ?: emptyList()
-        // Downloads interrupted by the app being closed resume as paused.
-        records.addAll(loaded.map {
-            if (it.state == DownloadRecord.DOWNLOADING || it.state == DownloadRecord.QUEUED) {
-                it.copy(state = DownloadRecord.PAUSED)
-            } else {
-                it
-            }
-        })
+        // Downloads interrupted by the app being closed are paused (see resumeInterrupted).
+        interrupted = loaded.filter { it.isActive }.map { it.key }
+        records.addAll(loaded.map { if (it.isActive) it.copy(state = DownloadRecord.PAUSED) else it })
+        checks = context.getSharedPreferences("downloads", Context.MODE_PRIVATE)
+    }
+
+    /** Downloads that were under way when the app was closed. */
+    private var interrupted = emptyList<GalleryKey>()
+
+    /** Downloads the app was closed in the middle of go on (Download Settings › Download in Background). */
+    fun resumeInterrupted() {
+        val keys = interrupted
+        interrupted = emptyList()
+        if (AppSettings.downloadInBackground) keys.filter { record(it)?.state == DownloadRecord.PAUSED }.forEach { resume(it) }
     }
 
     private val indexFile get() = File(root, "index.json")
@@ -412,13 +456,19 @@ object Downloads {
             saveIndex()
         }
         json?.let { saveDetail(it, detail) }
+        DownloadWork.userStarted()
         resume(GalleryKey.nh(detail.id))
     }
 
-    /** Downloads an E-Hentai gallery; its page is kept for offline use. */
-    fun start(detail: EhGalleryDetail, summary: GallerySummary?) {
+    /**
+     * Downloads an E-Hentai gallery; its page is kept for offline use.
+     * [replaces]: the download of an older version it takes the place of.
+     */
+    fun start(detail: EhGalleryDetail, summary: GallerySummary?, replaces: GalleryKey? = null) {
         val key = detail.key
-        if (record(key) == null) {
+        if (record(key) != null) {
+            if (replaces != null) update(key) { it.copy(replaces = replaces.storageKey) }
+        } else {
             records.add(
                 0,
                 DownloadRecord(
@@ -429,11 +479,13 @@ object Downloads {
                     state = DownloadRecord.QUEUED, added = System.currentTimeMillis(),
                     site = Site.EHENTAI.key, token = detail.token, pageCount = detail.pages,
                     category = detail.category?.label, language = detail.language?.lowercase()?.substringBefore(' '),
+                    replaces = replaces?.storageKey,
                 ),
             )
             saveIndex()
         }
         writeDetail(key, Net.json.encodeToString(EhGalleryDetail.serializer(), detail))
+        DownloadWork.userStarted()
         resume(key)
     }
 
@@ -457,12 +509,36 @@ object Downloads {
 
     fun resume(id: Int) = resume(GalleryKey.nh(id))
 
-    fun pause(key: GalleryKey) {
+    fun pause(key: GalleryKey) = pause(key, null)
+
+    /** [errorKind]: why the app paused it (the user didn't). */
+    private fun pause(key: GalleryKey, errorKind: String?) {
         synchronized(runLock) { runs.remove(key.storageKey) }
-        jobs.remove(key.storageKey)?.cancel()
-        update(key) { it.copy(state = DownloadRecord.PAUSED) }
+        update(key) { it.copy(state = DownloadRecord.PAUSED, errorKind = errorKind) }
         saveIndex()
+        jobs.remove(key.storageKey)?.cancel()
     }
+
+    fun pauseAll() = records.filter { it.isActive }.forEach { pause(it.key) }
+
+    /** E-Hentai answers no more pages ([kind]): all its downloads wait for the user, none asks it again. */
+    private fun stopEh(kind: String) {
+        com.atlanyuey.aenht.shared.app.Diagnostics.log("downloads", "paused: $kind")
+        DownloadWork.stopped(kind)
+        records.filter { it.isEh && it.isActive }.forEach { pause(it.key, kind) }
+    }
+
+    /** The downloads [stopEh] paused go on. */
+    fun resumeStopped() = records.filter { it.isStopped }.forEach { resume(it.key) }
+
+    /** Why E-Hentai's downloads can't go on, from a failed request; null: only that request failed. */
+    private fun stopKind(reason: String?): String? = when (reason) {
+        "limitReached" -> DownloadRecord.EH_LIMIT
+        "banned" -> DownloadRecord.EH_BANNED
+        else -> null
+    }
+
+    private class EhStopped(val kind: String) : Exception()
 
     fun pause(id: Int) = pause(GalleryKey.nh(id))
 
@@ -478,6 +554,7 @@ object Downloads {
         records.removeAll { it.site == key.site.key && it.id.toLong() == key.id }
         if (removedFolder != null) AppScope.launch(Dispatchers.IO) { removedFolder.deleteRecursively() }
         saveIndex()
+        DownloadWork.changed()
     }
 
     fun delete(id: Int) = delete(GalleryKey.nh(id))
@@ -497,6 +574,9 @@ object Downloads {
         running++
         try {
             download(key)
+        } catch (e: EhStopped) {
+            ensureCurrentRun()
+            stopEh(e.kind)
         } finally {
             running--
         }
@@ -509,10 +589,13 @@ object Downloads {
             synchronized(runLock) { runs.remove(key.storageKey) }
             update(key) { it.copy(state = DownloadRecord.FAILED) }
             saveIndex()
+            record(key)?.let(DownloadWork::ended)
             return
         }
         val record = record(key) ?: return
         val folder = folder(key)
+        withContext(Dispatchers.IO) { reusePages(record) }
+        ensureCurrentRun()
         val pending = withContext(Dispatchers.IO) {
             folder.mkdirs()
             // A file that isn't a picture (an error page saved by an earlier version) is downloaded again.
@@ -554,7 +637,85 @@ object Downloads {
                 else DownloadRecord.FAILED,
             )
         }
+        record(key)?.let { if (it.state == DownloadRecord.FINISHED) finishReplacing(it) }
         saveIndex()
+        record(key)?.let(DownloadWork::ended)
+    }
+
+    // MARK: Newer versions (E-Hentai)
+
+    private var checks: android.content.SharedPreferences? = null
+    private var checking = false
+
+    /**
+     * Asks E-Hentai which downloads have a newer version, once a day at most
+     * (Download Settings › Check for Newer Versions).
+     */
+    fun checkNewer() {
+        val prefs = checks ?: return
+        val now = System.currentTimeMillis()
+        if (!AppSettings.checkNewerVersions || checking || now - prefs.getLong("checkedAt", 0) < 24 * 3600_000L) return
+        val keys = records.filter { it.isEh && !it.token.isNullOrEmpty() }.map { it.key }
+        if (keys.isEmpty()) return
+        checking = true
+        AppScope.launch {
+            try {
+                for (some in keys.chunked(25)) {
+                    val newer = EhClient.newerVersions(some).associate { it.gid to it.newest.storageKey }
+                    some.forEach { key -> if (record(key)?.newest != newer[key.id]) update(key) { it.copy(newest = newer[key.id]) } }
+                }
+                prefs.edit().putLong("checkedAt", now).apply()
+                saveIndex()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Asked again in an hour.
+                prefs.edit().putLong("checkedAt", now - 23 * 3600_000L).apply()
+            } finally {
+                checking = false
+            }
+        }
+    }
+
+    /**
+     * Downloads the newest version of a download. Pages that stayed the same
+     * are taken from it; it goes once the new one is whole.
+     */
+    suspend fun updateToNewest(key: GalleryKey, known: GalleryKey? = null) {
+        val newest = known ?: record(key)?.newest?.let(GalleryKey::parse) ?: return
+        val detail = EhClient.gallery(newest.id, newest.token.orEmpty())
+        val done = record(detail.key)?.state == DownloadRecord.FINISHED
+        start(detail, null, replaces = key)
+        if (done) record(detail.key)?.let { finishReplacing(it); saveIndex() }
+    }
+
+    /** The pages [record] shares with the version it replaces, copied from there. */
+    private fun reusePages(record: DownloadRecord) {
+        val old = record.replaces?.let(GalleryKey::parse)?.let(::record) ?: return
+        val from = folder(old.key)
+        val known = old.pages.mapNotNull { page -> com.atlanyuey.aenht.shared.eh.EhParser.pageToken(page.remote)?.let { it to File(from, page.file) } }.toMap()
+        val folder = folder(record.key).apply { mkdirs() }
+        for (page in record.pages) {
+            val source = known[com.atlanyuey.aenht.shared.eh.EhParser.pageToken(page.remote)] ?: continue
+            val file = File(folder, page.file)
+            if (imageExtension(file) != null || imageExtension(source) == null) continue
+            val temp = File(folder, ".${page.file}-${UUID.randomUUID()}.part")
+            runCatching { source.copyTo(temp, overwrite = true); temp.renameTo(file) }
+            temp.delete()
+        }
+    }
+
+    /** A newer version is whole: it has the older one's place in the history and its reading settings, and that one goes. */
+    private fun finishReplacing(record: DownloadRecord) {
+        val old = record.replaces?.let(GalleryKey::parse)?.let(::record)
+        update(record.key) { it.copy(replaces = null) }
+        if (old == null || old.key == record.key) return
+        HistoryStore.lastReadPage(old.key)?.let { page ->
+            val token = old.pages.getOrNull(page)?.remote?.let(com.atlanyuey.aenht.shared.eh.EhParser::pageToken)
+            val same = if (token == null) -1 else record.pages.indexOfFirst { com.atlanyuey.aenht.shared.eh.EhParser.pageToken(it.remote) == token }
+            HistoryStore.carry(old.key, record.summary, if (same >= 0) same else page.coerceIn(0, maxOf(0, record.totalPages - 1)))
+        }
+        delete(old.key)
     }
 
     /** Fills in the page links of an E-Hentai download from its thumbnail pages. */
@@ -568,7 +729,8 @@ object Downloads {
                 EhClient.thumbnails(key.id, token, thumbPage)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                stopKind((e as? NHException)?.kind)?.let { throw EhStopped(it) }
                 return false
             }
             ensureCurrentRun()
@@ -587,11 +749,13 @@ object Downloads {
     private suspend fun fetchEh(page: DownloadPage, file: File, attempts: Int): Boolean {
         var reloadKey: String? = null
         repeat(maxOf(1, attempts)) { attempt ->
+            Connectivity.awaitOnline()
             val image = try {
                 EhClient.imagePage(page.remote, reloadKey)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                stopKind((e as? NHException)?.kind)?.let { throw EhStopped(it) }
                 delay(2000L * (attempt + 1))
                 return@repeat
             }
@@ -605,8 +769,14 @@ object Downloads {
     private class UnsupportedAvif : Exception()
 
     private suspend fun fetch(url: String, file: File, attempts: Int = 3, client: okhttp3.OkHttpClient = Net.client): Boolean = withContext(Dispatchers.IO) {
+        // What E-Hentai answers in place of a picture may say that no more will come.
+        val isEh = currentCoroutineContext()[DownloadRun]?.storageKey?.startsWith(Site.EHENTAI.key) == true
+        fun checkStopped(code: Int, text: String) {
+            if (isEh) stopKind(com.atlanyuey.aenht.shared.eh.EhParser.stopReason(code, text))?.let { throw EhStopped(it) }
+        }
         repeat(attempts) { attempt ->
             if (!isActive) return@withContext false
+            Connectivity.awaitOnline()
             try {
                 val request = Request.Builder().url(url).build()
                 val call = client.newCall(request)
@@ -618,10 +788,14 @@ object Downloads {
                     val temp = File(file.parentFile, ".${file.name}-${UUID.randomUUID()}.part")
                     try {
                         call.execute().use { response ->
-                            if (response.code != 200) return@use false
+                            if (response.code != 200) {
+                                checkStopped(response.code, response.peekBody(4096).string())
+                                return@use false
+                            }
                             temp.outputStream().use { out -> response.body.byteStream().copyTo(out) }
                             if (imageExtension(temp) == null) {
                                 if (android.os.Build.VERSION.SDK_INT < 31 && imageType(temp) == "avif") throw UnsupportedAvif()
+                                if (temp.length() < 4096) checkStopped(200, temp.readText())
                                 return@use false
                             }
                             val context = currentCoroutineContext()
@@ -642,6 +816,8 @@ object Downloads {
                 if (ok) return@withContext true
             } catch (e: UnsupportedAvif) {
                 throw e // Retrying cannot install a missing system decoder.
+            } catch (e: EhStopped) {
+                throw e
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -702,6 +878,7 @@ object Downloads {
     private fun update(key: GalleryKey, change: (DownloadRecord) -> DownloadRecord) {
         val index = records.indexOfFirst { it.site == key.site.key && it.id.toLong() == key.id }
         if (index >= 0) records[index] = change(records[index])
+        DownloadWork.changed()
     }
 
     private fun saveIndex() {

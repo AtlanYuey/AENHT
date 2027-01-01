@@ -399,6 +399,9 @@ class SitesScreen : Screen() {
                 ToggleRow(tr("Refresh Favorites When Opened"), AppSettings.favoritesRefreshOnOpen, { AppSettings.favoritesRefreshOnOpen = it }, last = true)
             }
             if (AppSettings.ehentaiEnabled) {
+                section(footer = { FooterText(tr("The note you saved with an E-Hentai favorite shows under its title in Favorites.")) }) {
+                    ToggleRow(tr("Show Notes in Favorites"), AppSettings.favoriteNotes, { AppSettings.favoriteNotes = it }, last = true)
+                }
                 section("E-Hentai") {
                     ListRow(tr("Account"), value = if (EhSession.isLoggedIn) tr("Logged In") else tr("Not logged in"), chevron = true,
                         onClick = { navigator.push(if (EhSession.isLoggedIn) EhAccountScreen() else EhLoginScreen()) }, last = true)

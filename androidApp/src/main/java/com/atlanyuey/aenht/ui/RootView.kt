@@ -189,6 +189,16 @@ fun RootView(
             linkedGallery.value = null
         }
     }
+    // The downloads' notification was tapped.
+    val opensDownloads = com.atlanyuey.aenht.core.DownloadWork.opensList
+    LaunchedEffect(opensDownloads) {
+        if (opensDownloads) {
+            com.atlanyuey.aenht.core.DownloadWork.opensList = false
+            selected = 3
+            lastTab = 3
+            if (tabs.more.top !is com.atlanyuey.aenht.screens.DownloadsScreen) tabs.more.push(com.atlanyuey.aenht.screens.DownloadsScreen())
+        }
+    }
     ClipboardLinks(overlays, openLink)
 
     CompositionLocalProvider(

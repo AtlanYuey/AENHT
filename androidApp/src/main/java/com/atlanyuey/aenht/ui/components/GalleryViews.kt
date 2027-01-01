@@ -371,6 +371,7 @@ fun GalleryCard(item: GallerySummary, style: GalleryListStyle, modifier: Modifie
                     style = titleStyle,
                     maxLines = 2,
                 )
+                CardNote(item, overlay = false)
             }
             GalleryListStyle.Compact -> CoverView(item, Modifier.galleryCover(item, spot)) { m -> CompactOverlay(item, m) }
             else -> {
@@ -378,6 +379,7 @@ fun GalleryCard(item: GallerySummary, style: GalleryListStyle, modifier: Modifie
                 val titleStyle = Type.footnote.copy(fontWeight = FontWeight.Medium)
                 Txt(GalleryItem.pretty(item.title), Modifier.galleryTitle(item, spot, GalleryItem.pretty(item.title), titleStyle, 2).privacyText(), style = titleStyle, maxLines = 2)
                 CardFooter(item, overlay = false)
+                CardNote(item, overlay = false)
             }
         }
     }
@@ -395,6 +397,18 @@ private fun CompactOverlay(item: GallerySummary, modifier: Modifier) {
     ) {
         CardFooter(item, overlay = true)
         Txt(GalleryItem.pretty(item.title), Modifier.privacyText(), style = Type.footnote.copy(fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 2)
+        CardNote(item, overlay = true)
+    }
+}
+
+/** The note kept with a favorite (Me › Sites › Show Notes in Favorites). */
+@Composable
+private fun CardNote(item: GallerySummary, overlay: Boolean) {
+    val note = item.note?.takeIf { AppSettings.favoriteNotes } ?: return
+    val color = if (overlay) Color.White.copy(alpha = 0.85f) else AppTheme.colors.secondaryLabel
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        AppIcon(Icons.Comment, tr("Favorite Note"), Modifier.padding(top = 2.dp), tint = color, size = 11.dp)
+        Txt(note, Modifier.privacyText(), style = Type.caption1, color = color, maxLines = 2)
     }
 }
 
@@ -518,6 +532,7 @@ fun GalleryRow(item: GallerySummary, modifier: Modifier = Modifier, subtitle: St
                 }
                 item.uploader?.let { Txt(it, style = Type.footnote, color = AppTheme.colors.tertiaryLabel, maxLines = 1) }
             }
+            CardNote(item, overlay = false)
         }
     }
 }

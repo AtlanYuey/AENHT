@@ -125,6 +125,22 @@ object FavoritesStore {
         }
     }
 
+    /** E-Hentai favorites ([keys]) were moved to [folder] on the site. */
+    fun moved(keys: List<GalleryKey>, folder: Int) {
+        AppScope.launch {
+            runCatching { mirror.moved(keys, folder) }
+            reload()
+        }
+    }
+
+    /** The note of a favorite was written in the app. */
+    fun noted(key: GalleryKey, note: String) {
+        AppScope.launch {
+            runCatching { mirror.noted(key, note) }
+            reload()
+        }
+    }
+
     fun removed(key: GalleryKey) {
         AppScope.launch {
             runCatching { mirror.removed(key) }

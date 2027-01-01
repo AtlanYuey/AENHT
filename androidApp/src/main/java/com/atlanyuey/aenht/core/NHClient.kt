@@ -26,7 +26,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-class NHException(message: String) : Exception(message)
+/** A failed request, worded for the user; [kind] says what happened (E-Hentai: [com.atlanyuey.aenht.shared.eh.EhException.kind]). */
+class NHException(message: String, val kind: String? = null) : Exception(message)
 
 /** Shared HTTP clients. */
 object Net {
