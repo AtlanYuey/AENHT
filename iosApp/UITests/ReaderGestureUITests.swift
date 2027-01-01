@@ -439,7 +439,8 @@ final class ReaderGestureUITests: XCTestCase {
         XCTAssertNotNil(bar("Sort"))
         XCTAssertNil(bar("Random Gallery"))
         for (label, choice) in [("Language", "Japanese"), ("Sort", "All-Time Popular")] {
-            bar(label)?.tap()
+            guard let button = bar(label) else { XCTFail("\(label) can't be tapped"); continue }
+            button.tap()
             sleep(2)
             save("home-menu-\(label)")
             XCTAssertTrue(app.buttons[choice].exists, "\(label): the menu")
