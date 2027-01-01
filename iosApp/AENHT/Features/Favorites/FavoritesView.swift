@@ -29,6 +29,7 @@ struct FavoritesView: View {
     /// Removing the chosen ones from the sites (one request each).
     @State private var removing = false
     @State private var removeError: String?
+    @State private var moveError: String?
     private let store = FavoritesStore.shared
 
     /// Holds the folder for the E-Hentai feed's closure.
@@ -108,6 +109,48 @@ struct FavoritesView: View {
         removing = false
         if failure == nil { selection = nil } else { selection?.remove(done) }
         removeError = failure
+    }
+
+    /// Moves the E-Hentai favorites among [items] to [folder], each with its
+    /// note; stops at the first error, which is shown.
+    private func moveChosen(_ items: [GalleryItem], to folder: Int) async {
+        let moving = items.filter { $0.site == .ehentai }
+        guard !removing, !moving.isEmpty else { return }
+        removing = true
+        var done = Set<String>()
+        var failure: String?
+        for start in stride(from: 0, to: moving.count, by: EhService.moveAtOnce) {
+            let some = Array(moving[start..<min(start + EhService.moveAtOnce, moving.count)])
+            do {
+                try await EhService.shared.moveFavorites(gids: some.map(\.id), folder: folder)
+                done.formUnion(some.map(\.uid))
+                await store.moved(some, folder: folder)
+            } catch {
+                failure = ErrorText.of(error)
+                break
+            }
+        }
+        if let ehFolder, ehFolder != folder { ehFeed.remove(uids: done) } else { ehFeed.moved(uids: done, to: folder) }
+        removing = false
+        if failure == nil { selection = nil } else { selection?.remove(done) }
+        moveError = failure
+    }
+
+    /// The folders, for the chosen E-Hentai favorites.
+    private var moveMenu: some View {
+        Menu {
+            Section("Move to Folder") {
+                ForEach(Array(ehSession.folderNames.enumerated()), id: \.offset) { index, name in
+                    Button {
+                        let items = chosenItems
+                        Task { await moveChosen(items, to: index) }
+                    } label: { checked(LocalizedStringKey(name), ehFolder == index) }
+                }
+            }
+        } label: {
+            Label("Move to Folder", systemImage: "folder").labelStyle(.iconOnly).frame(minWidth: 40, minHeight: 40)
+        }
+        .disabled(!chosenItems.contains { $0.site == .ehentai })
     }
 
     private func loggedIn(_ site: SiteKind) -> Bool {
@@ -221,7 +264,9 @@ struct FavoritesView: View {
         .toolbar(selection == nil ? .automatic : .hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom) {
             if let selection {
-                GallerySelectionBar(selection: selection, items: shownItems, action: "Remove", busy: removing) {
+                let movable = site != .nhentai && ehSession.isLoggedIn && shownItems.contains { $0.site == .ehentai }
+                GallerySelectionBar(selection: selection, items: shownItems, action: "Remove", busy: removing,
+                                    extra: movable ? AnyView(moveMenu) : nil) {
                     confirmRemove = true
                 }
             }
@@ -238,6 +283,11 @@ struct FavoritesView: View {
             Button("OK") { removeError = nil }
         } message: {
             Text(removeError ?? "")
+        }
+        .alert("Couldn't Update", isPresented: Binding(get: { moveError != nil }, set: { if !$0 { moveError = nil } })) {
+            Button("OK") { moveError = nil }
+        } message: {
+            Text(moveError ?? "")
         }
         .sheet(isPresented: $showLogin) { LoginView() }
         .sheet(isPresented: $showEhLogin) { EhLoginView() }

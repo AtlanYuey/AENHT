@@ -127,6 +127,8 @@ struct EhGalleryView: View {
         if let titleTranslation, !showsOriginalTitle { return titleTranslation.text }
         return model.detail?.title ?? model.preview?.title ?? ""
     }
+    /// The download is being changed to the newer version.
+    @State private var updating = false
     @State private var editingNote = false
     @State private var note = ""
     /// The page's size: wide (a tablet held sideways), it is two halves (Me › Tablet Layout).
@@ -161,6 +163,7 @@ struct EhGalleryView: View {
                 header
                 if let detail = model.detail {
                     actions(detail)
+                    newerVersion(detail)
                     info(detail)
                     tags(detail)
                     // The pages, unless they have the right half to themselves.
@@ -285,7 +288,9 @@ struct EhGalleryView: View {
                 guard let folder = model.folder else { return }
                 Task {
                     do {
-                        try await EhService.shared.setFavorite(gid: model.gid, token: model.token, folder: folder, note: String(note.prefix(200)))
+                        let text = String(note.prefix(200))
+                        try await EhService.shared.setFavorite(gid: model.gid, token: model.token, folder: folder, note: text)
+                        if let card = model.card { await FavoritesStore.shared.noted(card, note: text) }
                     } catch {
                         alertMessage = ErrorText.of(error)
                     }
@@ -383,6 +388,50 @@ struct EhGalleryView: View {
         }
         .padding(.horizontal)
         .padding(.top, 22)
+    }
+
+    /// This gallery was replaced: its newest version opens from here; a download of this one can be updated to it.
+    @ViewBuilder private func newerVersion(_ detail: EhGalleryDetail) -> some View {
+        if let newest = detail.newestVersion {
+            let uid = "eh:\(detail.gid):\(detail.token)"
+            VStack(alignment: .leading, spacing: 10) {
+                NavigationLink(value: EhGalleryRoute(gid: Int(newest.id), token: newest.token ?? "")) {
+                    HStack(spacing: 10) {
+                        Text("Newer Version Available")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if downloads.record(uid: uid) != nil, downloads.record(uid: newest.storageKey)?.replaces != uid {
+                    if updating {
+                        ProgressView()
+                    } else {
+                        Button("Update Download") {
+                            updating = true
+                            Task {
+                                do {
+                                    try await downloads.updateToNewest(uid: uid, known: newest.storageKey)
+                                } catch {
+                                    alertMessage = ErrorText.of(error)
+                                }
+                                updating = false
+                            }
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(.horizontal)
+            .padding(.top, 16)
+        }
     }
 
     /// The heart: a tap lists the folders (picking one adds or moves the

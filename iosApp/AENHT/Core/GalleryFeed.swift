@@ -36,6 +36,12 @@ final class GalleryFeed {
         loaded.removeAll { uids.contains($0.uid) }
     }
 
+    /// Favorites moved to [folder] on the site, in the list as it shows.
+    func moved(uids: Set<String>, to folder: Int) {
+        for index in items.indices where uids.contains(items[index].uid) { items[index].favoriteFolder = folder }
+        for index in loaded.indices where uids.contains(loaded[index].uid) { loaded[index].favoriteFolder = folder }
+    }
+
     init(fetch: @escaping Fetch) {
         self.fetch = fetch
         watchFilters()

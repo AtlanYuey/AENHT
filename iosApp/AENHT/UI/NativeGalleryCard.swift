@@ -29,6 +29,8 @@ struct NativeGalleryCard: UIContentConfiguration {
     var row: GalleryRowSizes?
     /// Drawn over the cover (reading progress).
     var overlay: (() -> any UIContentConfiguration)?
+    /// The note kept with a favorite, under the title (`CardNote`).
+    var note: (() -> any UIContentConfiguration)?
     /// Another one for every time the card is configured: the same one again only changes [pressed].
     var version = 0
     var pressed = false
@@ -182,6 +184,9 @@ final class NativeGalleryCardView: UIView, UIContentView {
     private var stars: UIImageView?
     private var uploaderLabel: UILabel?
     private var divider: UIView?
+    private var note: (any UIView & UIContentView)?
+    /// The note's height at a width.
+    private var noteSize: CGSize?
 
     private var shown: NativeGalleryCard
     private var url: URL?
@@ -321,6 +326,23 @@ final class NativeGalleryCardView: UIView, UIContentView {
 
         showRow(card, look)
 
+        noteSize = nil
+        if let content = card.note?() {
+            if let note, note.supports(content) {
+                note.configuration = content
+            } else {
+                note?.removeFromSuperview()
+                let new = content.makeContentView()
+                new.isUserInteractionEnabled = false
+                new.backgroundColor = .clear
+                note = new
+            }
+            if let note, note.superview !== parent { parent.addSubview(note) }
+        } else {
+            note?.removeFromSuperview()
+            note = nil
+        }
+
         var spoken: [String] = []
         if let language = item.languageBadge { spoken.append(language) }
         if card.showsSiteBadge { spoken.append(item.site.badge) }
@@ -335,6 +357,7 @@ final class NativeGalleryCardView: UIView, UIContentView {
                 if let uploader = item.uploader { spoken.append(uploader) }
             }
         }
+        if card.note != nil, let note = item.note { spoken.append(note) }
         accessibilityLabel = spoken.joined(separator: ", ")
         setNeedsLayout()
     }
@@ -429,6 +452,12 @@ final class NativeGalleryCardView: UIView, UIContentView {
                 y += row.uploader
             }
         }
+        if let note {
+            y += 6
+            let height = noteHeight(inner)
+            if place { note.frame = CGRect(x: x, y: y, width: inner, height: height) }
+            y += height
+        }
         let line = 1 / max(traitCollection.displayScale, 1)
         let height = (max(6 + image.height, y) + 6 + line) / line
         let total = height.rounded(.up) * line
@@ -481,7 +510,9 @@ final class NativeGalleryCardView: UIView, UIContentView {
             let inner = width - 20
             let text = titleHeight(inner)
             let line = names.isEmpty && (ratingLabel?.isHidden ?? true) ? 0 : footerHeight
-            let top = cover.bounds.height - 10 - text
+            let written = noteHeight(inner)
+            if let note { note.frame = CGRect(x: 10, y: cover.bounds.height - 10 - written, width: inner, height: written) }
+            let top = cover.bounds.height - 10 - text - (written > 0 ? 6 + written : 0)
             title.frame = CGRect(x: 10, y: top, width: inner, height: text)
             if line > 0 { layoutFooter(CGRect(x: 10, y: top - 6 - line, width: inner, height: line)) }
             let shadeTop = top - (line > 0 ? 6 + line : 0) - 36
@@ -490,10 +521,24 @@ final class NativeGalleryCardView: UIView, UIContentView {
             let top = cover.frame.maxY + 6
             let text = titleHeight(width)
             title.frame = CGRect(x: 0, y: top, width: width, height: min(text, max(text, shown.fixed.titleHeight)))
+            var end = top + shown.fixed.titleHeight
             if let line = shown.fixed.footerHeight {
-                layoutFooter(CGRect(x: 0, y: top + shown.fixed.titleHeight + 6, width: width, height: line))
+                layoutFooter(CGRect(x: 0, y: end + 6, width: width, height: line))
+                end += 6 + line
             }
+            if let note { note.frame = CGRect(x: 0, y: end + 6, width: width, height: shown.fixed.noteHeight ?? noteHeight(width)) }
         }
+    }
+
+    /// How tall the note is at [width] (0: there is none).
+    private func noteHeight(_ width: CGFloat) -> CGFloat {
+        guard let note else { return 0 }
+        if let noteSize, noteSize.width == width { return noteSize.height }
+        let height = ceil(note.systemLayoutSizeFitting(CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+                                                       withHorizontalFittingPriority: .required,
+                                                       verticalFittingPriority: .fittingSizeLevel).height)
+        noteSize = CGSize(width: width, height: height)
+        return height
     }
 
     private func titleHeight(_ width: CGFloat) -> CGFloat {

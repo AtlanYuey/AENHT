@@ -27,6 +27,11 @@ final class Connectivity {
     /// Starts watching (at launch).
     func start() {}
 
+    /// Waits while the device is offline.
+    func awaitOnline() async {
+        while !isOnline, !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) }
+    }
+
     private func update(_ online: Bool) {
         guard online != isOnline else { return }
         isOnline = online

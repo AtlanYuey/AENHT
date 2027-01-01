@@ -107,6 +107,35 @@ extension ModelContext {
         try? save()
     }
 
+    /// A newer version ([item]) takes the place of the gallery [old]: read
+    /// when that one was, at [page]. Not when it was read already.
+    func carryHistory(from old: String, to item: GalleryItem, page: Int) {
+        func entry(_ key: String) -> HistoryEntry? {
+            try? fetch(FetchDescriptor<HistoryEntry>(predicate: #Predicate { $0.key == key })).first
+        }
+        guard let previous = entry(old) else { return }
+        let existing = entry(item.uid)
+        guard (existing?.lastPage ?? 0) == 0 else { return }
+        let new = existing ?? HistoryEntry(
+            key: item.uid, gid: item.id, site: item.site.rawValue, token: item.token, mediaID: item.mediaID, title: item.title,
+            thumbnail: item.absoluteThumb ?? previous.thumbnail,
+            thumbWidth: item.thumbnailWidth > 0 ? item.thumbnailWidth : previous.thumbWidth,
+            thumbHeight: item.thumbnailHeight > 0 ? item.thumbnailHeight : previous.thumbHeight, numPages: item.numPages
+        )
+        if existing == nil {
+            new.rating = previous.rating
+            new.ehLanguage = previous.ehLanguage
+            new.ehCategory = previous.ehCategory
+            insert(new)
+        }
+        new.lastPage = page
+        // Just before the older one in the list.
+        new.lastRead = max(existing?.lastRead ?? .distantPast, previous.lastRead.addingTimeInterval(0.001))
+        new.pageRead = new.lastRead
+        try? save()
+        Task { @MainActor in HistorySync.shared.entryAdded() }
+    }
+
     func lastReadPage(_ gid: Int) -> Int? {
         lastReadPage(key: "nh:\(gid)")
     }

@@ -49,13 +49,32 @@ struct MoreTab: View {
             } else {
                 RoutedNavigationStack {
                     MoreView(showsTabletLayout: tabletLandscape).galleryDestinations()
+                        .modifier(OpensDownloads())
                 }
             }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+        .onChange(of: DownloadWork.shared.opensList, initial: true) { _, opens in
+            guard opens, wide else { return }
+            DownloadWork.shared.opensList = false
+            page = .downloads
+        }
         // Turned upright on the Tablet Layout page: back to the overview (its entry is gone).
         .onChange(of: tabletLandscape) { _, shown in
             if !shown, page == .tabletLayout { page = .overview }
+        }
+    }
+}
+
+/// The notification about the downloads was tapped: Me shows them.
+struct OpensDownloads: ViewModifier {
+    @Environment(\.openPage) private var openPage
+
+    func body(content: Content) -> some View {
+        content.onChange(of: DownloadWork.shared.opensList, initial: true) { _, opens in
+            guard opens else { return }
+            DownloadWork.shared.opensList = false
+            openPage?(DownloadsRoute())
         }
     }
 }

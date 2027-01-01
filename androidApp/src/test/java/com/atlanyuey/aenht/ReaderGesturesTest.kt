@@ -305,7 +305,7 @@ class ReaderGesturesTest {
         val reader = open(ReadMode.Vertical)
         assertEquals(1f, stripScale(reader), 0.001f)
         // By default a whole page shows: narrower than the screen held sideways.
-        val width = field(reader, "stripWidth") as Float
+        val width = field(reader, "stripSize") as Float
         val screen = compose.onRoot().fetchSemanticsNode().size.width
         assertTrue("default width $width under $screen", width < screen * 0.8f)
         pinchOut()

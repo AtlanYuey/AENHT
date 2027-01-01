@@ -85,6 +85,18 @@ final class FavoritesStore {
         await reload()
     }
 
+    /// E-Hentai favorites were moved to [folder] on the site.
+    func moved(_ cards: [GalleryItem], folder: Int) async {
+        _ = try? await mirror.moved(keys: cards.map(\.kotlinKey), folder: Int32(folder))
+        await reload()
+    }
+
+    /// The note of an E-Hentai favorite was written in the app.
+    func noted(_ card: GalleryItem, note: String) async {
+        _ = try? await mirror.noted(key: card.kotlinKey, note: note)
+        await reload()
+    }
+
     private func loggedIn(_ site: SiteKind) -> Bool {
         site == .nhentai ? UserSession.shared.isLoggedIn : EhSession.shared.isLoggedIn
     }
@@ -155,6 +167,7 @@ extension GalleryItem {
         token = r.token
         absoluteThumb = r.thumbnail
         favoriteFolder = Int(r.folder)
+        note = r.note?.isEmpty == false ? r.note : nil
         rating = r.rating > 0 ? r.rating : nil
         restoreEh(language: r.language, category: r.category)
     }

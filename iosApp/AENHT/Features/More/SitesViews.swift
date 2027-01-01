@@ -466,6 +466,13 @@ struct SitesSettingsView: View {
                 Text("Opening Favorites reloads the site's list, so a gallery just favorited is there without pulling to refresh. Not when the list is scrolled down (your place stays). All syncs its copy when it's older than 15 minutes.")
             }
             if settings.ehentaiEnabled {
+                Section {
+                    Toggle("Show Notes in Favorites", isOn: $settings.favoriteNotes)
+                } footer: {
+                    Text("The note you saved with an E-Hentai favorite shows under its title in Favorites.")
+                }
+            }
+            if settings.ehentaiEnabled {
                 Section("E-Hentai") {
                     NavigationLink { Group {
                         if ehSession.isLoggedIn { EhAccountView() } else { EhCookieLoginView() }

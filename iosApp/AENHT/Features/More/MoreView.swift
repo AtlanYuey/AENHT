@@ -284,12 +284,18 @@ struct DownloadsView: View {
         .task(id: downloads.records.count) {
             usage = await Task.detached { DownloadManager.diskUsage() }.value
         }
+        .task { downloads.checkNewer() }
+        .alert("Couldn't Update", isPresented: Binding(get: { downloads.updateError != nil }, set: { if !$0 { downloads.updateError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(downloads.updateError ?? "")
+        }
     }
 
     private var cards: some View {
         GalleryList(
             blocks: [
-                .view("top") { Color.clear.frame(height: 8) },
+                .view("top") { DownloadNotices(site: site).padding(.horizontal, 16).padding(.vertical, 8) },
                 .cards("downloads", records.map(\.item)),
                 .view("bottom") { Color.clear.frame(height: 16) },
             ],
@@ -308,6 +314,11 @@ struct DownloadsView: View {
         let active = records.filter { $0.state != .finished }
         let finished = records.filter { $0.state == .finished }
         return List(selection: $selection) {
+            if records.contains(where: { $0.isStopped || downloads.canUpdate($0) }) {
+                DownloadNotices(site: site)
+                    .listRowSeparator(.hidden)
+                    .selectionDisabled()
+            }
             if !active.isEmpty {
                 Section("Downloading") { rows(active) }
             }
@@ -392,12 +403,57 @@ private struct DownloadMenuItems: View {
                     }
                 }
             }
+            if downloads.canUpdate(record) {
+                Button("Update to Newer Version", systemImage: "arrow.down.circle") { downloads.updateToNewest(uids: [uid]) }
+                    .disabled(downloads.updating.contains(uid))
+            }
             Button("Delete", systemImage: "trash", role: .destructive) { downloads.delete(uid: uid) }
         }
     }
 }
 
-/// A download's progress over its cover until it has finished.
+/// What the downloads wait for: E-Hentai's were paused (why, and all of them
+/// on again), or some have a newer version (all updated at once).
+private struct DownloadNotices: View {
+    /// Nil: both sites' downloads.
+    let site: SiteKind?
+
+    @Environment(DownloadManager.self) private var downloads
+
+    var body: some View {
+        let records = site == nil ? downloads.records : downloads.records.filter { $0.siteKind == site }
+        let newer = records.filter { downloads.canUpdate($0) }
+        VStack(spacing: 10) {
+            if let kind = records.first(where: \.isStopped)?.errorKind {
+                notice("pause.circle", Text(verbatim: DownloadWork.stoppedText(kind)), "Resume All") { downloads.resumeStopped() }
+            }
+            if !newer.isEmpty {
+                notice("arrow.down.circle", Text("\(newer.count) downloads have a newer version."), "Update All",
+                       busy: newer.contains { downloads.updating.contains($0.uid) }) {
+                    downloads.updateToNewest(uids: newer.map(\.uid))
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func notice(_ image: String, _ text: Text, _ action: LocalizedStringKey, busy: Bool = false, perform: @escaping () -> Void) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: image).foregroundStyle(.secondary)
+            text.font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
+            if busy {
+                ProgressView()
+            } else {
+                Button(action, action: perform).buttonStyle(.borderless).font(.subheadline.weight(.semibold))
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
+/// A download's progress over its cover until it has finished; then a mark when it has a newer version.
 private struct DownloadBadge: View {
     let uid: String
 
@@ -425,6 +481,16 @@ private struct DownloadBadge: View {
             .animation(.smooth, value: record.progress)
             .accessibilityElement()
             .accessibilityLabel(Text("\(record.completed) / \(record.totalPages)"))
+        } else if let record = downloads.record(uid: uid), downloads.canUpdate(record) {
+            Image(systemName: "arrow.down")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 34, height: 34)
+                .background(.black.opacity(0.55), in: Circle())
+                .padding(6)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                .accessibilityElement()
+                .accessibilityLabel("Newer Version Available")
         }
     }
 
@@ -458,6 +524,9 @@ private struct DownloadRow: View {
                         Label("\(record.totalPages) pages", systemImage: "checkmark.circle.fill")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
+                        if downloads.canUpdate(record) {
+                            Text("Newer Version Available").font(.footnote).foregroundStyle(.tint)
+                        }
                     default:
                         ProgressView(value: record.progress)
                         HStack {
@@ -1089,6 +1158,13 @@ struct DownloadSettingsView: View {
             } footer: {
                 Text("A pause before each page, gentler on the sites.")
             }
+            Section {
+                Toggle("Download in Background", isOn: $settings.downloadInBackground)
+                    .onChange(of: settings.downloadInBackground) { DownloadWork.shared.changed() }
+                Toggle("Notify When Finished", isOn: $settings.downloadNotices)
+            } footer: {
+                Text("Downloads go on while another app is in front. The notifications say how many, not which galleries.")
+            }
             if settings.ehentaiEnabled {
                 Section {
                     Toggle("Download Original Images", isOn: $settings.ehOriginalImages)
@@ -1096,6 +1172,11 @@ struct DownloadSettingsView: View {
                     Text(SiteKind.ehentai.displayName)
                 } footer: {
                     Text("Original images are larger; on E-Hentai they cost GP from your account when the file is big.")
+                }
+                Section {
+                    Toggle("Check for Newer Versions", isOn: $settings.checkNewerVersions)
+                } footer: {
+                    Text("Once a day, looks for newer versions of your E-Hentai downloads. Nothing is downloaded until you choose Update.")
                 }
             }
         }

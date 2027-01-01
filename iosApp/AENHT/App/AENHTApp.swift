@@ -21,6 +21,7 @@ struct AENHTApp: App {
         ImageSetup.configure()
         Connectivity.shared.start()
         DownloadManager.shared.watchConnectivity()
+        DownloadWork.shared.start()
         SettingsSync.shared.start(isPad: UIDevice.current.userInterfaceIdiom == .pad)
     }
 
@@ -104,6 +105,12 @@ struct RootView: View {
         .task {
             RateNotice.shared.watch(NHClient.shared.api.limiter)
             RateNotice.shared.watch(EhService.shared.api.limiter)
+            DownloadManager.shared.resumeInterrupted()
+            DownloadManager.shared.checkNewer()
+        }
+        // The downloads' notification was tapped: the Me tab opens them (OpensDownloads).
+        .onChange(of: DownloadWork.shared.opensList, initial: true) { _, opens in
+            if opens { selection = .more }
         }
         .onChange(of: scenePhase) { old, phase in
             switch phase {
@@ -179,6 +186,7 @@ struct RootView: View {
             Tab("Me", systemImage: "person.crop.circle", value: AppTab.more) {
                 RoutedNavigationStack {
                     MoreView().galleryDestinations()
+                        .modifier(OpensDownloads())
                 }
             }
         }

@@ -282,6 +282,7 @@ struct GalleryCard: View {
         var titleLines: Int
         var titleHeight: CGFloat
         var footerHeight: CGFloat?
+        var noteHeight: CGFloat?
     }
 
     @Environment(\.galleryNamespace) private var namespace
@@ -301,6 +302,7 @@ struct GalleryCard: View {
                     } else {
                         title.frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
                     }
+                    note
                 case .compact:
                     CoverView(item: item)
                         .overlay(alignment: .bottom) { compactOverlay }
@@ -322,6 +324,7 @@ struct GalleryCard: View {
                         title
                         CardFooter(item: item, style: .plain)
                     }
+                    note
                 }
             }
             .contentShape(Rectangle())
@@ -339,6 +342,12 @@ struct GalleryCard: View {
     }
 
     private var title: some View { title(lines: 2) }
+
+    @ViewBuilder private var note: some View {
+        if let note = item.shownNote {
+            CardNote(note: note).frame(height: fixed?.noteHeight, alignment: .top)
+        }
+    }
 
     private func title(lines: Int) -> some View {
         Text(item.prettyTitle)
@@ -359,6 +368,7 @@ struct GalleryCard: View {
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
                 .privacyText()
+            if let note = item.shownNote { CardNote(note: note, overlay: true) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 10)
@@ -368,6 +378,32 @@ struct GalleryCard: View {
             LinearGradient(colors: [.clear, .black.opacity(0.55), .black.opacity(0.8)],
                            startPoint: .top, endPoint: .bottom)
         )
+    }
+}
+
+extension GalleryItem {
+    /// The note kept with a favorite, when it shows (Me › Sites › Show Notes in Favorites).
+    @MainActor var shownNote: String? { AppSettings.shared.favoriteNotes ? note : nil }
+}
+
+/// The note kept with a favorite, under its title.
+struct CardNote: View {
+    let note: String
+    var overlay = false
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Image(systemName: "note.text")
+                .font(.caption2)
+                .accessibilityLabel("Favorite Note")
+            Text(verbatim: note)
+                .font(.caption)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+        }
+        .foregroundStyle(overlay ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.secondary))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .privacyText()
     }
 }
 
@@ -593,6 +629,7 @@ struct GalleryRow: View {
                             Text(uploader).font(.footnote).foregroundStyle(.tertiary).lineLimit(1).privacyText()
                         }
                     }
+                    if let note = item.shownNote { CardNote(note: note) }
                 }
                 Spacer(minLength: 0)
             }
@@ -758,6 +795,8 @@ struct GallerySelectionBar: View {
     let items: [GalleryItem]
     let action: LocalizedStringKey
     var busy = false
+    /// Another thing to do with them, before [action] (a menu).
+    var extra: AnyView? = nil
     let perform: () -> Void
 
     var body: some View {
@@ -773,6 +812,7 @@ struct GallerySelectionBar: View {
             if busy {
                 ProgressView()
             } else {
+                extra
                 Button(action, role: .destructive, action: perform)
                     .fontWeight(.semibold)
                     .disabled(selection.keys.isEmpty)

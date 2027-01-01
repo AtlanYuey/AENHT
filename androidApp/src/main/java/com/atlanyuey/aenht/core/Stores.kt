@@ -654,7 +654,7 @@ object Downloads {
     fun checkNewer() {
         val prefs = checks ?: return
         val now = System.currentTimeMillis()
-        if (!AppSettings.checkNewerVersions || checking || now - prefs.getLong("checkedAt", 0) < 24 * 3600_000L) return
+        if (!AppSettings.checkNewerVersions || !AppSettings.ehentaiEnabled || checking || now - prefs.getLong("checkedAt", 0) < 24 * 3600_000L) return
         val keys = records.filter { it.isEh && !it.token.isNullOrEmpty() }.map { it.key }
         if (keys.isEmpty()) return
         checking = true

@@ -142,6 +142,7 @@ targets:
         CADisableMinimumFrameDurationOnPhone: true
         NSPhotoLibraryAddUsageDescription: Saves reader pages to your photo library.
         NSFaceIDUsageDescription: Unlocks the app when App Lock is on.
+        BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).downloads]
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true

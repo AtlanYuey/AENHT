@@ -248,10 +248,16 @@ final class EhSession {
 // MARK: - E-Hentai service
 
 enum EhError: LocalizedError {
-    case failed(String)
+    /// [kind]: the shared module's name for what went wrong ("limitReached", "banned"…).
+    case failed(String, kind: String? = nil)
 
     var errorDescription: String? {
-        if case let .failed(message) = self { return message }
+        if case let .failed(message, _) = self { return message }
+        return nil
+    }
+
+    var kind: String? {
+        if case let .failed(_, kind) = self { return kind }
         return nil
     }
 }
@@ -285,7 +291,7 @@ final class EhService: @unchecked Sendable {
         case "rejected": exception.message ?? String(localized: "Unexpected response from the server")
         default: String(localized: "Unexpected response from the server")
         }
-        return EhError.failed(message)
+        return EhError.failed(message, kind: exception.kind)
     }
 
     func list(_ source: EhListSource, cursor: String?) async throws -> FeedPage {
@@ -315,6 +321,20 @@ final class EhService: @unchecked Sendable {
 
     func favoriteNote(gid: Int, token: String) async throws -> String {
         try await call { try await $0.favoriteNote(gid: Int64(gid), token: token) }
+    }
+
+    /// Galleries the site moves to another favorites folder in one request.
+    static let moveAtOnce = 50
+
+    /// Moves favorites to [folder] (0–9), each with its note.
+    func moveFavorites(gids: [Int], folder: Int) async throws {
+        try await call { try await $0.moveFavorites(gids: gids.map { KotlinLong(longLong: Int64($0)) }, folder: Int32(folder)) }
+    }
+
+    /// Which of [keys] (at most 25) were replaced by a newer version, by gid: the newest one's uid.
+    func newerVersions(_ keys: [GalleryKey]) async throws -> [Int: String] {
+        let found = try await call { try await $0.newerVersions(keys: keys) }
+        return Dictionary(found.map { (Int($0.gid), $0.newest.storageKey) }, uniquingKeysWith: { $1 })
     }
 
     func archiveInfo(_ d: EhGalleryDetail) async throws -> EhArchiveInfo {
@@ -383,6 +403,7 @@ extension GalleryItem {
         // E-Hentai galleries without a language tag are Japanese.
         ehLanguage = g.language ?? (g.category?.label == "Western" ? nil : "japanese")
         favoriteFolder = g.favoriteFolder.map { Int(truncating: $0) }
+        note = g.favoriteNote
     }
 
     /// The card of a loaded E-Hentai gallery (history, reader, downloads).

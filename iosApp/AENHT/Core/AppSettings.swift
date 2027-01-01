@@ -351,9 +351,15 @@ enum ReadMode: String, CaseIterable, Identifiable {
     case vertical
     /// Continuous vertical scroll with a black gap between pages.
     case verticalGap
+    /// Continuous sideways scroll, the pages side by side.
+    case horizontal, horizontalRtl
 
     /// Whether pages are turned one at a time.
-    var isPaged: Bool { self != .vertical && self != .verticalGap }
+    var isPaged: Bool { self == .leftToRight || self == .rightToLeft || self == .verticalPaged }
+    /// The pages go sideways.
+    var isSideways: Bool { self == .leftToRight || self == .rightToLeft || self == .horizontal || self == .horizontalRtl }
+    /// The next page is on the left.
+    var isRTL: Bool { self == .rightToLeft || self == .horizontalRtl }
 
     var id: String { rawValue }
 
@@ -364,6 +370,8 @@ enum ReadMode: String, CaseIterable, Identifiable {
         case .verticalPaged: String(localized: "Top to Bottom")
         case .vertical: String(localized: "Continuous (Webtoon)")
         case .verticalGap: String(localized: "Continuous with Gaps")
+        case .horizontal: String(localized: "Continuous, Left to Right")
+        case .horizontalRtl: String(localized: "Continuous, Right to Left")
         }
     }
 
@@ -374,6 +382,7 @@ enum ReadMode: String, CaseIterable, Identifiable {
         case .verticalPaged: "arrow.down.square"
         case .vertical: "scroll"
         case .verticalGap: "rectangle.grid.1x2"
+        case .horizontal, .horizontalRtl: "rectangle.split.3x1"
         }
     }
 }
@@ -430,7 +439,59 @@ final class AppSettings {
     var searchLanguage: LanguageFilter { didSet { save(searchLanguage.rawValue, "searchLanguage") } }
     var searchSort: SearchSort { didSet { save(searchSort.rawValue, "searchSort") } }
 
-    var readMode: ReadMode { didSet { save(readMode.rawValue, "readMode") } }
+    // MARK: The gallery being read
+
+    /// The gallery open in the reader (its uid), and its own settings when it has them.
+    private var readingKey: String?
+    private var ownReading: GalleryReading?
+
+    /// The reader opened [uid]: read its own way, when it has one.
+    func readingStarted(_ uid: String) {
+        guard readingKey != uid else { return }
+        readingKey = uid
+        ownReading = GalleryReadings.get(uid)
+    }
+
+    func readingEnded(_ uid: String) {
+        guard readingKey == uid else { return }
+        readingKey = nil
+        ownReading = nil
+    }
+
+    /// A gallery is open in the reader (it can have its own settings).
+    var isReading: Bool { readingKey != nil }
+
+    /// Only for This Gallery: how the pages go is kept for the gallery being read, the others keep theirs.
+    var onlyThisGallery: Bool {
+        get { ownReading != nil }
+        set {
+            guard let readingKey, newValue != onlyThisGallery else { return }
+            ownReading = newValue ? GalleryReading(
+                readMode: usualReadMode.rawValue, doublePage: usualDoublePage.rawValue, doublePageCover: usualDoublePageCover,
+                doublePageSingleStep: usualDoublePageSingleStep, pageGap: usualPageGap, pageScale: usualContinuousPageScale,
+                autoCrop: usualAutoCrop
+            ) : nil
+            GalleryReadings.set(readingKey, ownReading)
+            layoutRevision &+= 1
+        }
+    }
+
+    /// Changes the gallery's own settings; false when it has none (the usual ones change then).
+    private func changeOwn(_ change: (inout GalleryReading) -> Void) -> Bool {
+        guard let readingKey, var own = ownReading else { return false }
+        change(&own)
+        if own != ownReading {
+            ownReading = own
+            GalleryReadings.set(readingKey, own)
+        }
+        return true
+    }
+
+    var readMode: ReadMode {
+        get { ownReading.flatMap { ReadMode(rawValue: $0.readMode) } ?? usualReadMode }
+        set { if !changeOwn({ $0.readMode = newValue.rawValue }) { usualReadMode = newValue } else { layoutRevision &+= 1 } }
+    }
+    private var usualReadMode: ReadMode { didSet { save(usualReadMode.rawValue, "readMode") } }
     var autoReadInterval: Double { didSet { save(autoReadInterval, "autoReadInterval") } }
     var autoScrollSecondsPerScreen: Double { didSet { save(autoScrollSecondsPerScreen, "autoScrollSecondsPerScreen") } }
     var continueAutoScrollOnDrag: Bool { didSet { save(continueAutoScrollOnDrag, "continueAutoScrollOnDrag") } }
@@ -438,11 +499,15 @@ final class AppSettings {
     var keepContinuousPageSize: Bool {
         didSet {
             defaults.set(keepContinuousPageSize, forKey: "keepContinuousPageSize")
-            if !keepContinuousPageSize { continuousPageScale = 1 }
+            if !keepContinuousPageSize { usualContinuousPageScale = 1; continuousPageScale = 1 }
         }
     }
     /// That size, against the default one (a whole page on screen).
-    var continuousPageScale: Double { didSet { defaults.set(continuousPageScale, forKey: "continuousPageScale") } }
+    var continuousPageScale: Double {
+        get { ownReading?.pageScale ?? usualContinuousPageScale }
+        set { if !changeOwn({ $0.pageScale = newValue }) { usualContinuousPageScale = newValue } }
+    }
+    private var usualContinuousPageScale: Double { didSet { defaults.set(usualContinuousPageScale, forKey: "continuousPageScale") } }
     /// Paged modes: pinching can make a page smaller than the screen (off: it fills the screen at least).
     var allowSmallerPages: Bool { didSet { save(allowSmallerPages, "allowSmallerPages") } }
 
@@ -478,7 +543,11 @@ final class AppSettings {
     var favoritesRefreshOnOpen: Bool { didSet { save(favoritesRefreshOnOpen, "favoritesRefreshOnOpen") } }
     var animatePageTurns: Bool { didSet { save(animatePageTurns, "animatePageTurns") } }
     /// Gap between pages in the "Continuous with Gaps" mode, in points.
-    var pageGap: Double { didSet { save(pageGap, "pageGap") } }
+    var pageGap: Double {
+        get { ownReading?.pageGap ?? usualPageGap }
+        set { if !changeOwn({ $0.pageGap = newValue }) { usualPageGap = newValue } }
+    }
+    private var usualPageGap: Double { didSet { save(usualPageGap, "pageGap") } }
     var screenOn: ScreenOn { didSet { save(screenOn.rawValue, "screenOn") } }
     var detectClipboard: Bool { didSet { save(detectClipboard, "detectClipboard") } }
     var tabBarPosition: TabBarPosition { didSet { save(tabBarPosition.rawValue, "tabBarPosition") } }
@@ -520,11 +589,23 @@ final class AppSettings {
     /// Translation: Apple's on-device translation is the last fallback (or the only one).
     var deviceTranslation: Bool { didSet { save(deviceTranslation, "deviceTranslation") } }
     /// Reader: two pages side by side (left-to-right / right-to-left modes).
-    var doublePage: DoublePage { didSet { save(doublePage.rawValue, "doublePage") } }
+    var doublePage: DoublePage {
+        get { ownReading.flatMap { DoublePage(rawValue: $0.doublePage) } ?? usualDoublePage }
+        set { if !changeOwn({ $0.doublePage = newValue.rawValue }) { usualDoublePage = newValue } else { layoutRevision &+= 1 } }
+    }
+    private var usualDoublePage: DoublePage { didSet { save(usualDoublePage.rawValue, "doublePage") } }
     /// Reader, double page: the first page (the cover) stays alone.
-    var doublePageCover: Bool { didSet { save(doublePageCover, "doublePageCover") } }
+    var doublePageCover: Bool {
+        get { ownReading?.doublePageCover ?? usualDoublePageCover }
+        set { if !changeOwn({ $0.doublePageCover = newValue }) { usualDoublePageCover = newValue } }
+    }
+    private var usualDoublePageCover: Bool { didSet { save(usualDoublePageCover, "doublePageCover") } }
     /// Double page: a turn moves on by one page instead of two.
-    var doublePageSingleStep: Bool { didSet { save(doublePageSingleStep, "doublePageSingleStep") } }
+    var doublePageSingleStep: Bool {
+        get { ownReading?.doublePageSingleStep ?? usualDoublePageSingleStep }
+        set { if !changeOwn({ $0.doublePageSingleStep = newValue }) { usualDoublePageSingleStep = newValue } }
+    }
+    private var usualDoublePageSingleStep: Bool { didSet { save(usualDoublePageSingleStep, "doublePageSingleStep") } }
     /// A swipe turns the page with a fade sweeping the way it went; the pages don't move with the finger.
     var swipeFades: Bool { didSet { save(swipeFades, "swipeFades") } }
     /// How a swipe and a tap turn pages. Also kept as swipeFades and
@@ -542,7 +623,11 @@ final class AppSettings {
         }
     }
     /// Reader: plain white / black margins are cut off the pages (paged modes).
-    var autoCrop: Bool { didSet { save(autoCrop, "autoCrop") } }
+    var autoCrop: Bool {
+        get { ownReading?.autoCrop ?? usualAutoCrop }
+        set { if !changeOwn({ $0.autoCrop = newValue }) { usualAutoCrop = newValue } }
+    }
+    private var usualAutoCrop: Bool { didSet { save(usualAutoCrop, "autoCrop") } }
     /// Rows pinned above the Home feed, both sites ("nh-popular,eh-popular").
     var homeRowsRaw: String { didSet { save(homeRowsRaw, "homeRows") } }
     /// E-Hentai commenters whose comments are hidden (names, one per line).
@@ -573,6 +658,16 @@ final class AppSettings {
     var downloadInterval: Double { didSet { save(downloadInterval, "downloadInterval") } }
     /// E-Hentai downloads: the original images (cost GP when large).
     var ehOriginalImages: Bool { didSet { save(ehOriginalImages, "ehOriginalImages") } }
+    /// Downloads go on while another app is in front.
+    var downloadInBackground: Bool { didSet { save(downloadInBackground, "downloadInBackground") } }
+    /// A notification when the downloads are done while the app is away.
+    var downloadNotices: Bool { didSet { save(downloadNotices, "downloadNotices") } }
+    /// E-Hentai downloads: asks once a day which have a newer version.
+    var checkNewerVersions: Bool { didSet { save(checkNewerVersions, "checkNewerVersions") } }
+    /// Favorites: an E-Hentai favorite's note shows under its title.
+    var favoriteNotes: Bool { didSet { save(favoriteNotes, "favoriteNotes") } }
+    /// The reader in full screen: the time and the battery at the top.
+    var readerClock: Bool { didSet { save(readerClock, "readerClock") } }
     /// What the app shows in the background / app switcher.
     var backgroundPrivacy: BackgroundPrivacy { didSet { save(backgroundPrivacy.rawValue, "backgroundPrivacy") } }
 
@@ -648,13 +743,13 @@ final class AppSettings {
         homeSort = SearchSort(rawValue: d.string(forKey: "homeSort") ?? "") ?? .recent
         searchLanguage = LanguageFilter(rawValue: d.string(forKey: "searchLanguage") ?? "") ?? .all
         searchSort = SearchSort(rawValue: d.string(forKey: "searchSort") ?? "") ?? .popular
-        readMode = ReadMode(rawValue: d.string(forKey: "readMode") ?? "") ?? .leftToRight
+        usualReadMode = ReadMode(rawValue: d.string(forKey: "readMode") ?? "") ?? .leftToRight
         autoReadInterval = d.object(forKey: "autoReadInterval") as? Double ?? 3
         autoScrollSecondsPerScreen = ReaderAutoScroll.shared.secondsPerScreen(value: d.object(forKey: "autoScrollSecondsPerScreen") as? Double ?? 10)
         continueAutoScrollOnDrag = d.bool(forKey: "continueAutoScrollOnDrag")
         keepContinuousPageSize = d.object(forKey: "keepContinuousPageSize") as? Bool ?? true
         allowSmallerPages = d.bool(forKey: "allowSmallerPages")
-        continuousPageScale = d.object(forKey: "continuousPageScale") as? Double ?? 1
+        usualContinuousPageScale = d.object(forKey: "continuousPageScale") as? Double ?? 1
         tabletHome = d.object(forKey: "tabletHome") as? Bool ?? true
         tabletDetail = d.object(forKey: "tabletDetail") as? Bool ?? true
         tabletDetailContent = TabletDetailContent(rawValue: d.string(forKey: "tabletDetailContent") ?? "") ?? .pages
@@ -671,7 +766,7 @@ final class AppSettings {
         autoReadPinned = d.object(forKey: "autoReadPinned") as? Bool ?? false
         favoritesRefreshOnOpen = d.object(forKey: "favoritesRefreshOnOpen") as? Bool ?? true
         animatePageTurns = d.object(forKey: "animatePageTurns") as? Bool ?? true
-        pageGap = d.object(forKey: "pageGap") as? Double ?? 6
+        usualPageGap = d.object(forKey: "pageGap") as? Double ?? 6
         screenOn = ScreenOn(rawValue: d.string(forKey: "screenOn") ?? "") ?? .fiveMinutes
         // Reading the clipboard shows the system paste prompt: opt in.
         detectClipboard = d.object(forKey: "detectClipboard") as? Bool ?? true
@@ -705,16 +800,16 @@ final class AppSettings {
         superResolution = SuperResolutionMode(rawValue: d.string(forKey: "superResolution") ?? "") ?? .auto
         superResolutionModel = SuperResolutionModel(rawValue: d.string(forKey: "superResolutionModel") ?? "") ?? .standard
         deviceTranslation = d.object(forKey: "deviceTranslation") as? Bool ?? true
-        doublePage = DoublePage(rawValue: d.string(forKey: "doublePage") ?? "") ?? .landscape
-        doublePageCover = d.object(forKey: "doublePageCover") as? Bool ?? true
-        doublePageSingleStep = d.bool(forKey: "doublePageSingleStep")
+        usualDoublePage = DoublePage(rawValue: d.string(forKey: "doublePage") ?? "") ?? .landscape
+        usualDoublePageCover = d.object(forKey: "doublePageCover") as? Bool ?? true
+        usualDoublePageSingleStep = d.bool(forKey: "doublePageSingleStep")
         swipeFades = d.bool(forKey: "swipeFades")
         let oldTurn = d.string(forKey: "pageTurn")
         swipeTurn = SwipeTurn(rawValue: d.string(forKey: "swipeTurn") ?? "")
             ?? (oldTurn == "sweep" || d.bool(forKey: "swipeFades") ? .sweep : .slide)
         tapTurn = TapTurn(rawValue: d.string(forKey: "tapTurn") ?? "")
             ?? (oldTurn == "spread" ? .spread : (d.object(forKey: "animatePageTurns") as? Bool ?? true) ? .slide : .fade)
-        autoCrop = d.bool(forKey: "autoCrop")
+        usualAutoCrop = d.bool(forKey: "autoCrop")
         homeRowsRaw = d.string(forKey: "homeRows") ?? "nh-popular,nh-week,eh-day,eh-popular"
         blockedCommenters = d.string(forKey: "blockedCommenters") ?? ""
         tapZones = TapZones(rawValue: d.string(forKey: "tapZones") ?? "") ?? .leftRight
@@ -732,6 +827,11 @@ final class AppSettings {
         downloadRetries = min(max(d.object(forKey: "downloadRetries") as? Int ?? 2, 0), 5)
         downloadInterval = min(max(d.double(forKey: "downloadInterval"), 0), 5)
         ehOriginalImages = d.bool(forKey: "ehOriginalImages")
+        downloadInBackground = d.object(forKey: "downloadInBackground") as? Bool ?? true
+        downloadNotices = d.object(forKey: "downloadNotices") as? Bool ?? true
+        checkNewerVersions = d.object(forKey: "checkNewerVersions") as? Bool ?? true
+        favoriteNotes = d.object(forKey: "favoriteNotes") as? Bool ?? true
+        readerClock = d.bool(forKey: "readerClock")
         backgroundPrivacy = BackgroundPrivacy(rawValue: d.string(forKey: "backgroundPrivacy") ?? "") ?? .blurImages
         useNhBlacklist = d.object(forKey: "useNhBlacklist") as? Bool ?? true
     }
@@ -792,7 +892,7 @@ final class AppSettings {
         values["homeSort"] = homeSort.rawValue
         values["searchLanguage"] = searchLanguage.rawValue
         values["searchSort"] = searchSort.rawValue
-        values["readMode"] = readMode.rawValue
+        values["readMode"] = usualReadMode.rawValue
         values["autoReadInterval"] = autoReadInterval
         values["autoScrollSecondsPerScreen"] = autoScrollSecondsPerScreen
         values["continueAutoScrollOnDrag"] = continueAutoScrollOnDrag
@@ -807,7 +907,7 @@ final class AppSettings {
         values["autoReadPinned"] = autoReadPinned
         values["favoritesRefreshOnOpen"] = favoritesRefreshOnOpen
         values["animatePageTurns"] = animatePageTurns
-        values["pageGap"] = pageGap
+        values["pageGap"] = usualPageGap
         values["screenOn"] = screenOn.rawValue
         values["detectClipboard"] = detectClipboard
         values["tabBarPosition"] = tabBarPosition.rawValue
@@ -834,14 +934,14 @@ final class AppSettings {
         values["readerInvert"] = readerInvert
         values["superResolution"] = superResolution.rawValue
         values["deviceTranslation"] = deviceTranslation
-        values["doublePage"] = doublePage.rawValue
-        values["doublePageCover"] = doublePageCover
-        values["doublePageSingleStep"] = doublePageSingleStep
+        values["doublePage"] = usualDoublePage.rawValue
+        values["doublePageCover"] = usualDoublePageCover
+        values["doublePageSingleStep"] = usualDoublePageSingleStep
         values["swipeFades"] = swipeFades
         values["swipeTurn"] = swipeTurn.rawValue
         values["allowSmallerPages"] = allowSmallerPages
         values["tapTurn"] = tapTurn.rawValue
-        values["autoCrop"] = autoCrop
+        values["autoCrop"] = usualAutoCrop
         values["homeRows"] = homeRowsRaw
         values["blockedCommenters"] = blockedCommenters
         values["tapZones"] = tapZones.rawValue
@@ -858,6 +958,11 @@ final class AppSettings {
         values["downloadRetries"] = downloadRetries
         values["downloadInterval"] = downloadInterval
         values["ehOriginalImages"] = ehOriginalImages
+        values["downloadInBackground"] = downloadInBackground
+        values["downloadNotices"] = downloadNotices
+        values["checkNewerVersions"] = checkNewerVersions
+        values["favoriteNotes"] = favoriteNotes
+        values["readerClock"] = readerClock
         values["backgroundPrivacy"] = backgroundPrivacy.rawValue
         values["useNhBlacklist"] = useNhBlacklist
         values["favoritesAllFolders"] = favoritesAllFolders.sorted().map(String.init).joined(separator: ",")
@@ -900,7 +1005,7 @@ final class AppSettings {
         case "homeSort": set(\.homeSort, string.flatMap(SearchSort.init(rawValue:)))
         case "searchLanguage": set(\.searchLanguage, string.flatMap(LanguageFilter.init(rawValue:)))
         case "searchSort": set(\.searchSort, string.flatMap(SearchSort.init(rawValue:)))
-        case "readMode": set(\.readMode, string.flatMap(ReadMode.init(rawValue:)))
+        case "readMode": set(\.usualReadMode, string.flatMap(ReadMode.init(rawValue:)))
         case "autoReadInterval": set(\.autoReadInterval, number.map { min(max($0.doubleValue, 1), 10) })
         case "autoScrollSecondsPerScreen": set(\.autoScrollSecondsPerScreen, number.map { ReaderAutoScroll.shared.secondsPerScreen(value: $0.doubleValue) })
         case "continueAutoScrollOnDrag": set(\.continueAutoScrollOnDrag, number?.boolValue)
@@ -918,7 +1023,7 @@ final class AppSettings {
             set(\.animatePageTurns, number?.boolValue)
             // From the Android app: a slide or a fade (Spread Fade stays, it has none).
             if tapTurn != .spread, (tapTurn == .slide) != animatePageTurns { tapTurn = animatePageTurns ? .slide : .fade }
-        case "pageGap": set(\.pageGap, number.map { min(max($0.doubleValue, 2), 60) })
+        case "pageGap": set(\.usualPageGap, number.map { min(max($0.doubleValue, 2), 60) })
         case "screenOn": set(\.screenOn, string.flatMap(ScreenOn.init(rawValue:)))
         case "detectClipboard": set(\.detectClipboard, number?.boolValue)
         case "tabBarPosition": set(\.tabBarPosition, string.flatMap(TabBarPosition.init(rawValue:)))
@@ -948,9 +1053,9 @@ final class AppSettings {
         case "readerInvert": set(\.readerInvert, number?.boolValue)
         case "superResolution": set(\.superResolution, string.flatMap(SuperResolutionMode.init(rawValue:)))
         case "deviceTranslation": set(\.deviceTranslation, number?.boolValue)
-        case "doublePage": set(\.doublePage, string.flatMap(DoublePage.init(rawValue:)))
-        case "doublePageCover": set(\.doublePageCover, number?.boolValue)
-        case "doublePageSingleStep": set(\.doublePageSingleStep, number?.boolValue)
+        case "doublePage": set(\.usualDoublePage, string.flatMap(DoublePage.init(rawValue:)))
+        case "doublePageCover": set(\.usualDoublePageCover, number?.boolValue)
+        case "doublePageSingleStep": set(\.usualDoublePageSingleStep, number?.boolValue)
         case "swipeFades":
             set(\.swipeFades, number?.boolValue)
             // From the Android app (a switch there): Swipe Fade or Slide.
@@ -958,7 +1063,7 @@ final class AppSettings {
         case "swipeTurn": set(\.swipeTurn, string.flatMap(SwipeTurn.init(rawValue:)))
         case "tapTurn": set(\.tapTurn, string.flatMap(TapTurn.init(rawValue:)))
         case "allowSmallerPages": set(\.allowSmallerPages, number?.boolValue)
-        case "autoCrop": set(\.autoCrop, number?.boolValue)
+        case "autoCrop": set(\.usualAutoCrop, number?.boolValue)
         case "homeRows": set(\.homeRowsRaw, string)
         case "blockedCommenters": set(\.blockedCommenters, string)
         case "tapZones": set(\.tapZones, string.flatMap(TapZones.init(rawValue:)))
@@ -975,6 +1080,11 @@ final class AppSettings {
         case "downloadRetries": set(\.downloadRetries, number.map { min(max($0.intValue, 0), 5) })
         case "downloadInterval": set(\.downloadInterval, number.map { min(max($0.doubleValue, 0), 5) })
         case "ehOriginalImages": set(\.ehOriginalImages, number?.boolValue)
+        case "downloadInBackground": set(\.downloadInBackground, number?.boolValue)
+        case "downloadNotices": set(\.downloadNotices, number?.boolValue)
+        case "checkNewerVersions": set(\.checkNewerVersions, number?.boolValue)
+        case "favoriteNotes": set(\.favoriteNotes, number?.boolValue)
+        case "readerClock": set(\.readerClock, number?.boolValue)
         case "backgroundPrivacy": set(\.backgroundPrivacy, string.flatMap(BackgroundPrivacy.init(rawValue:)))
         case "useNhBlacklist":
             let before = useNhBlacklist

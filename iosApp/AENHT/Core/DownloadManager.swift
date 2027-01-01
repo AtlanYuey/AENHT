@@ -39,6 +39,22 @@ struct DownloadRecord: Codable, Identifiable, Hashable {
     var pageCount: Int? = nil
     var categoryLabel: String? = nil
     var language: String? = nil
+    /// Why the app paused it (the user didn't): `ehLimit` or `ehBanned`.
+    var errorKind: String? = nil
+    /// E-Hentai: the older version this one takes the place of (its uid); that one is deleted once this one is whole.
+    var replaces: String? = nil
+    /// E-Hentai: the newest version of this gallery (its uid), when it was replaced on the site.
+    var newest: String? = nil
+
+    /// E-Hentai's image limit is used up.
+    static let ehLimit = "eh_limit"
+    /// E-Hentai has paused access from this network.
+    static let ehBanned = "eh_banned"
+
+    /// Downloading, or waiting its turn.
+    var isActive: Bool { state == .downloading || state == .queued }
+    /// Paused by the app because E-Hentai answers no more pages.
+    var isStopped: Bool { state == .paused && (errorKind == Self.ehLimit || errorKind == Self.ehBanned) }
 
     var siteKind: SiteKind { site ?? .nhentai }
     var uid: String { siteKind == .nhentai ? "nh:\(id)" : "eh:\(id):\(token ?? "")" }
@@ -80,10 +96,40 @@ final class DownloadManager {
 
     private init() {
         records = Self.loadIndex()
-        // Downloads interrupted by the app being closed resume as paused.
-        for index in records.indices where records[index].state == .downloading || records[index].state == .queued {
-            records[index].state = .paused
+        // Downloads interrupted by the app being closed are paused (see resumeInterrupted).
+        interrupted = records.filter(\.isActive).map(\.uid)
+        for index in records.indices where records[index].isActive { records[index].state = .paused }
+    }
+
+    /// Downloads that were under way when the app was closed.
+    @ObservationIgnored private var interrupted: [String] = []
+
+    /// Downloads the app was closed in the middle of go on (Download Settings › Download in Background).
+    func resumeInterrupted() {
+        let uids = interrupted
+        interrupted = []
+        guard AppSettings.shared.downloadInBackground else { return }
+        for uid in uids where record(uid: uid)?.state == .paused { resume(uid: uid) }
+    }
+
+    /// Downloads that wait for the app to come back.
+    @ObservationIgnored private var suspended: [String] = []
+
+    /// The app was left and has no time to go on: what is under way goes on when it comes back.
+    func suspend() {
+        for uid in records.filter(\.isActive).map(\.uid) {
+            tasks[uid]?.cancel()
+            tasks[uid] = nil
+            _ = nextRun(uid)
+            if !suspended.contains(uid) { suspended.append(uid) }
         }
+        saveIndex()
+    }
+
+    func resumeSuspended() {
+        let uids = suspended
+        suspended = []
+        for uid in uids where record(uid: uid)?.isActive == true { resume(uid: uid) }
     }
 
     /// Downloads that failed (the network went away) carry on when it comes back.
@@ -178,23 +224,28 @@ final class DownloadManager {
             saveIndex()
         }
         if let data { saveDetail(data, of: detail) }
+        DownloadWork.shared.userStarted()
         resume(detail.id)
     }
 
-    /// Downloads an E-Hentai gallery ([card] gives its cover).
-    func start(eh detail: EhGalleryDetail, card: GalleryItem) {
+    /// Downloads an E-Hentai gallery ([card] gives its cover). [replaces]:
+    /// the download of an older version it takes the place of (its uid).
+    func start(eh detail: EhGalleryDetail, card: GalleryItem, replaces: String? = nil) {
         let uid = "eh:\(detail.gid):\(detail.token)"
-        if record(uid: uid) == nil {
+        if record(uid: uid) != nil {
+            if let replaces { update(uid) { $0.replaces = replaces } }
+        } else {
             records.insert(DownloadRecord(
                 id: Int(detail.gid), mediaID: "", title: detail.title,
                 thumbnail: card.absoluteThumb ?? detail.cover, thumbWidth: card.thumbnailWidth,
                 thumbHeight: card.thumbnailHeight, pages: Self.ehPages(detail.thumbnails), completed: 0,
                 state: .queued, added: Date(), site: .ehentai, token: detail.token,
                 pageCount: Int(detail.pages), categoryLabel: detail.category?.label,
-                language: detail.language?.split(separator: " ").first.map { $0.lowercased() }
+                language: detail.language?.split(separator: " ").first.map { $0.lowercased() }, replaces: replaces
             ), at: 0)
             saveIndex()
         }
+        DownloadWork.shared.userStarted()
         resume(uid: uid)
     }
 
@@ -211,7 +262,9 @@ final class DownloadManager {
         guard tasks[uid] == nil, let index = records.firstIndex(where: { $0.uid == uid }),
               records[index].state != .finished else { return }
         records[index].state = .downloading
+        records[index].errorKind = nil
         saveIndex()
+        DownloadWork.shared.changed()
         let run = nextRun(uid)
         tasks[uid] = Task { [weak self] in
             await self?.run(uid, run)
@@ -226,13 +279,46 @@ final class DownloadManager {
 
     private func isCurrent(_ uid: String, _ run: Int) -> Bool { runs[uid] == run && !Task.isCancelled }
 
-    func pause(uid: String) {
+    func pause(uid: String) { pause(uid: uid, errorKind: nil) }
+
+    /// [errorKind]: why the app paused it (the user didn't).
+    private func pause(uid: String, errorKind: String?) {
         tasks[uid]?.cancel()
         tasks[uid] = nil
         _ = nextRun(uid)
-        update(uid) { $0.state = .paused }
+        update(uid) {
+            $0.state = .paused
+            $0.errorKind = errorKind
+        }
         saveIndex()
     }
+
+    func pauseAll() {
+        for uid in records.filter(\.isActive).map(\.uid) { pause(uid: uid) }
+    }
+
+    /// E-Hentai answers no more pages ([kind]): all its downloads wait for the user, none asks it again.
+    private func stopEh(_ kind: String) {
+        Diagnostics.shared.log(category: "downloads", message: "paused: \(kind)")
+        DownloadWork.shared.stopped(kind)
+        for uid in records.filter({ $0.siteKind == .ehentai && $0.isActive }).map(\.uid) { pause(uid: uid, errorKind: kind) }
+    }
+
+    /// The downloads `stopEh` paused go on.
+    func resumeStopped() {
+        for uid in records.filter(\.isStopped).map(\.uid) { resume(uid: uid) }
+    }
+
+    /// Why E-Hentai's downloads can't go on, from a failed request; nil: only that request failed.
+    nonisolated private static func stopKind(_ reason: String?) -> String? {
+        switch reason {
+        case "limitReached": DownloadRecord.ehLimit
+        case "banned": DownloadRecord.ehBanned
+        default: nil
+        }
+    }
+
+    private struct EhStopped: Error { let kind: String }
 
     func delete(uid: String) {
         tasks[uid]?.cancel()
@@ -243,6 +329,120 @@ final class DownloadManager {
         }
         records.removeAll { $0.uid == uid }
         saveIndex()
+        DownloadWork.shared.changed()
+    }
+
+    // MARK: Newer versions (E-Hentai)
+
+    @ObservationIgnored private var checking = false
+
+    /// Asks E-Hentai which downloads have a newer version, once a day at most
+    /// (Download Settings › Check for Newer Versions).
+    func checkNewer() {
+        let key = "downloadsCheckedAt"
+        let defaults = UserDefaults.standard
+        let settings = AppSettings.shared
+        let now = Date()
+        guard settings.checkNewerVersions, settings.ehentaiEnabled, !checking,
+              now.timeIntervalSince(defaults.object(forKey: key) as? Date ?? .distantPast) > 24 * 3600 else { return }
+        let all = records.filter { $0.siteKind == .ehentai && $0.token?.isEmpty == false }
+        guard !all.isEmpty else { return }
+        checking = true
+        Task {
+            defer { checking = false }
+            do {
+                for start in stride(from: 0, to: all.count, by: 25) {
+                    let some = all[start..<min(start + 25, all.count)]
+                    let newer = try await EhService.shared.newerVersions(some.map(\.item.kotlinKey))
+                    for old in some where record(uid: old.uid)?.newest != newer[old.id] {
+                        update(old.uid) { $0.newest = newer[old.id] }
+                    }
+                }
+                defaults.set(now, forKey: key)
+                saveIndex()
+            } catch {
+                // Asked again in an hour.
+                defaults.set(now.addingTimeInterval(-23 * 3600), forKey: key)
+            }
+        }
+    }
+
+    /// A newer version of [record] is there, and isn't being downloaded yet.
+    func canUpdate(_ record: DownloadRecord) -> Bool {
+        guard let newest = record.newest, newest != record.uid else { return false }
+        return self.record(uid: newest)?.replaces != record.uid
+    }
+
+    /// Downloads the newest version of a download. Pages that stayed the same
+    /// are taken from it; it goes once the new one is whole.
+    func updateToNewest(uid: String, known: String? = nil) async throws {
+        guard let newest = known ?? record(uid: uid)?.newest else { return }
+        let parts = newest.split(separator: ":").map(String.init)
+        guard parts.count == 3, let gid = Int(parts[1]) else { return }
+        let detail = try await EhService.shared.gallery(gid: gid, token: parts[2])
+        let new = "eh:\(detail.gid):\(detail.token)"
+        let done = record(uid: new)?.state == .finished
+        var card = GalleryItem(ehDetail: detail, preview: record(uid: uid)?.item)
+        card.absoluteThumb = detail.cover ?? card.absoluteThumb
+        start(eh: detail, card: card, replaces: uid)
+        if done, let whole = record(uid: new) {
+            finishReplacing(whole)
+            saveIndex()
+        }
+    }
+
+    /// Downloads whose newer version is being asked for.
+    private(set) var updating = Set<String>()
+    /// Why the last update couldn't begin.
+    var updateError: String?
+
+    /// Downloads the newest versions of several downloads, stopping at the first that can't be.
+    func updateToNewest(uids: [String]) {
+        let wanted = uids.filter { !updating.contains($0) }
+        updating.formUnion(wanted)
+        Task {
+            defer { updating.subtract(wanted) }
+            do {
+                for uid in wanted {
+                    try await updateToNewest(uid: uid)
+                    updating.remove(uid)
+                }
+            } catch {
+                updateError = ErrorText.of(error)
+            }
+        }
+    }
+
+    /// The pages [record] shares with the version it replaces ([old]), copied from there.
+    nonisolated private static func reusePages(_ record: DownloadRecord, from old: DownloadRecord) {
+        let source = folder(old), target = folder(record)
+        var known: [String: URL] = [:]
+        for page in old.pages {
+            if let token = EhParser.shared.pageToken(pageUrl: page.remote) { known[token] = source.appendingPathComponent(page.file) }
+        }
+        for page in record.pages {
+            guard let token = EhParser.shared.pageToken(pageUrl: page.remote), let from = known[token] else { continue }
+            let file = target.appendingPathComponent(page.file)
+            guard imageExtension(of: file) == nil, imageExtension(of: from) != nil else { continue }
+            let part = target.appendingPathComponent("\(page.file).part-\(UUID().uuidString)")
+            if (try? FileManager.default.copyItem(at: from, to: part)) != nil { _ = commit(part, to: file) }
+        }
+    }
+
+    /// A newer version is whole: it has the older one's place in the history
+    /// and its reading settings, and that one goes.
+    private func finishReplacing(_ record: DownloadRecord) {
+        guard let oldUid = record.replaces else { return }
+        update(record.uid) { $0.replaces = nil }
+        guard oldUid != record.uid, let old = self.record(uid: oldUid) else { return }
+        let history = AppModel.container.mainContext
+        if let page = history.lastReadPage(key: oldUid) {
+            let token = old.pages.indices.contains(page) ? EhParser.shared.pageToken(pageUrl: old.pages[page].remote) : nil
+            let same = token.flatMap { token in record.pages.firstIndex { EhParser.shared.pageToken(pageUrl: $0.remote) == token } }
+            history.carryHistory(from: oldUid, to: record.item, page: same ?? min(max(0, page), max(0, record.totalPages - 1)))
+        }
+        GalleryReadings.carry(from: oldUid, to: record.uid)
+        delete(uid: oldUid)
     }
 
     // MARK: Worker
@@ -273,6 +473,7 @@ final class DownloadManager {
             tasks[uid] = nil
             update(uid) { $0.state = .failed }
             saveIndex()
+            if let record = record(uid: uid) { DownloadWork.shared.ended(record) }
             return
         }
         guard isCurrent(uid, run), let record = record(uid: uid) else { return }
@@ -282,6 +483,10 @@ final class DownloadManager {
         // Pages an earlier run didn't finish.
         for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where name.contains(".part") {
             try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+        }
+        if let old = record.replaces.flatMap({ self.record(uid: $0) }) {
+            await Task.detached(priority: .userInitiated) { Self.reusePages(record, from: old) }.value
+            guard isCurrent(uid, run) else { return }
         }
         var failures = 0
         // A file that isn't a picture (an error page saved by an earlier version) is downloaded again.
@@ -296,7 +501,7 @@ final class DownloadManager {
         // Each page goes to a file of this run first; only while the run is still
         // the current one is it moved into place (a paused, deleted or restarted
         // download never writes over the pages of the one that replaced it).
-        await withTaskGroup(of: (file: URL, part: URL?).self) { group in
+        await withTaskGroup(of: (file: URL, part: URL?, stopped: String?).self) { group in
             var iterator = pending.makeIterator()
             func addNext() -> Bool {
                 guard let page = iterator.next() else { return false }
@@ -304,9 +509,13 @@ final class DownloadManager {
                     if interval > 0 { try? await Task.sleep(for: .seconds(interval)) }
                     let file = folder.appendingPathComponent(page.file)
                     let part = folder.appendingPathComponent("\(page.file).part\(run)")
-                    let ok = isEh ? await Self.fetchEh(page, to: part, attempts: attempts, original: original)
-                        : await Self.fetch(page.remote, to: part, attempts: attempts)
-                    return (file, ok ? part : nil)
+                    do {
+                        let ok = isEh ? try await Self.fetchEh(page, to: part, attempts: attempts, original: original)
+                            : try await Self.fetch(page.remote, to: part, attempts: attempts)
+                        return (file, ok ? part : nil, nil)
+                    } catch {
+                        return (file, nil, (error as? EhStopped)?.kind)
+                    }
                 }
                 return true
             }
@@ -319,6 +528,11 @@ final class DownloadManager {
                     if let part = result.part { try? FileManager.default.removeItem(at: part) }
                     group.cancelAll()
                     continue // Waits for the others, to remove their files too.
+                }
+                if let kind = result.stopped {
+                    stopEh(kind)
+                    group.cancelAll()
+                    continue
                 }
                 if let part = result.part, Self.commit(part, to: result.file) {
                     update(uid) { $0.completed += 1 }
@@ -335,6 +549,10 @@ final class DownloadManager {
         tasks[uid] = nil
         update(uid) { record in
             record.state = failures == 0 && record.completed >= record.totalPages ? .finished : .failed
+        }
+        if let ended = self.record(uid: uid) {
+            DownloadWork.shared.ended(ended)
+            if ended.state == .finished { finishReplacing(ended) }
         }
         saveIndex()
     }
@@ -359,9 +577,16 @@ final class DownloadManager {
         guard var record = record(uid: uid), let token = record.token else { return false }
         var thumbPage = 1
         while record.pages.count < record.totalPages {
+            await Connectivity.shared.awaitOnline()
             guard isCurrent(uid, run) else { return false }
-            guard let thumbs = try? await EhService.shared.thumbnails(gid: record.id, token: token, page: thumbPage),
-                  !thumbs.isEmpty else { break }
+            let thumbs: [EhThumbnail]
+            do {
+                thumbs = try await EhService.shared.thumbnails(gid: record.id, token: token, page: thumbPage)
+            } catch {
+                if isCurrent(uid, run), let kind = Self.stopKind((error as? EhError)?.kind) { stopEh(kind) }
+                return false
+            }
+            if thumbs.isEmpty { break }
             // Paused, deleted or restarted while the page loaded: its pages aren't this run's to add.
             guard isCurrent(uid, run) else { return false }
             update(uid) { current in
@@ -379,22 +604,27 @@ final class DownloadManager {
     }
 
     /// An E-Hentai page: its image link first, then the image (another node when it fails).
-    nonisolated private static func fetchEh(_ page: DownloadRecord.Page, to file: URL, attempts: Int, original: Bool) async -> Bool {
+    nonisolated private static func fetchEh(_ page: DownloadRecord.Page, to file: URL, attempts: Int, original: Bool) async throws -> Bool {
         var reloadKey: String?
         for attempt in 0..<max(1, attempts) {
+            await Connectivity.shared.awaitOnline()
             if Task.isCancelled { return false }
-            guard let info = try? await EhService.shared.call({ try await $0.imagePage(pageUrl: page.remote, reloadKey: reloadKey) }) else {
+            let info: EhImagePage
+            do {
+                info = try await EhService.shared.call { try await $0.imagePage(pageUrl: page.remote, reloadKey: reloadKey) }
+            } catch {
+                if let kind = stopKind((error as? EhError)?.kind) { throw EhStopped(kind: kind) }
                 try? await Task.sleep(for: .seconds(Double(2 * (attempt + 1))))
                 continue
             }
             let url = original ? (info.originalUrl ?? info.imageUrl) : info.imageUrl
-            if await fetch(url, to: file, attempts: 1) { return true }
+            if try await fetch(url, to: file, attempts: 1, isEh: true) { return true }
             reloadKey = info.reloadKey
         }
         return false
     }
 
-    nonisolated private static func fetch(_ remote: String, to file: URL, attempts: Int = 3) async -> Bool {
+    nonisolated private static func fetch(_ remote: String, to file: URL, attempts: Int = 3, isEh: Bool = false) async throws -> Bool {
         guard let url = URL(string: remote) else { return false }
         var request = URLRequest(url: url)
         // Original images (and ExHentai's servers) need the account's cookies.
@@ -402,16 +632,25 @@ final class DownloadManager {
             request.setValue(cookies, forHTTPHeaderField: "Cookie")
         }
         for attempt in 0..<attempts {
+            await Connectivity.shared.awaitOnline()
             if Task.isCancelled { return false }
             do {
                 let (data, response) = try await URLSession.shared.data(for: request)
                 // An answer that isn't a picture (an error page with status 200) is not the page.
                 guard let http = response as? HTTPURLResponse, http.statusCode == 200,
                       imageExtension(of: data) != nil else {
+                    // What E-Hentai answers in place of a picture may say that no more will come.
+                    if isEh, let http = response as? HTTPURLResponse, http.statusCode != 200 || data.count < 4096,
+                       let kind = stopKind(EhParser.shared.stopReason(status: Int32(http.statusCode),
+                                                                      text: String(decoding: data.prefix(4096), as: UTF8.self))) {
+                        throw EhStopped(kind: kind)
+                    }
                     throw URLError(.badServerResponse)
                 }
                 try data.write(to: file, options: .atomic)
                 return true
+            } catch let stopped as EhStopped {
+                throw stopped
             } catch {
                 if attempt < attempts - 1 { try? await Task.sleep(for: .seconds(Double(attempt + 1))) }
             }
@@ -469,6 +708,7 @@ final class DownloadManager {
     private func update(_ uid: String, _ change: (inout DownloadRecord) -> Void) {
         guard let index = records.firstIndex(where: { $0.uid == uid }) else { return }
         change(&records[index])
+        DownloadWork.shared.changed()
     }
 
     // MARK: Storage

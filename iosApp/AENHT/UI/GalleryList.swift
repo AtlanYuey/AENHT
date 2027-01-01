@@ -84,6 +84,7 @@ struct GalleryList: View {
             layout: GalleryListLayoutKey(
                 style: settings.listStyle,
                 showTags: settings.showTags,
+                notes: settings.favoriteNotes,
                 columns: [settings.columns(isLandscape: false), settings.columns(isLandscape: true)],
                 dynamicType: dynamicTypeSize,
                 font: AppFont.shared.family
@@ -112,6 +113,7 @@ struct GalleryList: View {
 struct GalleryListLayoutKey: Equatable {
     var style: GalleryListStyle
     var showTags: Bool
+    var notes: Bool
     var columns: [Int]
     var dynamicType: DynamicTypeSize
     var font: String?
@@ -490,6 +492,14 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         cardVersion += 1
         var card = NativeGalleryCard(item: item, style: style, fixed: fixed,
                                      showsSiteBadge: environment.showsSiteBadge, version: cardVersion)
+        if let note = item.shownNote {
+            let environment = environment
+            card.note = {
+                UIHostingConfiguration {
+                    CardNote(note: note, overlay: style == .compact).modifier(ListCellEnvironment(values: environment))
+                }.margins(.all, 0)
+            }
+        }
         if let badge = environment.galleryCoverBadge {
             let environment = environment
             card.overlay = {
@@ -948,12 +958,14 @@ final class CardMetrics {
         let fontSize: CGFloat
     }
     private var lines: [TitleKey: Int] = [:]
+    private var notes: [TitleKey: CGFloat] = [:]
 
     func clear() {
         titleHeights = [:]
         footerHeight = nil
         row = nil
         lines = [:]
+        notes = [:]
     }
 
     func cardSize(_ item: GalleryItem, style: GalleryListStyle, width: CGFloat,
@@ -964,16 +976,32 @@ final class CardMetrics {
             return Size(height: ceil(cover), fixed: GalleryCard.Fixed(titleLines: 2, titleHeight: 0, footerHeight: nil))
         case .grid:
             let title = max(34, titleHeight(2, environment))
-            return Size(height: ceil(width * 4 / 3 + 6 + title),
-                        fixed: GalleryCard.Fixed(titleLines: 2, titleHeight: title, footerHeight: nil))
+            let note = noteHeight(item, width: width, environment)
+            return Size(height: ceil(width * 4 / 3 + 6 + title + (note.map { 6 + $0 } ?? 0)),
+                        fixed: GalleryCard.Fixed(titleLines: 2, titleHeight: title, footerHeight: nil, noteHeight: note))
         case .waterfall, .list:
             let count = titleLines(item, width: width, traits: traits)
             let title = titleHeight(count, environment)
             let showsFooter = AppSettings.shared.showTags || (item.rating ?? 0) > 0
             let footer = showsFooter ? measuredFooter(environment) : nil
-            let height = cover + 6 + title + (footer.map { 6 + $0 } ?? 0)
-            return Size(height: ceil(height), fixed: GalleryCard.Fixed(titleLines: count, titleHeight: title, footerHeight: footer))
+            let note = noteHeight(item, width: width, environment)
+            let height = cover + 6 + title + (footer.map { 6 + $0 } ?? 0) + (note.map { 6 + $0 } ?? 0)
+            return Size(height: ceil(height),
+                        fixed: GalleryCard.Fixed(titleLines: count, titleHeight: title, footerHeight: footer, noteHeight: note))
         }
+    }
+
+    /// The height of a favorite's note under the card, nil without one.
+    private func noteHeight(_ item: GalleryItem, width: CGFloat, _ environment: EnvironmentValues) -> CGFloat? {
+        guard let note = item.shownNote else { return nil }
+        let key = TitleKey(uid: item.uid, text: note, width: width, fontSize: 0)
+        if let known = notes[key] { return known }
+        let host = UIHostingController(rootView: CardNote(note: note).environment(\.dynamicTypeSize, environment.dynamicTypeSize)
+            .environment(\.font, AppFont.shared.family == nil ? nil : .body))
+        let height = ceil(host.sizeThatFits(in: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)).height)
+        if notes.count >= 4096 { notes.removeAll(keepingCapacity: true) }
+        notes[key] = height
+        return height
     }
 
     /// How many lines (one or two) the card's title takes at [width].

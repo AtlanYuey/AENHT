@@ -101,6 +101,8 @@ struct GalleryItem: Decodable, Identifiable, Hashable {
     var ehTags: [String] = []
     var ehLanguage: String?
     var favoriteFolder: Int?
+    /// The note kept with a favorite (E-Hentai).
+    var note: String?
 
     /// Unique across both sites ("nh:123", "eh:123:token").
     var uid: String { site == .nhentai ? "nh:\(id)" : "eh:\(id):\(token ?? "")" }
