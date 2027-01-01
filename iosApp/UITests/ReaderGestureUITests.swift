@@ -415,6 +415,23 @@ final class ReaderGestureUITests: XCTestCase {
         }
     }
 
+    /// Downloads that wait for the image limit, and ones with a newer version, say so above the list.
+    func testDownloadNotices() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reader-fixture", "--fixture-downloads"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Resume All"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["Update All"].exists)
+        XCTAssertTrue(app.staticTexts["Newer versions available: 1"].exists)
+        sleep(2)
+        save("downloads")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(3)
+        save("downloads-upright")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.terminate()
+    }
+
     /// Back from a gallery opened from the search's results, the results are where they were.
     func testSearchStays() {
         let app = XCUIApplication()

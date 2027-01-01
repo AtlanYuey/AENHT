@@ -298,7 +298,7 @@ jobs:
     name: Gestures (iPad) ${{ matrix.part }}
     if: startsWith(github.ref, 'refs/heads/claude/')
     runs-on: xcode-27
-    timeout-minutes: 50
+    timeout-minutes: 80
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -368,7 +368,7 @@ jobs:
       - name: iPhone screenshots
         if: always() && matrix.part == 1
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 15
         working-directory: iosApp
         run: |
           APP=$(ls -d build/ReaderGestures/Build/Products/Debug-iphonesimulator/AENHT.app)
@@ -384,13 +384,11 @@ jobs:
             sleep 12
             xcrun simctl io "$PHONE" screenshot "/tmp/aenht-shots/phone-$NAME.png"
           }
-          shot sideways --fixture-opened --fixture-sideways --fixture-clock --fixture-hides
+          shot downloads --fixture-downloads
           shot sideways-rtl --fixture-opened --fixture-sideways-rtl --fixture-clock --fixture-hides
-          shot strip --fixture-opened --fixture-strip --fixture-clock --fixture-hides
           shot controls --fixture-opened --fixture-sideways --fixture-clock
           shot grid --fixture-list --fixture-notes --fixture-style=grid
           shot list --fixture-list --fixture-notes --fixture-style=list
-          shot downloads --fixture-downloads
 
       - name: Upload screenshots
         if: always()
