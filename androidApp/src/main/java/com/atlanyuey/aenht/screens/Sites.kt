@@ -5,7 +5,6 @@ package com.atlanyuey.aenht.screens
 import android.annotation.SuppressLint
 import android.webkit.CookieManager
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -20,7 +19,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.atlanyuey.aenht.core.*
 import com.atlanyuey.aenht.shared.site.Site
 import com.atlanyuey.aenht.shared.translate.LlmService
@@ -220,17 +218,16 @@ class EhLoginScreen : Screen() {
             // A WebView: not drawn into the bar's glass (it flickered there).
             contentUnderGlass = false,
         ) { padding ->
-            AndroidView(
-                // Gone with the page (a WebView left alive keeps its memory and page running).
-                onRelease = { web -> web.stopLoading(); web.destroy() },
+            WebPage(
                 modifier = Modifier.fillMaxSize().padding(padding),
-                factory = { context ->
+                onLost = { navigator.pop() },
+                create = { context ->
                     WebView(context).apply {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         CookieManager.getInstance().setAcceptCookie(true)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                        webViewClient = object : WebViewClient() {
+                        webViewClient = object : WebPageClient() {
                             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                                 if (com.atlanyuey.aenht.BuildConfig.DEBUG) android.util.Log.d("AENHT-WEB", "E-Hentai login page: ${url?.substringBefore('?')}")
                                 loading = true
@@ -930,14 +927,14 @@ class EhWebScreen(private val url: String, private val titleKey: String) : Scree
     @SuppressLint("SetJavaScriptEnabled")
     @Composable
     override fun Content() {
+        val navigator = LocalNavigator.current
         val target = if (exHentaiActive) url.replace("https://e-hentai.org", "https://exhentai.org") else url
         // A WebView: not drawn into the bar's glass (it flickered there).
         ScreenScaffold(title = tr(titleKey), trailing = { if (loading) ActivityIndicator(size = 18.dp) }, contentUnderGlass = false) { padding ->
-            AndroidView(
-                // Gone with the page (a WebView left alive keeps its memory and page running).
-                onRelease = { web -> web.stopLoading(); web.destroy() },
+            WebPage(
                 modifier = Modifier.fillMaxSize().padding(padding),
-                factory = { context ->
+                onLost = { navigator.pop() },
+                create = { context ->
                     WebView(context).apply {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
@@ -949,7 +946,7 @@ class EhWebScreen(private val url: String, private val titleKey: String) : Scree
                             if (host.contains("exhentai")) EhAuth.igneous?.takeIf { it.isNotEmpty() && it != "mystery" }?.let { cookies.setCookie(host, "igneous=$it; path=/") }
                         }
                         cookies.flush()
-                        webViewClient = object : WebViewClient() {
+                        webViewClient = object : WebPageClient() {
                             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) { loading = true }
                             override fun onPageFinished(view: WebView?, url: String?) { loading = false }
                         }

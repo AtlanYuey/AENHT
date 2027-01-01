@@ -83,4 +83,18 @@ class DeviceLoginScreenTest {
         Log.i("AENHT-SCREEN", "E-Hentai login jumps: $jumps")
         assertTrue("the login page flickers ($jumps jumps in 10 s)", jumps <= 4)
     }
+
+    /** The page's process crashes (as when Android is short of memory): the page comes back, the app stays. */
+    @Test fun aCrashedPageLoadsAgain() {
+        val pages = mutableListOf<android.webkit.WebView>()
+        compose.setContent {
+            com.atlanyuey.aenht.ui.components.WebPage(onLost = {}) { context ->
+                android.webkit.WebView(context).apply {
+                    webViewClient = com.atlanyuey.aenht.ui.components.WebPageClient()
+                    loadUrl(if (pages.isEmpty()) "chrome://crash" else "about:blank")
+                }.also { pages += it }
+            }
+        }
+        compose.waitUntil(30_000) { pages.size == 2 }
+    }
 }

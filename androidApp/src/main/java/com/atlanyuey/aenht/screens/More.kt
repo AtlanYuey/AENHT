@@ -17,7 +17,6 @@ import android.text.format.DateUtils
 import android.text.format.Formatter
 import android.webkit.CookieManager
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -74,7 +73,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import coil3.SingletonImageLoader
 import com.atlanyuey.aenht.BuildConfig
 import com.atlanyuey.aenht.R
@@ -128,6 +126,8 @@ import com.atlanyuey.aenht.ui.components.Txt
 import com.atlanyuey.aenht.ui.components.anchor
 import com.atlanyuey.aenht.ui.components.rememberAnchor
 import com.atlanyuey.aenht.ui.components.section
+import com.atlanyuey.aenht.ui.components.WebPage
+import com.atlanyuey.aenht.ui.components.WebPageClient
 import com.atlanyuey.aenht.ui.theme.AppTheme
 import com.atlanyuey.aenht.ui.theme.Icons
 import com.atlanyuey.aenht.ui.theme.Type
@@ -457,17 +457,16 @@ class LoginScreen : Screen() {
             // A WebView: not drawn into the bar's glass (it flickered there).
             contentUnderGlass = false,
         ) { padding ->
-            AndroidView(
-                // Gone with the page (a WebView left alive keeps its memory and page running).
-                onRelease = { web -> web.stopLoading(); web.destroy() },
+            WebPage(
                 modifier = Modifier.fillMaxSize().padding(padding),
-                factory = { context ->
+                onLost = { navigator.pop() },
+                create = { context ->
                     WebView(context).apply {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         CookieManager.getInstance().setAcceptCookie(true)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                        webViewClient = object : WebViewClient() {
+                        webViewClient = object : WebPageClient() {
                             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                                 if (com.atlanyuey.aenht.BuildConfig.DEBUG) android.util.Log.d("AENHT-WEB", "nhentai login page: ${url?.substringBefore('?')}")
                                 loading = true
