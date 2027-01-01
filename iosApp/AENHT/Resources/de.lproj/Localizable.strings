@@ -728,11 +728,11 @@
 "Waiting for Network" = "Warten auf Netzwerk";
 "Pause All" = "Alle pausieren";
 "Resume All" = "Alle fortsetzen";
-"%lld galleries downloaded" = "Geladene Galerien: %lld";
+"Galleries downloaded: %lld" = "Geladene Galerien: %lld";
 "%lld couldn't be downloaded" = "Nicht geladen: %lld";
 "The image limit of your E-Hentai account is used up. Resume the downloads once it has recovered." = "Das Bildlimit deines E-Hentai-Kontos ist aufgebraucht. Setze die Downloads fort, sobald es sich erholt hat.";
 "E-Hentai has paused access from this network for a while. Resume the downloads later." = "E-Hentai hat den Zugriff aus diesem Netzwerk vorübergehend gesperrt. Setze die Downloads später fort.";
-"%lld downloads have a newer version." = "Downloads mit neuerer Version: %lld.";
+"Newer versions available: %lld" = "Downloads mit neuerer Version: %lld.";
 "Update All" = "Alle aktualisieren";
 "Update to Newer Version" = "Auf neuere Version aktualisieren";
 "Newer Version Available" = "Neuere Version verfügbar";

@@ -728,11 +728,11 @@
 "Waiting for Network" = "Menunggu Jaringan";
 "Pause All" = "Jeda Semua";
 "Resume All" = "Lanjutkan Semua";
-"%lld galleries downloaded" = "%lld galeri diunduh";
+"Galleries downloaded: %lld" = "%lld galeri diunduh";
 "%lld couldn't be downloaded" = "%lld tidak dapat diunduh";
 "The image limit of your E-Hentai account is used up. Resume the downloads once it has recovered." = "Batas gambar akun E-Hentai Anda sudah habis. Lanjutkan unduhan setelah batasnya pulih.";
 "E-Hentai has paused access from this network for a while. Resume the downloads later." = "E-Hentai menghentikan sementara akses dari jaringan ini. Lanjutkan unduhan nanti.";
-"%lld downloads have a newer version." = "%lld unduhan punya versi lebih baru.";
+"Newer versions available: %lld" = "%lld unduhan punya versi lebih baru.";
 "Update All" = "Perbarui Semua";
 "Update to Newer Version" = "Perbarui ke Versi Lebih Baru";
 "Newer Version Available" = "Ada Versi Lebih Baru";

@@ -728,11 +728,11 @@
 "Waiting for Network" = "네트워크 대기 중";
 "Pause All" = "모두 일시 정지";
 "Resume All" = "모두 재개";
-"%lld galleries downloaded" = "갤러리 %lld개를 다운로드함";
+"Galleries downloaded: %lld" = "갤러리 %lld개를 다운로드함";
 "%lld couldn't be downloaded" = "%lld개를 다운로드할 수 없음";
 "The image limit of your E-Hentai account is used up. Resume the downloads once it has recovered." = "E-Hentai 계정의 이미지 한도를 모두 사용했습니다. 회복된 후 다운로드를 재개하세요.";
 "E-Hentai has paused access from this network for a while. Resume the downloads later." = "E-Hentai가 이 네트워크의 접속을 잠시 중단했습니다. 나중에 다운로드를 재개하세요.";
-"%lld downloads have a newer version." = "다운로드 %lld개에 새 버전이 있습니다.";
+"Newer versions available: %lld" = "다운로드 %lld개에 새 버전이 있습니다.";
 "Update All" = "모두 업데이트";
 "Update to Newer Version" = "새 버전으로 업데이트";
 "Newer Version Available" = "새 버전 있음";

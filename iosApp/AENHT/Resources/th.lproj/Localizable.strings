@@ -728,11 +728,11 @@
 "Waiting for Network" = "กำลังรอเครือข่าย";
 "Pause All" = "หยุดทั้งหมดชั่วคราว";
 "Resume All" = "ทำต่อทั้งหมด";
-"%lld galleries downloaded" = "ดาวน์โหลดแล้ว %lld แกลเลอรี";
+"Galleries downloaded: %lld" = "ดาวน์โหลดแล้ว %lld แกลเลอรี";
 "%lld couldn't be downloaded" = "ดาวน์โหลดไม่ได้ %lld รายการ";
 "The image limit of your E-Hentai account is used up. Resume the downloads once it has recovered." = "โควตารูปภาพของบัญชี E-Hentai หมดแล้ว ดาวน์โหลดต่อเมื่อโควตาฟื้นคืน";
 "E-Hentai has paused access from this network for a while. Resume the downloads later." = "E-Hentai ระงับการเข้าถึงจากเครือข่ายนี้ชั่วคราว ดาวน์โหลดต่อภายหลัง";
-"%lld downloads have a newer version." = "มีเวอร์ชันใหม่กว่าสำหรับ %lld รายการที่ดาวน์โหลด";
+"Newer versions available: %lld" = "มีเวอร์ชันใหม่กว่าสำหรับ %lld รายการที่ดาวน์โหลด";
 "Update All" = "อัปเดตทั้งหมด";
 "Update to Newer Version" = "อัปเดตเป็นเวอร์ชันใหม่กว่า";
 "Newer Version Available" = "มีเวอร์ชันใหม่กว่า";

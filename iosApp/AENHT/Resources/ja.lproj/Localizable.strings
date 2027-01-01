@@ -728,11 +728,11 @@
 "Waiting for Network" = "ネットワークを待っています";
 "Pause All" = "すべて一時停止";
 "Resume All" = "すべて再開";
-"%lld galleries downloaded" = "%lld 件のギャラリーをダウンロードしました";
+"Galleries downloaded: %lld" = "%lld 件のギャラリーをダウンロードしました";
 "%lld couldn't be downloaded" = "%lld 件をダウンロードできませんでした";
 "The image limit of your E-Hentai account is used up. Resume the downloads once it has recovered." = "E-Hentai アカウントの画像制限を使い切りました。回復してからダウンロードを再開してください。";
 "E-Hentai has paused access from this network for a while. Resume the downloads later." = "E-Hentai がこのネットワークからのアクセスを一時的に止めています。しばらくしてからダウンロードを再開してください。";
-"%lld downloads have a newer version." = "%lld 件のダウンロードに新しいバージョンがあります。";
+"Newer versions available: %lld" = "%lld 件のダウンロードに新しいバージョンがあります。";
 "Update All" = "すべて更新";
 "Update to Newer Version" = "新しいバージョンに更新";
 "Newer Version Available" = "新しいバージョンがあります";

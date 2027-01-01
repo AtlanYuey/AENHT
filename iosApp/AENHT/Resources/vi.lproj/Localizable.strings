@@ -728,11 +728,11 @@
 "Waiting for Network" = "Đang chờ mạng";
 "Pause All" = "Tạm dừng tất cả";
 "Resume All" = "Tiếp tục tất cả";
-"%lld galleries downloaded" = "Đã tải %lld thư viện";
+"Galleries downloaded: %lld" = "Đã tải %lld thư viện";
 "%lld couldn't be downloaded" = "Không tải được: %lld";
 "The image limit of your E-Hentai account is used up. Resume the downloads once it has recovered." = "Tài khoản E-Hentai của bạn đã dùng hết hạn mức ảnh. Hãy tiếp tục tải khi hạn mức hồi phục.";
 "E-Hentai has paused access from this network for a while. Resume the downloads later." = "E-Hentai tạm thời chặn truy cập từ mạng này. Hãy tiếp tục tải sau.";
-"%lld downloads have a newer version." = "%lld mục tải xuống có phiên bản mới hơn.";
+"Newer versions available: %lld" = "%lld mục tải xuống có phiên bản mới hơn.";
 "Update All" = "Cập nhật tất cả";
 "Update to Newer Version" = "Cập nhật lên phiên bản mới hơn";
 "Newer Version Available" = "Có phiên bản mới hơn";

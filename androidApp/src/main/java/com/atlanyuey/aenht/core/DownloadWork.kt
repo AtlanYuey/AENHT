@@ -229,7 +229,7 @@ object DownloadWork {
         if (finished == 0 && failed == 0 && stopped == null) return null
         val text = listOfNotNull(
             stopped?.let(::stoppedText),
-            if (finished > 0) L10n.string("%lld galleries downloaded", finished) else null,
+            if (finished > 0) L10n.string("Galleries downloaded: %lld", finished) else null,
             if (failed > 0) L10n.string("%lld couldn't be downloaded", failed) else null,
         ).joinToString("\n")
         return NotificationCompat.Builder(context, RESULT)

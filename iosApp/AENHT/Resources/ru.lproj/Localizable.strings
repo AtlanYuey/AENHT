@@ -728,11 +728,11 @@
 "Waiting for Network" = "Ожидание сети";
 "Pause All" = "Приостановить все";
 "Resume All" = "Продолжить все";
-"%lld galleries downloaded" = "Загружено галерей: %lld";
+"Galleries downloaded: %lld" = "Загружено галерей: %lld";
 "%lld couldn't be downloaded" = "Не удалось загрузить: %lld";
 "The image limit of your E-Hentai account is used up. Resume the downloads once it has recovered." = "Лимит изображений вашей учётной записи E-Hentai исчерпан. Продолжите загрузки, когда он восстановится.";
 "E-Hentai has paused access from this network for a while. Resume the downloads later." = "E-Hentai на время закрыл доступ из этой сети. Продолжите загрузки позже.";
-"%lld downloads have a newer version." = "Загрузки, у которых есть новая версия: %lld.";
+"Newer versions available: %lld" = "Загрузки, у которых есть новая версия: %lld.";
 "Update All" = "Обновить все";
 "Update to Newer Version" = "Обновить до новой версии";
 "Newer Version Available" = "Есть новая версия";

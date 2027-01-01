@@ -560,8 +560,12 @@ class DownloadsScreen : Screen() {
                             if (records.any { it.errorKind == "unsupported_avif" }) fullLine("format-warning") {
                                 FooterText(tr("This Android version can't decode AVIF images. These pages were not marked as downloaded."))
                             }
-                            if (records.any { it.isStopped }) fullLine("stopped") { StoppedNotice(records) }
-                            if (records.any { it.canUpdate }) fullLine("newer") { NewerNotice(records) }
+                            if (records.any { it.isStopped || it.canUpdate }) fullLine("notices") {
+                                androidx.compose.foundation.layout.Column {
+                                    StoppedNotice(records)
+                                    if (records.any { it.canUpdate }) NewerNotice(records)
+                                }
+                            }
                             // The same space under the bar as Favorites and History.
                             if (records.isEmpty()) fullLine("empty") { NoDownloads() }
                             else fullLine("top") { androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp)) }
@@ -616,7 +620,7 @@ class DownloadsScreen : Screen() {
         val overlays = LocalOverlays.current
         val failed = tr("Couldn't Update")
         DownloadNotice(
-            Icons.ArrowDown, tr("%lld downloads have a newer version.", newer.size), tr("Update All"),
+            Icons.ArrowDown, tr("Newer versions available: %lld", newer.size), tr("Update All"),
             busy = newer.any { it.key.storageKey in updating },
         ) { update(newer.map { it.key }) { overlays.alert(failed, it) } }
     }

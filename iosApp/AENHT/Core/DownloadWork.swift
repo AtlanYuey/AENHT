@@ -232,7 +232,7 @@ final class DownloadWork: NSObject {
         content.title = stoppedKind != nil || cancelled ? String(localized: "Downloads Paused") : String(localized: "Downloads Finished")
         var lines: [String] = []
         if let stoppedKind { lines.append(Self.stoppedText(stoppedKind)) }
-        if finished > 0 { lines.append(String(localized: "\(finished) galleries downloaded")) }
+        if finished > 0 { lines.append(String(localized: "Galleries downloaded: \(finished)")) }
         if failed > 0 { lines.append(String(localized: "\(failed) couldn't be downloaded")) }
         content.body = lines.joined(separator: "\n")
         content.sound = .default

@@ -428,7 +428,7 @@ private struct DownloadNotices: View {
                 notice("pause.circle", Text(verbatim: DownloadWork.stoppedText(kind)), "Resume All") { downloads.resumeStopped() }
             }
             if !newer.isEmpty {
-                notice("arrow.down.circle", Text("\(newer.count) downloads have a newer version."), "Update All",
+                notice("arrow.down.circle", Text("Newer versions available: \(newer.count)"), "Update All",
                        busy: newer.contains { downloads.updating.contains($0.uid) }) {
                     downloads.updateToNewest(uids: newer.map(\.uid))
                 }

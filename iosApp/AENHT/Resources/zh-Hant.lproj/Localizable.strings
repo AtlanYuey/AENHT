@@ -728,11 +728,11 @@
 "Waiting for Network" = "等待網路連線";
 "Pause All" = "全部暫停";
 "Resume All" = "全部繼續";
-"%lld galleries downloaded" = "已下載 %lld 個圖庫";
+"Galleries downloaded: %lld" = "已下載 %lld 個圖庫";
 "%lld couldn't be downloaded" = "%lld 個下載失敗";
 "The image limit of your E-Hentai account is used up. Resume the downloads once it has recovered." = "E-Hentai 帳號的圖片配額用完了。等配額恢復後再繼續下載。";
 "E-Hentai has paused access from this network for a while. Resume the downloads later." = "E-Hentai 暫時停止了這個網路的存取。請稍後再繼續下載。";
-"%lld downloads have a newer version." = "%lld 個下載有新版本。";
+"Newer versions available: %lld" = "%lld 個下載有新版本。";
 "Update All" = "全部更新";
 "Update to Newer Version" = "更新到新版本";
 "Newer Version Available" = "有新版本";

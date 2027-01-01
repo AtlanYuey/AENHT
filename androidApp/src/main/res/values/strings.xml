@@ -729,11 +729,11 @@
     <string name="l_726">Waiting for Network</string>
     <string name="l_727">Pause All</string>
     <string name="l_728">Resume All</string>
-    <string name="l_729">%d galleries downloaded</string>
+    <string name="l_729">Galleries downloaded: %d</string>
     <string name="l_730">%d couldn\'t be downloaded</string>
     <string name="l_731">The image limit of your E-Hentai account is used up. Resume the downloads once it has recovered.</string>
     <string name="l_732">E-Hentai has paused access from this network for a while. Resume the downloads later.</string>
-    <string name="l_733">%d downloads have a newer version.</string>
+    <string name="l_733">Newer versions available: %d</string>
     <string name="l_734">Update All</string>
     <string name="l_735">Update to Newer Version</string>
     <string name="l_736">Newer Version Available</string>
