@@ -6,23 +6,25 @@ import Nuke
 struct ReaderScrollRequest: Equatable {
     let page: Int
     var animated = false
-    /// Scroll this many screens (down; up when negative) from where the strip is, instead (keys).
+    /// Scroll this many screens (on; back when negative) from where the strip is, instead (keys).
     var screens = 0
     private let id = UUID()
     init(page: Int, animated: Bool = false, screens: Int = 0) { self.page = page; self.animated = animated; self.screens = screens }
 }
 
+/// The pages in one strip: one under the other, or side by side
+/// (`ReadMode.isSideways`; from the right, the strip is mirrored and each page mirrored back).
 struct ContinuousReader: View {
     let pages: [ReaderPage]
     let imageOptions: ReaderImageOptions
     @Binding var page: Int
     let request: ReaderScrollRequest
     @Binding var running: Bool
-    /// The pages' width against the default one (a whole page on screen), pinched with two fingers.
+    /// The pages' size against the default one (a whole page on screen), pinched with two fingers.
     @Binding var scale: CGFloat
-    /// The strip is narrower or wider than the screen: a sideways drag moves it.
+    /// The strip is wider than the screen (higher, sideways): a drag across it moves it.
     @Binding var movable: Bool
-    /// Counts the reader's Reset Size taps: back to the default width.
+    /// Counts the reader's Reset Size taps: back to the default size.
     let resetRequest: Int
     /// Pages reloaded (Reload Page in a page's menu): how many times each.
     var reloads: [Int: Int] = [:]
@@ -48,17 +50,31 @@ struct ContinuousReader: View {
         return ratios.isEmpty ? 0.7 : ratios[ratios.count / 2]
     }
 
-    /// The default width: a whole page on screen (the screen's width at most).
-    private var baseWidth: CGFloat { ContinuousSizing.baseWidth(viewport: viewport, ratio: typicalRatio) }
+    private var sideways: Bool { settings.readMode.isSideways }
+    /// Read from the right: the strip is mirrored, so it starts there.
+    private var mirrored: Bool { sideways && settings.readMode.isRTL }
+    /// Where a page's start goes when the strip is scrolled to it.
+    private var start: UnitPoint { sideways ? .leading : .top }
 
-    private func stripWidth(_ scale: CGFloat) -> CGFloat { stripWidth(scale, in: viewport) }
-
-    private func stripWidth(_ scale: CGFloat, in viewport: CGSize) -> CGFloat {
-        let base = ContinuousSizing.baseWidth(viewport: viewport, ratio: typicalRatio)
-        // In whole pixels, on both sides of it too.
-        return ContinuousSizing.wholePixels(base * ContinuousSizing.clamp(scale, base: base),
-                                            in: viewport.width, scale: displayScale)
+    /// The default size (the pages' width; their height, sideways): a whole page on screen (the screen's at most).
+    private func baseSize(in viewport: CGSize) -> CGFloat {
+        sideways ? ContinuousSizing.baseHeight(viewport: viewport, ratio: typicalRatio)
+            : ContinuousSizing.baseWidth(viewport: viewport, ratio: typicalRatio)
     }
+
+    /// How wide the pages are at the default size (the smallest size keeps them readable).
+    private func baseWidth(in viewport: CGSize) -> CGFloat { baseSize(in: viewport) * (sideways ? typicalRatio : 1) }
+
+    private func stripSize(_ scale: CGFloat) -> CGFloat { stripSize(scale, in: viewport) }
+
+    private func stripSize(_ scale: CGFloat, in viewport: CGSize) -> CGFloat {
+        // In whole pixels, on both sides of it too.
+        ContinuousSizing.wholePixels(baseSize(in: viewport) * ContinuousSizing.clamp(scale, base: baseWidth(in: viewport)),
+                                     in: StripScroll.turned(viewport, sideways).width, scale: displayScale)
+    }
+
+    /// The pages' size as they are laid out: not before the screen's is known.
+    private var rowSize: CGFloat { viewport.width > 0 ? stripSize(scale) : 1 }
 
     /// Tells the reader which page is read. While the strip moves and the
     /// controls are away that waits until it rests (or a few pages went by).
@@ -83,48 +99,58 @@ struct ContinuousReader: View {
         if page != index { page = index }
     }
 
-    /// Where a strip narrower than the screen starts: it stays in the middle
-    /// (only a strip wider than the screen moves sideways).
-    private func sides(_ scale: CGFloat) -> CGFloat { max(0, (viewport.width - stripWidth(scale)) / 2) }
+    /// Where a strip narrower than the screen (lower, sideways) starts: it stays in the middle
+    /// (only a bigger one moves across its way).
+    private func sides(_ scale: CGFloat) -> CGFloat { max(0, (StripScroll.turned(viewport, sideways).width - stripSize(scale)) / 2) }
+
+    private func row(_ item: ReaderPage) -> some View {
+        ContinuousReaderPage(item: item, size: rowSize, sideways: sideways,
+                             displayScale: displayScale,
+                             fit: imageOptions.stripFit(for: item, size: rowSize, sideways: sideways),
+                             retry: retries[item.index, default: 0] + reloads[item.index, default: 0] * 1000,
+                             knownRatio: driver.knownRatios[item.index],
+                             enhancement: item.url.flatMap { imageOptions.enhancement(for: $0, continuous: true) },
+                             enhanceNow: scenePhase == .active && visiblePages?.lowerBound == item.index,
+                             onReload: {
+                                 if let url = item.url { ImagePipeline.shared.cache.removeCachedData(for: ImageRequest(url: url)) }
+                                 retries[item.index, default: 0] += 1
+                             }) { state in
+            switch state {
+            case .loading: driver.image(index: item.index)
+            case .failed: driver.image(index: item.index, failed: true)
+            case .ready(let size):
+                driver.image(index: item.index, size: size)
+                if failedPage == item.index { failedPage = nil }
+            }
+        }
+        .equatable()
+        .modifier(MirroredIf(enabled: mirrored))
+        .background(ReaderPageAnchor(index: item.index, driver: driver).allowsHitTesting(false))
+        .id(item.index)
+    }
+
+    @ViewBuilder private var strip: some View {
+        if sideways {
+            LazyHStack(spacing: 0) { ForEach(pages) { row($0) } }
+                .frame(height: rowSize)
+                .frame(minHeight: viewport.height)
+        } else {
+            LazyVStack(spacing: settings.readMode == .verticalGap ? settings.pageGap : 0) { ForEach(pages) { row($0) } }
+                // Not laid out before the screen's size is known (scrolled both ways, nothing bounds the width).
+                .frame(width: rowSize)
+                // Narrower than the screen: in the middle, not moving sideways.
+                .frame(minWidth: viewport.width)
+        }
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
-            // Both ways: a strip narrower or wider than the screen moves sideways too, with the system's inertia.
+            // Both ways: a strip wider (or higher) than the screen moves across its way too, with the system's inertia.
             ScrollView([.vertical, .horizontal]) {
-                LazyVStack(spacing: settings.readMode == .verticalGap ? settings.pageGap : 0) {
-                    ForEach(pages) { item in
-                        ContinuousReaderPage(item: item, width: viewport.width > 0 ? stripWidth(scale) : 1,
-                                             displayScale: displayScale,
-                                             fit: imageOptions.stripFit(for: item, width: viewport.width > 0 ? stripWidth(scale) : 1),
-                                             retry: retries[item.index, default: 0] + reloads[item.index, default: 0] * 1000,
-                                             knownRatio: driver.knownRatios[item.index],
-                                             enhancement: item.url.flatMap { imageOptions.enhancement(for: $0, continuous: true) },
-                                             enhanceNow: scenePhase == .active && visiblePages?.lowerBound == item.index,
-                                             onReload: {
-                                                 if let url = item.url { ImagePipeline.shared.cache.removeCachedData(for: ImageRequest(url: url)) }
-                                                 retries[item.index, default: 0] += 1
-                                             }) { state in
-                            switch state {
-                            case .loading: driver.image(index: item.index)
-                            case .failed: driver.image(index: item.index, failed: true)
-                            case .ready(let size):
-                                driver.image(index: item.index, size: size)
-                                if failedPage == item.index { failedPage = nil }
-                            }
-                        }
-                        .equatable()
-                        .background(ReaderPageAnchor(index: item.index, driver: driver).allowsHitTesting(false))
-                        .id(item.index)
-                    }
-                }
-                // Not laid out before the screen's size is known (scrolled both ways, nothing bounds the width).
-                .frame(width: viewport.width > 0 ? stripWidth(scale) : 1)
-                // Narrower than the screen: in the middle, not moving sideways.
-                .frame(minWidth: viewport.width)
-                .opacity(placed ? 1 : 0)
+                strip.opacity(placed ? 1 : 0)
             }
             .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .scrollBounceBehavior(.basedOnSize, axes: sideways ? .vertical : .horizontal)
             .paneScrollEdges(hidden: AppChrome.shared.readerControlsHidden)
             .onScrollGeometryChange(for: CGRect.self) {
                 CGRect(origin: $0.contentOffset, size: $0.containerSize)
@@ -136,27 +162,28 @@ struct ContinuousReader: View {
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
                 let first = viewport.width == 0
-                let widthChanged = abs(viewport.width - size.width) > 1
+                // Sideways the pages' size follows both.
+                let changed = abs(viewport.width - size.width) > 1 || (sideways && abs(viewport.height - size.height) > 1)
                 viewport = size
-                guard widthChanged else { return }
+                guard changed else { return }
                 // Turned, or laid out by the system while the app is away: the same place in the page being read.
                 if !first, placed, driver.place != nil {
-                    driver.keepPlace(rowWidth: stripWidth(scale, in: size)) { proxy.scrollTo($0, anchor: .top) }
+                    driver.keepPlace(rowWidth: stripSize(scale, in: size)) { proxy.scrollTo($0, anchor: start) }
                     return
                 }
                 // First laid out: the page that was opened (not the first one, which
                 // shows while the pages have no width yet).
                 let target = first ? request.page : progress.waiting ?? page
                 DispatchQueue.main.async {
-                    proxy.scrollTo(target, anchor: .top)
+                    proxy.scrollTo(target, anchor: start)
                     DispatchQueue.main.async {
-                        proxy.scrollTo(target, anchor: .top)
+                        proxy.scrollTo(target, anchor: start)
                         placed = true
                         driver.placed()
                     }
                 }
             }
-            .onChange(of: stripWidth(scale)) { updateMovable(); prepare(visiblePages) }
+            .onChange(of: stripSize(scale)) { updateMovable(); prepare(visiblePages) }
             .onChange(of: viewport) { updateMovable() }
             .onScrollPhaseChange { _, phase in
                 progress.moving = phase == .interacting || phase == .decelerating
@@ -168,7 +195,7 @@ struct ContinuousReader: View {
             }
             .onAppear {
                 configure()
-                proxy.scrollTo(request.page, anchor: .top)
+                proxy.scrollTo(request.page, anchor: start)
             }
             // The two-finger pinch goes on the strip's own scroll view (once
             // its pages are laid out), like a page's: it isn't the reader's close.
@@ -178,9 +205,10 @@ struct ContinuousReader: View {
                         // Enlarged, the strip moves every way the finger does (no locking to one direction).
                         scroll.isDirectionalLockEnabled = false
                         pinch.attach(to: scroll)
-                        ReaderGestureLock.enlargedNow = { [weak scroll] in
+                        ReaderGestureLock.enlargedNow = { [weak scroll, sideways = sideways] in
                             guard let scroll else { return false }
-                            return scroll.contentSize.width > scroll.bounds.width + 1
+                            let strip = StripScroll(view: scroll, sideways: sideways)
+                            return strip.content.width > strip.size.width + 1
                         }
                     } else {
                         try? await Task.sleep(for: .milliseconds(50))
@@ -192,19 +220,17 @@ struct ContinuousReader: View {
                 driver.stop()
                 driver.placed()
                 running = false
-                if new.screens != 0, let scroll = driver.scroll {
+                if new.screens != 0, let strip = driver.strip {
                     // A screen at a time, a little of the last one still showing.
-                    let inset = scroll.adjustedContentInset
-                    let height = scroll.bounds.height - inset.top - inset.bottom
-                    let bottom = max(-inset.top, scroll.contentSize.height - scroll.bounds.height + inset.bottom)
-                    let y = min(max(scroll.contentOffset.y + CGFloat(new.screens) * height * 0.9, -inset.top), bottom)
-                    scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: y), animated: true)
+                    let inset = strip.inset
+                    let height = strip.size.height - inset.top - inset.bottom
+                    strip.move(along: min(max(strip.offset.y + CGFloat(new.screens) * height * 0.9, -inset.top), strip.end.y), animated: true)
                     return
                 }
                 if new.animated {
-                    withAnimation(.smooth(duration: 0.3)) { proxy.scrollTo(new.page, anchor: .top) }
+                    withAnimation(.smooth(duration: 0.3)) { proxy.scrollTo(new.page, anchor: start) }
                 } else {
-                    proxy.scrollTo(new.page, anchor: .top)
+                    proxy.scrollTo(new.page, anchor: start)
                 }
             }
             .onChange(of: settings.autoScrollSecondsPerScreen) { driver.secondsPerScreen = settings.autoScrollSecondsPerScreen }
@@ -222,6 +248,7 @@ struct ContinuousReader: View {
                 // Further ahead while it scrolls on its own.
                 prepare(visiblePages)
             }
+            .modifier(MirroredIf(enabled: mirrored))
             .overlay {
                 if let failedPage {
                     VStack(spacing: 10) {
@@ -243,21 +270,22 @@ struct ContinuousReader: View {
     }
 
     private func updateMovable() {
-        // Only a strip wider than the screen moves sideways.
-        let value = viewport.width > 0 && stripWidth(scale) > viewport.width + 1
+        // Only a strip wider than the screen (higher, sideways) moves across its way.
+        let value = viewport.width > 0 && stripSize(scale) > StripScroll.turned(viewport, sideways).width + 1
         if movable != value { movable = value }
     }
 
-    /// A new width (pinched, or Reset Size): the point under the fingers
+    /// A new size (pinched, or Reset Size): the point under the fingers
     /// (or the middle of the screen) stays where it was. A picture of the
     /// screen covers the moment the pages are laid out again.
     private func resize(to new: CGFloat, anchor fingers: CGPoint?) {
         let old = scale
-        guard let scroll = driver.scroll, viewport.width > 0, abs(new - old) > 0.001 else {
+        guard let strip = driver.strip, viewport.width > 0, abs(new - old) > 0.001 else {
             UIView.animate(withDuration: 0.25) { driver.scroll?.transform = .identity }
             return
         }
-        let anchor = fingers ?? CGPoint(x: viewport.width / 2, y: viewport.height / 2)
+        let scroll = strip.view
+        let anchor = StripScroll.turned(fingers ?? CGPoint(x: viewport.width / 2, y: viewport.height / 2), sideways)
         let cover = scroll.window.flatMap { window -> UIView? in
             guard let picture = window.snapshotView(afterScreenUpdates: false) else { return nil }
             picture.frame = window.bounds
@@ -266,13 +294,13 @@ struct ContinuousReader: View {
             return picture
         }
         scroll.transform = .identity
-        let oldWidth = stripWidth(old), newWidth = stripWidth(new)
+        let oldWidth = stripSize(old), newWidth = stripSize(new)
         let oldSides = sides(old), newSides = sides(new)
         let factor = newWidth / max(oldWidth, 1)
         let gap = settings.readMode == .verticalGap ? CGFloat(settings.pageGap) : 0
         let gapsAbove = CGFloat(progress.waiting ?? page) * gap
-        let offset = scroll.contentOffset
-        let inset = scroll.adjustedContentInset
+        let offset = strip.offset
+        let inset = strip.inset
         // The point under the anchor, in the strip (from its left side and its top), before and after.
         let x = offset.x + anchor.x - oldSides
         let y = offset.y + anchor.y
@@ -281,11 +309,9 @@ struct ContinuousReader: View {
         scale = new
         DispatchQueue.main.async {
             scroll.layoutIfNeeded()
-            let maxX = max(-inset.left, scroll.contentSize.width - scroll.bounds.width + inset.right)
-            let maxY = max(-inset.top, scroll.contentSize.height - scroll.bounds.height + inset.bottom)
-            let target = CGPoint(x: min(max(-inset.left, newX - anchor.x), maxX),
-                                 y: min(max(-inset.top, newY - anchor.y), maxY))
-            scroll.setContentOffset(target, animated: false)
+            let end = strip.end
+            strip.move(to: CGPoint(x: min(max(-inset.left, newX - anchor.x), end.x),
+                                   y: min(max(-inset.top, newY - anchor.y), end.y)))
             driver.reportPage()
             guard let cover else { return }
             DispatchQueue.main.async {
@@ -296,11 +322,11 @@ struct ContinuousReader: View {
 
     private func configure() {
         driver.lastPage = pages.last?.index
+        driver.sideways = sideways
         // Live values (a binding and state read when the pinch asks).
         pinch.currentScale = { scale }
         pinch.range = {
-            let base = baseWidth
-            return (ContinuousSizing.minimumScale(base: base), ContinuousSizing.maximumScale)
+            (ContinuousSizing.minimumScale(base: baseWidth(in: viewport)), ContinuousSizing.maximumScale)
         }
         pinch.onEnd = { next in resize(to: next, anchor: pinch.takeAnchor()) }
         driver.secondsPerScreen = settings.autoScrollSecondsPerScreen
@@ -322,19 +348,30 @@ struct ContinuousReader: View {
         let ahead = ReaderImagePreparation.ahead(autoScrolling: running, secondsPerScreen: settings.autoScrollSecondsPerScreen)
         // The one before too: going back, it has its size before it shows.
         let next = pages.dropFirst(range.upperBound + 1).prefix(ahead) + pages.prefix(max(0, range.lowerBound)).suffix(1)
-        let width = viewport.width > 0 ? stripWidth(scale) : 0
+        let size = viewport.width > 0 ? stripSize(scale) : 0
         imagePreparation.prepare(next.compactMap { item in
             guard let url = item.url else { return nil }
             return .init(request: ReaderStripImages.request(for: url, priority: .low),
                          enhancement: imageOptions.enhancement(for: url, continuous: true),
-                         fit: imageOptions.stripFit(for: item, width: width))
+                         fit: imageOptions.stripFit(for: item, size: size, sideways: sideways))
         })
+    }
+}
+
+/// Turned around, left to right.
+private struct MirroredIf: ViewModifier {
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled { content.scaleEffect(x: -1, y: 1) } else { content }
     }
 }
 
 private struct ContinuousReaderPage: View, Equatable {
     let item: ReaderPage
-    let width: CGFloat
+    /// Its width; its height in a strip that goes sideways.
+    let size: CGFloat
+    let sideways: Bool
     let displayScale: CGFloat
     let fit: PixelFit?
     let retry: Int
@@ -350,21 +387,23 @@ private struct ContinuousReaderPage: View, Equatable {
 
     /// The same page at the same size: a row isn't made again when another page is read.
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        a.item == b.item && a.width == b.width && a.displayScale == b.displayScale && a.fit == b.fit
+        a.item == b.item && a.size == b.size && a.sideways == b.sideways && a.displayScale == b.displayScale && a.fit == b.fit
             && a.retry == b.retry && a.knownRatio == b.knownRatio && a.enhancement == b.enhancement && a.enhanceNow == b.enhanceNow
     }
 
-    /// The row's height, in whole pixels.
-    private var height: CGFloat {
+    /// The row's height (its width, sideways), in whole pixels.
+    private var length: CGFloat {
         let ratio = PixelFit.rowRatio(listed: item.aspectRatio, actual: loadedRatio ?? knownRatio ?? item.url.flatMap {
             ReaderStripImages.cachedAspectRatio(for: ReaderStripImages.request(for: $0))
         })
-        return CGFloat(PixelFit.rowHeight(width: Int((width * displayScale).rounded()), ratio: ratio)) / max(displayScale, 1)
+        let pixels = Int((size * displayScale).rounded())
+        return CGFloat(sideways ? PixelFit.columnWidth(height: pixels, ratio: ratio) : PixelFit.rowHeight(width: pixels, ratio: ratio))
+            / max(displayScale, 1)
     }
 
     var body: some View {
         Color.clear
-            .frame(width: width, height: height)
+            .frame(width: sideways ? length : size, height: sideways ? size : length)
             .overlay {
                 RemoteImage(url: item.url, contentMode: .fit, targetWidth: nil, retryOnFailure: true,
                             makeRequest: { ReaderStripImages.request(for: $0) },

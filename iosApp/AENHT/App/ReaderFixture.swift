@@ -16,7 +16,10 @@ enum ReaderFixture {
     @MainActor
     static func configure(_ settings: AppSettings) {
         let arguments = ProcessInfo.processInfo.arguments
-        settings.readMode = arguments.contains("--fixture-strip") ? .vertical : .leftToRight
+        settings.readMode = arguments.contains("--fixture-strip") ? .vertical
+            : arguments.contains("--fixture-sideways") ? .horizontal
+            : arguments.contains("--fixture-sideways-rtl") ? .horizontalRtl : .leftToRight
+        settings.readerClock = arguments.contains("--fixture-clock")
         settings.doublePage = arguments.contains("--fixture-single") ? .off : .always
         settings.doublePageCover = false
         settings.swipeTurn = arguments.contains("--fixture-sweep") ? .sweep : .slide
@@ -92,6 +95,7 @@ enum ReaderFixture {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let varied = ProcessInfo.processInfo.arguments.contains("--fixture-titles")
+        let notes = ProcessInfo.processInfo.arguments.contains("--fixture-notes")
         let titles = ["Short", "中文标题测试：这是一个比较长的标题，会占用两行甚至更多的位置来显示", "日本語の長いタイトルのテスト、二行以上になるはずです。もっと長く、もっと長く",
                       "A very long English title with many words that cannot fit into only two lines of one narrow card", "短标题",
                       "한국어 제목 테스트 두 줄 이상이 되어야 합니다 조금 더 길게"]
@@ -116,6 +120,7 @@ enum ReaderFixture {
             item.rating = Double(index % 50) / 10
             item.ehTags = (0..<8).map { "female:tag \((index + $0 * 3) % 30)" }
             item.ehLanguage = "chinese"
+            if notes, index % 3 == 2 { item.note = index % 2 == 0 ? "Read again" : "The second part continues in another gallery, and the third one isn't out yet" }
             if varied {
                 if index % 4 == 1 { item.ehLanguage = nil }
                 if index % 5 != 2 { item.uploader = "uploader \(index)" }

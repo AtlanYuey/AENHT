@@ -32,10 +32,11 @@ extension ReaderImageOptions {
                  width: Int((size.width * displayScale).rounded()), height: Int((size.height * displayScale).rounded()))
     }
 
-    /// The pixels of a row of the strip, [width] points wide.
-    func stripFit(for page: ReaderPage, width: CGFloat) -> PixelFit? {
-        guard let url = page.url, width > 1 else { return nil }
-        return PixelFit(key: url.absoluteString + "|strip", width: Int((width * displayScale).rounded()), height: nil,
+    /// The pixels of a row of the strip, [size] points wide (high, in one that goes sideways).
+    func stripFit(for page: ReaderPage, size: CGFloat, sideways: Bool) -> PixelFit? {
+        guard let url = page.url, size > 1 else { return nil }
+        let pixels = Int((size * displayScale).rounded())
+        return PixelFit(key: url.absoluteString + "|strip", width: sideways ? nil : pixels, height: sideways ? pixels : nil,
                         listedRatio: page.aspectRatio)
     }
 }

@@ -172,7 +172,7 @@ struct ReaderView: View {
     @State private var pageZoom: ReaderZoom = .fitted
     /// The continuous modes' page width against the default (a whole page on screen).
     @State private var stripScale: CGFloat
-    /// The strip is narrower or wider than the screen: a sideways drag moves it (not a swipe action).
+    /// The strip is wider than the screen (higher, sideways): a drag across it moves it (not a swipe action).
     @State private var stripMovable = false
     /// Counts Reset Size taps (paged modes).
     @State private var sizeReset = 0
@@ -195,8 +195,10 @@ struct ReaderView: View {
         _page = State(initialValue: start)
         _scrollRequest = State(initialValue: ReaderScrollRequest(page: start))
         _sliderValue = State(initialValue: Double(start))
-        // Keep Page Size: the width set last time.
+        // The gallery's own way of reading, when it has one.
         let settings = AppSettings.shared
+        settings.readerOpens(route.source.item.uid)
+        // Keep Page Size: the width set last time.
         _stripScale = State(initialValue: settings.keepContinuousPageSize ? CGFloat(settings.continuousPageScale) : 1)
         // Each page shows its thumbnail (from memory) until it has loaded.
         ReaderPlaceholders.register(route.source)
@@ -236,7 +238,7 @@ struct ReaderView: View {
         }
         return forward ? page + 1 : page - 1
     }
-    private var isRTL: Bool { settings.readMode == .rightToLeft }
+    private var isRTL: Bool { settings.readMode.isRTL }
 
     /// The pages are bigger than usual: page turns and the back swipe wait.
     private var isEnlarged: Bool {
@@ -274,12 +276,14 @@ struct ReaderView: View {
             .onDisappear { ReaderGestureLock.enlarged = false }
             .task(id: autoReadRunning) { await runAutoRead() }
             .onAppear {
+                settings.readingStarted(source.item.uid)
                 AppChrome.shared.readersOpen += 1
                 ReaderGestureLock.mode = settings.readMode
             }
             .onDisappear {
                 AppChrome.shared.readersOpen = max(0, AppChrome.shared.readersOpen - 1)
                 if AppChrome.shared.readersOpen == 0 { AppChrome.shared.readerCovers = false }
+                settings.readingEnded(source.item.uid)
             }
             .onAppear {
                 awake.touched()
@@ -433,6 +437,10 @@ struct ReaderView: View {
                                 Label(mode.title, systemImage: mode.systemImage).tag(mode)
                             }
                         }
+                        Toggle("Only for This Gallery", systemImage: "book", isOn: Binding(
+                            get: { settings.onlyThisGallery },
+                            set: { settings.onlyThisGallery = $0 }
+                        ))
                         Section {
                             Button("Go to Page…", systemImage: "arrow.right.to.line") {
                                 pageText = "\(page + 1)"
@@ -463,6 +471,11 @@ struct ReaderView: View {
                 }
             }
             .overlay { pinnedAutoRead }
+            .overlay {
+                if settings.readerClock, !chromeVisible {
+                    ReaderClock(width: canvasSize.width).transition(.opacity)
+                }
+            }
             .coordinateSpace(.named(AutoReadPin.space))
             .persistentSystemOverlays(chromeVisible ? .automatic : .hidden)
             .environment(\.colorScheme, .dark)
@@ -510,6 +523,7 @@ struct ReaderView: View {
                              movable: $stripMovable, resetRequest: sizeReset, reloads: reloads) {
                 chromeVisible = false
             }
+            .id(settings.readMode.isSideways ? settings.readMode.rawValue : "down")
             // Held still: the menu of the page on screen (Reload Page…).
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in openPageMenu() })
             .contentShape(Rectangle())
@@ -577,14 +591,14 @@ struct ReaderView: View {
     /// and right tap zones, left and right with the top and bottom ones. A
     /// swipe along the way the pages move turns or scrolls them instead.
     private func handleSwipe(_ direction: UISwipeGestureRecognizer.Direction) {
-        // A strip that moves sideways: the drag moved it.
+        // A strip bigger than the screen: the drag moved it.
         if !settings.readMode.isPaged, stripMovable { return }
         // Pages turned left and right: a swipe up or down that closes was the drag that closed it.
         if settings.readMode == .leftToRight || settings.readMode == .rightToLeft,
            direction == .up || direction == .down,
            PagedReader.Coordinator.closes(up: direction == .up) { return }
         let vertical = settings.tapZones == .leftRight
-        let pagesMoveVertically = settings.readMode != .leftToRight && settings.readMode != .rightToLeft
+        let pagesMoveVertically = !settings.readMode.isSideways
         guard vertical != pagesMoveVertically else { return }
         let gesture: ReaderGesture
         if vertical, direction == .up {
@@ -1313,7 +1327,7 @@ struct ReaderSettingsSheet: View {
     var body: some View {
         NavigationStack {
             SettingsForm {
-                ReadingSettingsSections(settings: settings)
+                ReadingSettingsSections(settings: settings, inReader: true)
             }
             .navigationTitle("Reader Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -1329,6 +1343,8 @@ struct ReaderSettingsSheet: View {
 /// Shared by the reader sheet and the Reading settings page.
 struct ReadingSettingsSections: View {
     @Bindable var settings: AppSettings
+    /// Over the pages of a gallery, which can have its own way.
+    var inReader = false
     /// Reading, Display or Controls (three tabs, as in NextN).
     @State private var tab = 0
 
@@ -1343,6 +1359,8 @@ struct ReadingSettingsSections: View {
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
         }
+        // Away from the reader, these are every gallery's settings.
+        .onAppear { if !inReader { settings.readingEnded() } }
         switch tab {
         case 0: reading
         case 1: display
@@ -1353,6 +1371,13 @@ struct ReadingSettingsSections: View {
     /// Reading: how the pages go (direction, double page, gap), how they
     /// turn, auto read / auto scroll, and loading ahead.
     @ViewBuilder private var reading: some View {
+        if inReader {
+            Section {
+                Toggle("Only for This Gallery", isOn: $settings.onlyThisGallery)
+            } footer: {
+                Text("This gallery keeps its own reading direction, double page, page gap, page size and margins; changing them doesn't change the other galleries.")
+            }
+        }
         Section {
             Picker("Reading Direction", selection: $settings.readMode) {
                 ForEach(ReadMode.allCases) { mode in
@@ -1451,6 +1476,11 @@ struct ReadingSettingsSections: View {
             }
         }
         SuperResolutionSection(settings: settings)
+        Section {
+            Toggle("Show Clock and Battery", isOn: $settings.readerClock)
+        } footer: {
+            Text("In full screen, the time and the battery show at the top while the controls are hidden.")
+        }
         Section {
             Picker("Keep Screen On", selection: $settings.screenOn) {
                 ForEach(ScreenOn.allCases) { Text($0.title).tag($0) }

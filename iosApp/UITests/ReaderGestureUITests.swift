@@ -102,6 +102,7 @@ final class ReaderGestureUITests: XCTestCase {
     }
 
     func testTopStrip() { checkTop(["--fixture-strip"], name: "continuous") }
+    func testTopSideways() { checkTop(["--fixture-sideways-rtl"], name: "sideways") }
     func testTopPaged() { checkTop(["--fixture-single"], name: "paged") }
     func testTopOff() { checkTop(["--fixture-strip", "--fixture-no-top-tap"], name: "turned off", on: false) }
 
@@ -109,6 +110,44 @@ final class ReaderGestureUITests: XCTestCase {
     func testDoublePageSweep() { checkEnlargedMoves(["--fixture-sweep"], name: "double page, swipe fade") }
     func testSinglePageSlide() { checkEnlargedMoves(["--fixture-single"], name: "single page, slide") }
     func testStrip() { checkEnlargedMoves(["--fixture-strip"], name: "continuous") }
+    func testSideways() { checkEnlargedMoves(["--fixture-sideways"], name: "sideways") }
+    func testSidewaysRtl() { checkEnlargedMoves(["--fixture-sideways-rtl"], name: "sideways, from the right") }
+
+    /// The strip that goes sideways: opened on its page, a drag towards the start brings the next pages.
+    private func checkSideways(_ argument: String, name: String, rightToLeft: Bool) {
+        let app = open([argument, "--fixture-clock"])
+        let middle = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        func shown() -> Int {
+            for page in 1...12 where app.navigationBars.staticTexts["\(page) / 12"].exists { return page }
+            return 0
+        }
+        XCTAssertEqual(shown(), 3, "\(name): opened on page 3")
+        let before = metrics(app)
+        save("sideways-\(name)-open")
+        print("[sideways] \(name) opened: \(app.staticTexts["reader-metrics"].label)")
+        XCTAssertGreaterThan(before["x"] ?? 0, 100, "\(name): not on its page")
+        XCTAssertLessThan(before["maxY"] ?? 99, 2, "\(name): a page isn't whole on the screen")
+        for _ in 1...2 { drag(app, from: CGVector(dx: rightToLeft ? 0.2 : 0.8, dy: 0.5), to: CGVector(dx: rightToLeft ? 0.8 : 0.2, dy: 0.5)) }
+        let after = metrics(app)
+        save("sideways-\(name)-moved")
+        print("[sideways] \(name) moved: \(app.staticTexts["reader-metrics"].label)")
+        XCTAssertGreaterThan((after["x"] ?? 0) - (before["x"] ?? 0), 400, "\(name): the drag didn't bring the next pages")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]{1,2}:[0-9]{2}.*")).firstMatch.exists, "\(name): no clock")
+        middle.tap()
+        sleep(2)
+        XCTAssertGreaterThan(shown(), 3, "\(name): the page number stayed")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(3)
+        save("sideways-\(name)-upright")
+        print("[sideways] \(name) upright: \(app.staticTexts["reader-metrics"].label)")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(3)
+        print("[sideways] \(name) turned back: \(app.staticTexts["reader-metrics"].label)")
+        XCTAssertEqual(metrics(app)["x"] ?? 0, after["x"] ?? 0, accuracy: 8, "\(name): the strip moved when the screen turned")
+    }
+
+    func testSidewaysPages() { checkSideways("--fixture-sideways", name: "ltr", rightToLeft: false) }
+    func testSidewaysPagesRtl() { checkSideways("--fixture-sideways-rtl", name: "rtl", rightToLeft: true) }
 
     // MARK: Away and back: the reader is as it was left.
 
@@ -274,6 +313,7 @@ final class ReaderGestureUITests: XCTestCase {
 
     func testBarePaged() { checkBareTop([], name: "paged") }
     func testBareStrip() { checkBareTop(["--fixture-strip"], name: "strip") }
+    func testBareSideways() { checkBareTop(["--fixture-sideways"], name: "sideways") }
 
     /// Every other way the controls hide or the screen changes under them.
     func testBareAfterOtherThings() {
@@ -343,7 +383,7 @@ final class ReaderGestureUITests: XCTestCase {
     func testCards() {
         for style in ["waterfall", "grid", "compact", "list"] {
             let app = XCUIApplication()
-            app.launchArguments = ["--reader-fixture", "--fixture-list", "--fixture-style=\(style)"]
+            app.launchArguments = ["--reader-fixture", "--fixture-list", "--fixture-notes", "--fixture-style=\(style)"]
             app.launch()
             XCTAssertTrue(app.buttons["busy-start"].waitForExistence(timeout: 30))
             let card = app.collectionViews.firstMatch.descendants(matching: .any)

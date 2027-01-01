@@ -1,6 +1,41 @@
 import SwiftUI
 import UIKit
 
+/// A strip's scroll view as if it always went down: in one that goes
+/// sideways, x and width are across the strip's way, y and height along it.
+@MainActor
+struct StripScroll {
+    let view: UIScrollView
+    let sideways: Bool
+
+    static func turned(_ size: CGSize, _ sideways: Bool) -> CGSize { sideways ? CGSize(width: size.height, height: size.width) : size }
+    static func turned(_ point: CGPoint, _ sideways: Bool) -> CGPoint { sideways ? CGPoint(x: point.y, y: point.x) : point }
+
+    var size: CGSize { Self.turned(view.bounds.size, sideways) }
+    var content: CGSize { Self.turned(view.contentSize, sideways) }
+    var offset: CGPoint { Self.turned(view.contentOffset, sideways) }
+    var inset: UIEdgeInsets {
+        let inset = view.adjustedContentInset
+        return sideways ? UIEdgeInsets(top: inset.left, left: inset.top, bottom: inset.right, right: inset.bottom) : inset
+    }
+    /// How far it scrolls along its way, and across it.
+    var end: CGPoint {
+        CGPoint(x: max(-inset.left, content.width - size.width + inset.right),
+                y: max(-inset.top, content.height - size.height + inset.bottom))
+    }
+
+    func rect(of page: UIView) -> CGRect {
+        let rect = page.convert(page.bounds, to: view)
+        return sideways ? CGRect(x: rect.minY, y: rect.minX, width: rect.height, height: rect.width) : rect
+    }
+
+    func move(to offset: CGPoint, animated: Bool = false) {
+        view.setContentOffset(Self.turned(offset, sideways), animated: animated)
+    }
+
+    func move(along y: CGFloat, animated: Bool = false) { move(to: CGPoint(x: offset.x, y: y), animated: animated) }
+}
+
 /// Owns only automatic pixel motion. Explicit page jumps continue to use ScrollViewReader.
 @MainActor
 final class ReaderScrollDriver: NSObject {
@@ -17,6 +52,8 @@ final class ReaderScrollDriver: NSObject {
 
     var secondsPerScreen = 10.0
     var continueOnDrag = false
+    /// The pages are side by side, and the strip goes sideways.
+    var sideways = false
     var lastPage: Int?
     var onPage: ((Int) -> Void)?
     var onVisiblePages: ((ClosedRange<Int>) -> Void)?
@@ -26,6 +63,8 @@ final class ReaderScrollDriver: NSObject {
     private weak var scrollView: UIScrollView?
     /// The strip's scroll view, once its pages are laid out (the reader's pinch is added to it).
     var scroll: UIScrollView? { scrollView }
+    /// The same as if it went down.
+    var strip: StripScroll? { scrollView.map { StripScroll(view: $0, sideways: sideways) } }
     private var anchors: [Int: Anchor] = [:]
     private var images: [Int: ImageStatus] = [:]
     private var motion = ReaderScrollMotion()
@@ -37,7 +76,7 @@ final class ReaderScrollDriver: NSObject {
     private var reportScheduled = false
     private var viewportWidth: CGFloat = 0
 
-    /// What is read: the page at the top of the screen, and how far into it.
+    /// What is read: the page at the top of the screen (the start, sideways), and how far into it.
     struct Place: Equatable {
         let page: Int
         let fraction: CGFloat
@@ -45,7 +84,7 @@ final class ReaderScrollDriver: NSObject {
     /// Only from a finished layout with the app on screen: the system lays the
     /// app out in other sizes while it's away.
     private(set) var place: Place?
-    /// The width the strip was last put in place at.
+    /// The width the strip was last put in place at (its height, sideways).
     private var placedWidth: CGFloat?
     private var placing: Task<Void, Never>?
 
@@ -177,12 +216,12 @@ final class ReaderScrollDriver: NSObject {
 
     /// The app is left: the finger that swiped to another one didn't mean to move the strip.
     func leaving() {
-        guard let before = beforeLeaving, let scroll = scrollView else { return }
+        guard let before = beforeLeaving, let strip else { return }
         beforeLeaving = nil
         guard Date().timeIntervalSince(before.at) < 3,
-              let width = frames(in: scroll).first(where: { $0.index == before.place.page })?.rect.width,
+              let width = frames(in: strip).first(where: { $0.index == before.place.page })?.rect.width,
               let offset = offset(of: before.place, rowWidth: width) else { return }
-        scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: offset), animated: false)
+        strip.move(along: offset)
         reportPage()
     }
 
@@ -191,7 +230,8 @@ final class ReaderScrollDriver: NSObject {
         if running, !continueOnDrag { finish(.interaction) }
     }
 
-    func viewportChanged(_ size: CGSize) {
+    func viewportChanged(_ viewport: CGSize) {
+        let size = StripScroll.turned(viewport, sideways)
         if viewportWidth > 0, abs(viewportWidth - size.width) > 1, running { finish(.resized) }
         viewportWidth = size.width
         // During playback the display link publishes progress once, after moving the actual view.
@@ -199,24 +239,24 @@ final class ReaderScrollDriver: NSObject {
         if !running { reportPage() }
     }
 
-    private func frames(in scroll: UIScrollView) -> [(index: Int, rect: CGRect)] {
+    private func frames(in strip: StripScroll) -> [(index: Int, rect: CGRect)] {
         anchors.compactMap { index, anchor in
             guard let view = anchor.view, view.bounds.width > 0, view.bounds.height > 0,
-                  view.isDescendant(of: scroll) else { return nil }
-            return (index, view.convert(view.bounds, to: scroll))
+                  view.isDescendant(of: strip.view) else { return nil }
+            return (index, strip.rect(of: view))
         }.sorted { $0.index < $1.index }
     }
 
     func reportPage() {
-        guard let scroll = scrollView else { return }
-        let top = scroll.contentOffset.y + scroll.adjustedContentInset.top
-        let bottom = scroll.contentOffset.y + scroll.bounds.height - scroll.adjustedContentInset.bottom
-        let rows = frames(in: scroll)
+        guard let strip else { return }
+        let top = strip.offset.y + strip.inset.top
+        let bottom = strip.offset.y + strip.size.height - strip.inset.bottom
+        let rows = frames(in: strip)
         func isVisible(_ row: (index: Int, rect: CGRect)) -> Bool {
             row.rect.maxY > top + 0.5 && row.rect.minY < bottom
         }
         guard let first = rows.first(where: isVisible) else { return }
-        if isSettled(scroll) {
+        if isSettled(strip) {
             place = Place(page: first.index, fraction: (top - first.rect.minY) / first.rect.height)
             if first.index != lastReportedPage {
                 lastReportedPage = first.index
@@ -232,21 +272,21 @@ final class ReaderScrollDriver: NSObject {
         }
     }
 
-    private func isSettled(_ scroll: UIScrollView) -> Bool {
-        if let placedWidth, abs(scroll.bounds.width - placedWidth) > 1 { return false }
-        return placing == nil && scroll.window?.windowScene?.activationState != .background
+    private func isSettled(_ strip: StripScroll) -> Bool {
+        if let placedWidth, abs(strip.size.width - placedWidth) > 1 { return false }
+        return placing == nil && strip.view.window?.windowScene?.activationState != .background
     }
 
     /// The strip is where it should be, at the width it has now.
     func placed() {
         placing?.cancel()
         placing = nil
-        placedWidth = scrollView?.bounds.width
+        placedWidth = strip?.size.width
         reportPage()
     }
 
     /// The screen has another size: back to the same place in the same page,
-    /// once the pages are laid out [rowWidth] wide. [jump] brings a page that isn't laid out on screen.
+    /// once the pages are laid out [rowWidth] wide (high, sideways). [jump] brings a page that isn't laid out on screen.
     func keepPlace(rowWidth: CGFloat, jump: @escaping (Int) -> Void) {
         placing?.cancel()
         guard let place else { return placed() }
@@ -255,7 +295,8 @@ final class ReaderScrollDriver: NSObject {
             for attempt in 0..<30 where still < 3 {
                 // The new size reaches the pages with the next layout.
                 if attempt < 2 { await Task.yield() } else { try? await Task.sleep(for: .milliseconds(16)) }
-                guard !Task.isCancelled, let self, let scroll = self.scrollView else { return }
+                guard !Task.isCancelled, let self, let strip = self.strip else { return }
+                let scroll = strip.view
                 if scroll.isTracking || scroll.isDragging { break }
                 scroll.layoutIfNeeded()
                 guard let offset = self.offset(of: place, rowWidth: rowWidth) else {
@@ -263,11 +304,11 @@ final class ReaderScrollDriver: NSObject {
                     jump(place.page)
                     continue
                 }
-                if abs(scroll.contentOffset.y - offset) <= 1 {
+                if abs(strip.offset.y - offset) <= 1 {
                     still += 1
                 } else {
                     still = 0
-                    scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: offset), animated: false)
+                    strip.move(along: offset)
                 }
             }
             guard !Task.isCancelled else { return }
@@ -277,35 +318,34 @@ final class ReaderScrollDriver: NSObject {
 
     /// Where the strip is scrolled to with [place] at the top; nil while its page isn't laid out [rowWidth] wide.
     func offset(of place: Place, rowWidth: CGFloat) -> CGFloat? {
-        guard let scroll = scrollView, let rect = frames(in: scroll).first(where: { $0.index == place.page })?.rect,
+        guard let strip, let rect = frames(in: strip).first(where: { $0.index == place.page })?.rect,
               abs(rect.width - rowWidth) <= 1 else { return nil }
-        let inset = scroll.adjustedContentInset
-        let bottom = max(-inset.top, scroll.contentSize.height - scroll.bounds.height + inset.bottom)
-        return min(max(rect.minY + place.fraction * rect.height - inset.top, -inset.top), bottom)
+        return min(max(rect.minY + place.fraction * rect.height - strip.inset.top, -strip.inset.top), strip.end.y)
     }
 
     private func ready(_ index: Int, rect: CGRect) -> Bool {
         guard case .ready(let size) = images[index] else { return false }
-        let expected = rect.width * size.height / size.width
+        let expected = sideways ? rect.width * size.width / size.height : rect.width * size.height / size.width
         // A row keeps the listed shape when that's about right (PixelFit.rowRatio).
         return abs(rect.height - expected) <= max(1, expected * 0.02)
     }
 
     /// Exposed internally for deterministic UIKit tests. Positions come from UIKit on every frame.
     func advance(elapsed: Double, scale suppliedScale: CGFloat? = nil) {
-        guard running, let scroll = scrollView else { return }
+        guard running, let strip else { return }
+        let scroll = strip.view
         defer { reportPage() }
         if scroll.isTracking || scroll.isDragging || scroll.isDecelerating {
             motion.reset()
             if !continueOnDrag, scroll.isDragging || scroll.isDecelerating { finish(.interaction) }
             return
         }
-        let inset = scroll.adjustedContentInset
-        let height = scroll.bounds.height - inset.top - inset.bottom
-        let top = scroll.contentOffset.y + inset.top
-        let bottom = scroll.contentOffset.y + scroll.bounds.height - inset.bottom
+        let inset = strip.inset
+        let height = strip.size.height - inset.top - inset.bottom
+        let top = strip.offset.y + inset.top
+        let bottom = strip.offset.y + strip.size.height - inset.bottom
         let scale = suppliedScale ?? scroll.window?.screen.scale ?? scroll.traitCollection.displayScale
-        let rows = frames(in: scroll)
+        let rows = frames(in: strip)
         guard height > 0, !rows.isEmpty else { motion.reset(); return }
         var distance = motion.distance(viewport: height, secondsPerScreen: secondsPerScreen, elapsed: elapsed)
         for row in rows where row.rect.maxY > top && row.rect.minY <= bottom + distance {
@@ -321,17 +361,16 @@ final class ReaderScrollDriver: NSObject {
             finish(.finished)
             return
         }
-        let actual = scroll.contentOffset.y
-        let maximum = max(-inset.top, scroll.contentSize.height - scroll.bounds.height + inset.bottom)
-        let next = min(maximum, actual + distance)
+        let actual = strip.offset.y
+        let next = min(strip.end.y, actual + distance)
         // Lazy layout may correct content size/offset. Never fight it by writing an old absolute target.
         guard distance > 0 else { motion.moved(by: 0, scale: scale); return }
         guard next > actual else { motion.reset(); return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: next), animated: false)
+        strip.move(along: next)
         CATransaction.commit()
-        motion.moved(by: scroll.contentOffset.y - actual, scale: scale)
+        motion.moved(by: strip.offset.y - actual, scale: scale)
     }
 
     private func displayFrame(_ link: CADisplayLink) {

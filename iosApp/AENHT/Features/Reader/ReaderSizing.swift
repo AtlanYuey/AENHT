@@ -51,7 +51,13 @@ enum ContinuousSizing {
         return (pixels + 1) / scale
     }
 
-    /// The smallest scale: the pages stay readable (300 pt, and 60 % of the default at least).
+    /// The default height of the pages in a strip that goes sideways: a whole page on the screen.
+    static func baseHeight(viewport: CGSize, ratio: CGFloat) -> CGFloat {
+        let shape = ratio.isFinite && ratio > 0 ? ratio : 0.7
+        return baseWidth(viewport: CGSize(width: viewport.height, height: viewport.width), ratio: 1 / shape)
+    }
+
+    /// The smallest scale: the pages, [base] wide by default, stay readable (300 pt, and 60 % of the default at least).
     static func minimumScale(base: CGFloat) -> CGFloat {
         guard base > 0 else { return 1 }
         return min(1, max(0.6, ReaderZoom.readableWidth / base))

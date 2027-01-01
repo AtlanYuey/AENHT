@@ -63,6 +63,35 @@ final class ReaderScrollTests: XCTestCase {
         return (driver, scroll, rows)
     }
 
+    func testAStripThatGoesSidewaysMovesAlongItsPages() {
+        let scroll = ManualScrollView(frame: CGRect(x: 0, y: 0, width: 800, height: 400))
+        scroll.contentInsetAdjustmentBehavior = .never
+        scroll.contentSize = CGSize(width: 6000, height: 400)
+        let driver = ReaderScrollDriver()
+        defer { driver.stop() }
+        driver.sideways = true
+        driver.secondsPerScreen = 1
+        driver.lastPage = 2
+        var reported: Int?
+        driver.onPage = { reported = $0 }
+        for index in 0..<3 {
+            let view = UIView(frame: CGRect(x: index * 2000, y: 0, width: 2000, height: 400))
+            scroll.addSubview(view)
+            driver.register(index: index, view: view)
+            driver.image(index: index, size: CGSize(width: 1000, height: 200))
+        }
+        driver.start()
+        for _ in 0..<60 { driver.advance(elapsed: 1.0 / 60, scale: 2) }
+        XCTAssertEqual(scroll.contentOffset.x, 800, accuracy: 1)
+        XCTAssertEqual(scroll.contentOffset.y, 0)
+        scroll.setContentOffset(CGPoint(x: 2500, y: 0), animated: false)
+        driver.advance(elapsed: 1.0 / 60, scale: 2)
+        XCTAssertEqual(reported, 1)
+        driver.placed()
+        XCTAssertEqual(driver.place?.page, 1)
+        XCTAssertEqual(driver.offset(of: .init(page: 2, fraction: 0), rowWidth: 400) ?? 0, 4000, accuracy: 1)
+    }
+
     func testFastMotionHasTheSameSpeedAt60And120Hz() {
         for hz in [60, 120] {
             var motion = ReaderScrollMotion()

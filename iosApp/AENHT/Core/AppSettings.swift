@@ -452,9 +452,15 @@ final class AppSettings {
         ownReading = GalleryReadings.get(uid)
     }
 
-    func readingEnded(_ uid: String) {
-        guard readingKey == uid else { return }
-        readingKey = nil
+    /// The reader is made (and made again, while another tab shows): it has the gallery's own way from its first frame.
+    func readerOpens(_ uid: String) {
+        if readingKey == nil { readingStarted(uid) }
+    }
+
+    /// The reader of [uid] (nil: any) is away.
+    func readingEnded(_ uid: String? = nil) {
+        guard let readingKey, uid == nil || readingKey == uid else { return }
+        self.readingKey = nil
         ownReading = nil
     }
 

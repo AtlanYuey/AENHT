@@ -6,8 +6,9 @@ import UIKit
 struct PixelFit: Hashable, Sendable {
     /// The page (and how it was prepared).
     let key: String
-    /// The room it has, in pixels; without a height it is a row of the strip, as wide as it says.
-    let width: Int
+    /// The room it has, in pixels; without a height it is a row of the strip, as wide as it says;
+    /// without a width, a column of the strip that goes sideways, as high as it says.
+    let width: Int?
     let height: Int?
     /// The strip: the page's shape as the gallery lists it (see [rowRatio]).
     var listedRatio: CGFloat = 0
@@ -25,21 +26,33 @@ struct PixelFit: Hashable, Sendable {
         max(1, Int((CGFloat(width) / ratio).rounded()))
     }
 
+    /// The width of a column of the strip [height] pixels high.
+    static func columnWidth(height: Int, ratio: CGFloat) -> Int {
+        max(1, Int((CGFloat(height) * ratio).rounded()))
+    }
+
     /// The size a picture of [source] pixels is made in; nil when it stays as
     /// it is (much enlarged, or too large to keep).
     func size(for source: CGSize) -> (width: Int, height: Int)? {
-        guard width > 1, source.width >= 16, source.height >= 16 else { return nil }
+        guard width ?? 2 > 1, height ?? 2 > 1, source.width >= 16, source.height >= 16 else { return nil }
         let out: (width: Int, height: Int)
+        let ratio = Self.rowRatio(listed: listedRatio, actual: source.width / source.height)
+        guard let width else {
+            guard let height else { return nil }
+            return Self.worthwhile((Self.columnWidth(height: height, ratio: ratio), height), of: source)
+        }
         if let height {
-            guard height > 1 else { return nil }
             let scale = min(CGFloat(width) / source.width, CGFloat(height) / source.height)
             out = (Self.centered(source.width * scale, in: width), Self.centered(source.height * scale, in: height))
         } else {
-            let ratio = Self.rowRatio(listed: listedRatio, actual: source.width / source.height)
             out = (width, Self.rowHeight(width: width, ratio: ratio))
         }
-        guard CGFloat(out.width) <= source.width * 1.5, out.width * out.height <= 20_000_000 else { return nil }
-        return out
+        return Self.worthwhile(out, of: source)
+    }
+
+    private static func worthwhile(_ size: (width: Int, height: Int), of source: CGSize) -> (width: Int, height: Int)? {
+        guard CGFloat(size.width) <= source.width * 1.5, size.width * size.height <= 20_000_000 else { return nil }
+        return size
     }
 
     /// A length in pixels with as many of them left on both sides of it.
