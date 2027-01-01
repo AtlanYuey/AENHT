@@ -28,13 +28,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # The newest Xcode on the runner, a release candidate included (not a beta), at least 27.
+      # The newest Xcode on the runner, release candidates and betas included, at least 27.
       - name: Select the newest Xcode
         run: |
-          # A short name may be a link to a beta: the real name tells.
-          XC=$(for A in /Applications/Xcode_[0-9]*.app; do
-            (readlink "$A" || echo "$A") | grep -qi beta || echo "$A"
-          done | sort -V | tail -1)
+          XC=$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)
           if [ -z "$XC" ]; then echo "::error::No Xcode on this runner"; ls -d /Applications/Xcode*.app; exit 1; fi
           sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
@@ -43,11 +40,11 @@ jobs:
           if [ "$MAJOR" -lt 27 ]; then echo "::error::Xcode $MAJOR is older than 27"; exit 1; fi
 
       # Xcode's build phase runs Gradle for the shared Kotlin framework.
-      - name: Set up JDK 25
+      - name: Set up JDK 27
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: '27'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -312,10 +309,7 @@ jobs:
 
       - name: Select the newest Xcode
         run: |
-          # A short name may be a link to a beta: the real name tells.
-          XC=$(for A in /Applications/Xcode_[0-9]*.app; do
-            (readlink "$A" || echo "$A") | grep -qi beta || echo "$A"
-          done | sort -V | tail -1)
+          XC=$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)
           if [ -z "$XC" ]; then echo "::error::No Xcode on this runner"; ls -d /Applications/Xcode*.app; exit 1; fi
           sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
@@ -323,11 +317,11 @@ jobs:
           MAJOR=$(xcodebuild -version | awk '/^Xcode/ {split($2, v, "."); print v[1]}')
           if [ "$MAJOR" -lt 27 ]; then echo "::error::Xcode $MAJOR is older than 27"; exit 1; fi
 
-      - name: Set up JDK 25
+      - name: Set up JDK 27
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: '27'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6

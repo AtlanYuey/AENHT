@@ -27,17 +27,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up JDK 25
+      - name: Set up JDK 27
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: '27'
 
       - name: Install SDK packages
         run: |
           SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+          "$SDKMANAGER" --channel=1 "platforms;android-38.0-beta2" "build-tools;38.0.0-rc2" "ndk;31.0.16996043" "cmake;4.4.5" > /dev/null
           echo "sdk.dir=$ANDROID_HOME" > local.properties
 
       - name: Set up Gradle
@@ -71,7 +71,7 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
           ./gradlew --no-daemon :androidApp:assembleRelease
           APK=androidApp/build/outputs/apk/release/androidApp-release.apk
-          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/37.0.0/apksigner)
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/38.0.0-rc2/apksigner)
           "$APKSIGNER" verify "$APK"
           if "$APKSIGNER" verify --print-certs "$APK" | grep -q "CN=Android Debug"; then
             echo "::error::The release APK was signed with the debug key: check the Android signing secrets."

@@ -1,7 +1,7 @@
 package com.atlanyuey.aenht.shared.db
 
 import android.content.Context
-import androidx.room.Room
+import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 
 fun openDatabase(context: Context): AenhtDatabase {

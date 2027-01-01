@@ -1,18 +1,19 @@
 package com.atlanyuey.aenht.shared.db
 
-import androidx.room.AutoMigration
-import androidx.room.ColumnInfo
+import androidx.room3.AutoMigration
+import androidx.room3.ColumnInfo
 import kotlinx.serialization.Serializable
 
-import androidx.room.ConstructedBy
-import androidx.room.Dao
-import androidx.room.Database
-import androidx.room.Entity
-import androidx.room.Index
-import androidx.room.Query
-import androidx.room.RoomDatabase
-import androidx.room.RoomDatabaseConstructor
-import androidx.room.Upsert
+import androidx.room3.ConstructedBy
+import androidx.room3.Dao
+import androidx.room3.Database
+import androidx.room3.Entity
+import androidx.room3.Ignore
+import androidx.room3.Index
+import androidx.room3.Query
+import androidx.room3.RoomDatabase
+import androidx.room3.RoomDatabaseConstructor
+import androidx.room3.Upsert
 import androidx.sqlite.SQLiteDriver
 import com.atlanyuey.aenht.shared.eh.EhTag
 import com.atlanyuey.aenht.shared.site.GalleryKey
@@ -28,7 +29,7 @@ import kotlinx.coroutines.flow.Flow
 @Serializable
 @Entity(tableName = "history", indices = [Index("readAt"), Index("site")])
 data class HistoryRecord(
-    @androidx.room.PrimaryKey val key: String,
+    @androidx.room3.PrimaryKey val key: String,
     val site: String,
     val galleryId: Long,
     val token: String?,
@@ -56,7 +57,7 @@ data class HistoryRecord(
     @ColumnInfo(defaultValue = "0") val pageAt: Long = 0,
 ) {
     /** When [lastPage] was read; for a record without it, the best guess (0: never read). */
-    val pageReadAt: Long get() = if (pageAt > 0) pageAt else if (lastPage > 0) readAt else 0
+    @Ignore val pageReadAt: Long get() = if (pageAt > 0) pageAt else if (lastPage > 0) readAt else 0
 
     /**
      * This record and another device's of the same gallery, as one: what was
@@ -68,14 +69,14 @@ data class HistoryRecord(
         return latest.copy(lastPage = page.lastPage, pageAt = page.pageReadAt)
     }
 
-    val galleryKey: GalleryKey get() = GalleryKey(Site.fromKey(site) ?: Site.NHENTAI, galleryId, token)
-    val tagIdList: List<Int> get() = tagIds.split(',').mapNotNull { it.toIntOrNull() }
+    @Ignore val galleryKey: GalleryKey get() = GalleryKey(Site.fromKey(site) ?: Site.NHENTAI, galleryId, token)
+    @Ignore val tagIdList: List<Int> get() = tagIds.split(',').mapNotNull { it.toIntOrNull() }
 }
 
 /** A submitted search, shared by both sites (the site it was run on is kept). */
 @Entity(tableName = "search_history", indices = [Index("usedAt")])
 data class SearchHistoryRecord(
-    @androidx.room.PrimaryKey val query: String,
+    @androidx.room3.PrimaryKey val query: String,
     val site: String,
     val usedAt: Long,
 )
@@ -89,7 +90,7 @@ data class SearchHistoryRecord(
 @Serializable
 @Entity(tableName = "favorites", indices = [Index("favoritedAt"), Index("site")])
 data class FavoriteRecord(
-    @androidx.room.PrimaryKey val key: String,
+    @androidx.room3.PrimaryKey val key: String,
     val site: String,
     val galleryId: Long,
     val token: String?,
@@ -122,19 +123,19 @@ data class FavoriteRecord(
 @Serializable
 @Entity(tableName = "favorite_artists")
 data class FavoriteArtist(
-    @androidx.room.PrimaryKey val key: String,
+    @androidx.room3.PrimaryKey val key: String,
     val site: String,
     /** Epoch milliseconds. */
     val addedAt: Long,
 ) {
     /** "artist", "group", or a tag's kind. */
-    val namespace: String get() = key.substringBefore(':')
+    @Ignore val namespace: String get() = key.substringBefore(':')
     /** The same for Swift, where "namespace" isn't a name a property can have. */
-    val kind: String get() = namespace
-    val name: String get() = key.substringAfter(':')
+    @Ignore val kind: String get() = namespace
+    @Ignore val name: String get() = key.substringAfter(':')
 
     /** An artist or a group (Favorite Artists); false: a tag (Favorite Tags). */
-    val isArtist: Boolean get() = namespace == "artist" || namespace == "group"
+    @Ignore val isArtist: Boolean get() = namespace == "artist" || namespace == "group"
 
     /** The search for its galleries on [site]: nhentai has one kind of general tags, E-Hentai several. */
     fun query(site: Site): String = when {

@@ -1,7 +1,7 @@
 package com.atlanyuey.aenht.shared.db
 
-import androidx.room.immediateTransaction
-import androidx.room.useWriterConnection
+import androidx.room3.immediateTransaction
+import androidx.room3.useWriterConnection
 import com.atlanyuey.aenht.shared.eh.EhApi
 import com.atlanyuey.aenht.shared.eh.EhListSource
 import com.atlanyuey.aenht.shared.nh.NhApi

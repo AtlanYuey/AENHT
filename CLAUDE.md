@@ -23,9 +23,13 @@ piece of work, check upstream (the web too) and update what has a newer release:
   targetSdk (newest platform, minor levels included), NDK, CMake, ncnn.
 - iOS: Xcode and the iOS SDK in CI (the newest Xcode on GitHub's
   runners: check `actions/runner-images`), Swift packages (Nuke).
-- CI: JDK (newest LTS), GitHub Actions versions, runner images.
+- CI: JDK (newest release), GitHub Actions versions, runner images.
 
-Releases and release candidates, whichever is newer; no alphas or betas. Never raise the minimum OS
+The newest published version, test versions included (alpha, beta, milestone,
+release candidate), as long as the build and every test pass and existing
+installs keep their data; otherwise the newest version that does. `targetSdk`
+stays on the newest final Android (phones refuse an app that targets a preview).
+Never raise the minimum OS
 versions (Android `minSdk`, iOS deployment target) just to follow: users on
 older systems must keep working. Build and run the tests after each update.
 

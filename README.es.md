@@ -304,7 +304,7 @@ flowchart TB
     subgraph shared["shared/ — Kotlin Multiplatform"]
         net[Red Ktor y límites]
         sites[API, análisis, abstracción de sitios y conversión de consultas]
-        db[Room KMP: historial y favoritos]
+        db[Room 3: historial y favoritos]
         tr[Traducción IA / Microsoft y estimaciones de coste]
         sync[WebDAV]
     end
@@ -322,18 +322,18 @@ flowchart TB
 | `design/` | Diseño de iconos |
 | `docs/` | Requisitos, firma iOS e imágenes del README |
 
-Dependencias principales: Kotlin 2.4, Ktor 3, Room KMP, Ksoup, kotlinx.serialization, Compose, Coil 3 y Nuke.
+Dependencias principales: Kotlin 2.5, Ktor 3, Room 3, Ksoup, kotlinx.serialization, Compose, Coil 3 y Nuke.
 
 <a id="build"></a>
 ## Compilar desde el código fuente
 
-**Android:** se necesitan JDK 25 y Android SDK.
+**Android:** se necesitan JDK 27 y Android SDK.
 
 ```bash
 ./gradlew :androidApp:assembleDebug
 ```
 
-**iOS:** se necesitan macOS, Xcode 27, XcodeGen y JDK 25. Xcode ejecuta Gradle para compilar el framework compartido.
+**iOS:** se necesitan macOS, Xcode 27, XcodeGen y JDK 27. Xcode ejecuta Gradle para compilar el framework compartido.
 
 ```bash
 cd iosApp

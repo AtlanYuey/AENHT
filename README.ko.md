@@ -304,7 +304,7 @@ flowchart TB
     subgraph shared["shared/ — Kotlin Multiplatform"]
         net[Ktor 네트워크와 요청 제한]
         sites[API, 파싱, 사이트 추상화와 검색 문법 변환]
-        db[Room KMP: 기록과 즐겨찾기 사본]
+        db[Room 3: 기록과 즐겨찾기 사본]
         tr[AI / Microsoft 번역과 비용 추정]
         sync[WebDAV]
     end
@@ -322,18 +322,18 @@ flowchart TB
 | `design/` | 아이콘 디자인 |
 | `docs/` | 요구 사항, iOS 서명 안내, README 이미지 |
 
-주요 의존성: Kotlin 2.4, Ktor 3, Room KMP, Ksoup, kotlinx.serialization, Compose, Coil 3, Nuke.
+주요 의존성: Kotlin 2.5, Ktor 3, Room 3, Ksoup, kotlinx.serialization, Compose, Coil 3, Nuke.
 
 <a id="build"></a>
 ## 소스에서 빌드하기
 
-**Android:** JDK 25와 Android SDK가 필요합니다.
+**Android:** JDK 27와 Android SDK가 필요합니다.
 
 ```bash
 ./gradlew :androidApp:assembleDebug
 ```
 
-**iOS:** macOS, Xcode 27, XcodeGen, JDK 25가 필요합니다. Xcode 빌드 중 Gradle이 공유 프레임워크를 만듭니다.
+**iOS:** macOS, Xcode 27, XcodeGen, JDK 27가 필요합니다. Xcode 빌드 중 Gradle이 공유 프레임워크를 만듭니다.
 
 ```bash
 cd iosApp
