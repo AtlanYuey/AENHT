@@ -127,6 +127,42 @@ final class ReaderCloseGate: UIPanGestureRecognizer, UIGestureRecognizerDelegate
     }
 }
 
+/// The time and battery over the reader, whose top is always dark: white,
+/// also with a light theme. Left to itself the system guesses from what is
+/// under them, and they were black on black. The window's own controller is
+/// SwiftUI's, so its answer is replaced while the reader shows.
+@MainActor
+enum ReaderStatusBar {
+    nonisolated(unsafe) private static var isLight = false
+    private static var answered: Set<ObjectIdentifier> = []
+
+    static func light(_ light: Bool, in window: UIWindow?) {
+        isLight = light
+        guard let root = window?.rootViewController, let type = object_getClass(root) else { return }
+        if answered.insert(ObjectIdentifier(type)).inserted { answer(for: type) }
+        UIView.animate(withDuration: 0.25) { root.setNeedsStatusBarAppearanceUpdate() }
+    }
+
+    private static func answer(for type: AnyClass) {
+        typealias Style = @convention(c) (UIViewController, Selector) -> Int
+        typealias Child = @convention(c) (UIViewController, Selector) -> UIViewController?
+        let style = #selector(getter: UIViewController.preferredStatusBarStyle)
+        let child = #selector(getter: UIViewController.childForStatusBarStyle)
+        guard let styleMethod = class_getInstanceMethod(type, style),
+              let childMethod = class_getInstanceMethod(type, child) else { return }
+        let ownStyle = unsafeBitCast(method_getImplementation(styleMethod), to: Style.self)
+        let ownChild = unsafeBitCast(method_getImplementation(childMethod), to: Child.self)
+        let newStyle: @convention(block) (UIViewController) -> Int = { controller in
+            isLight ? UIStatusBarStyle.lightContent.rawValue : ownStyle(controller, style)
+        }
+        let newChild: @convention(block) (UIViewController) -> UIViewController? = { controller in
+            isLight ? nil : ownChild(controller, child)
+        }
+        class_replaceMethod(type, style, imp_implementationWithBlock(newStyle), method_getTypeEncoding(styleMethod))
+        class_replaceMethod(type, child, imp_implementationWithBlock(newChild), method_getTypeEncoding(childMethod))
+    }
+}
+
 /// Takes the status bar's taps in the reader, and does nothing with them.
 /// The system scrolls a scroll view to the top on such a tap; the reader's
 /// own don't (their scrollsToTop is off), so it comes to this one (a line

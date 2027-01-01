@@ -17,9 +17,6 @@ enum ReaderFixture {
     /// The reader already open.
     static let opened = isActive && ProcessInfo.processInfo.arguments.contains("--fixture-opened")
 
-    /// How the reader sees to the status bar's color (compared by testStatusBarText).
-    static let statusBar = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("--fixture-bar=") }.map { String($0.dropFirst("--fixture-bar=".count)) } ?? "none"
-
     @MainActor
     static func configure(_ settings: AppSettings) {
         let arguments = ProcessInfo.processInfo.arguments

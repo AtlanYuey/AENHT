@@ -341,28 +341,29 @@ final class ReaderGestureUITests: XCTestCase {
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/aenht-shots/\(name).png"))
     }
 
-    /// The status bar over the reader: its color after opening, and after its controls came back.
+    /// With a light theme, the time and battery are white over the reader (1: light), and the page's own again once it's closed.
     func testStatusBarText() {
-        for bar in ["none", "update", "dark"] {
-            for mode in ["sideways", "strip", "paged"] {
-                let app = open((mode == "paged" ? [] : ["--fixture-\(mode)"]) + ["--fixture-bar=\(bar)"])
-                let middle = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                func look(_ when: String) {
-                    save("bar-\(bar)-\(mode)-\(when)")
-                    print("[bar] \(bar) \(mode) \(when): \(app.staticTexts["reader-metrics"].label)")
-                }
-                look("1open")
-                sleep(8)
-                look("2later")
-                middle.tap()
-                sleep(3)
-                middle.tap()
-                sleep(2)
-                look("3shown")
-                sleep(8)
-                look("4later")
-                app.terminate()
+        for mode in ["sideways", "strip", "paged"] {
+            let app = open(mode == "paged" ? [] : ["--fixture-\(mode)"])
+            let middle = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            func look(_ when: String, style: Double) {
+                save("bar-\(mode)-\(when)")
+                print("[bar] \(mode) \(when): \(app.staticTexts["reader-metrics"].label)")
+                XCTAssertEqual(metrics(app)["style"], style, "\(mode), \(when): the status bar's style")
             }
+            look("1open", style: 1)
+            sleep(6)
+            look("2later", style: 1)
+            middle.tap()
+            sleep(3)
+            middle.tap()
+            sleep(2)
+            look("3shown", style: 1)
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(app.buttons["fixture-page-3"].waitForExistence(timeout: 10))
+            sleep(2)
+            look("4closed", style: 0)
+            app.terminate()
         }
     }
 
