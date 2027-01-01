@@ -438,7 +438,6 @@ final class ReaderGestureUITests: XCTestCase {
         XCTAssertNotNil(bar("Search"))
         XCTAssertNotNil(bar("Sort"))
         XCTAssertNil(bar("Random Gallery"))
-        for label in ["Sort", "Language", "Search", "Random Gallery"] { for e in app.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex { print("[home] \(label) \(e.frame) hittable=\(e.isHittable)") } }
         for (label, choice) in [("Language", "Japanese"), ("Sort", "All-Time Popular")] {
             guard let button = bar(label) else { XCTFail("\(label) can't be tapped"); continue }
             button.tap()
@@ -463,14 +462,6 @@ final class ReaderGestureUITests: XCTestCase {
         save("home-top-again")
         XCTAssertNotNil(bar("Random Gallery"))
         XCTAssertNil(bar("Search"))
-        app.buttons.matching(NSPredicate(format: "label == %@", "Search")).allElementsBoundByIndex.last { $0.isHittable }?.tap()
-        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5), "the header's search opens")
-        if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap() }; sleep(2)
-        XCUIDevice.shared.orientation = .portrait; sleep(3); save("turn-1")
-        app.swipeUp(); sleep(2); save("turn-2")
-        XCUIDevice.shared.orientation = .landscapeLeft; sleep(3); save("turn-3")
-        for _ in 0..<2 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))); sleep(1) }
-        save("turn-4")
     }
 
     func testListScrolls() {

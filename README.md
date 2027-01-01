@@ -418,7 +418,7 @@ flowchart TB
         nh[nhentai API]
         eh[E-Hentai 解析<br>Ksoup]
         site[站点抽象<br>语法转换 · 链接识别<br>其他版本 · 相似作品]
-        db[数据库<br>Room KMP<br>历史 · 收藏副本]
+        db[数据库<br>Room 3<br>历史 · 收藏副本]
         tr[翻译链<br>大模型 · 微软 · 计费]
         sync[WebDAV 同步]
     end
@@ -436,11 +436,11 @@ flowchart TB
 | `design/` | 图标设计稿 |
 | `docs/` | 需求记录、iOS 签名说明、README 图片 |
 
-主要依赖：Kotlin 2.4、Ktor 3、Room KMP、Ksoup、kotlinx.serialization、Compose、Coil 3、Nuke。
+主要依赖：Kotlin 2.5、Ktor 3、Room 3、Ksoup、kotlinx.serialization、Compose、Coil 3、Nuke。
 
 ## 从源码构建
 
-**Android**（需要 JDK 25 和 Android SDK）：
+**Android**（需要 JDK 27 和 Android SDK）：
 
 ```bash
 ./gradlew :androidApp:assembleDebug

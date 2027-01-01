@@ -73,12 +73,12 @@ val screenshotsGolden: String? = (project.findProperty("screenshotsVerify") as S
 
 android {
     namespace = "com.atlanyuey.aenht"
-    // The newest stable Android APIs (37.2): newer Compose needs at least 37.1.
+    // The newest Android APIs (38, beta 2); targetSdk below stays on the newest final Android.
     compileSdk {
-        version = release(37) { minorApiLevel = 2 }
+        version = preview("38.0-beta2")
     }
-    buildToolsVersion = "37.0.0"
-    ndkVersion = "30.0.16248370"
+    buildToolsVersion = "38.0.0-rc2"
+    ndkVersion = "31.0.16996043"
 
     defaultConfig {
         applicationId = "com.atlanyuey.ENHentai"

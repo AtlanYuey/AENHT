@@ -304,7 +304,7 @@ flowchart TB
     subgraph shared["shared/ — Kotlin Multiplatform"]
         net[Ktor 通信・レート制限]
         sites[API・解析・サイト共通化・検索構文変換]
-        db[Room KMP・履歴とお気に入り]
+        db[Room 3・履歴とお気に入り]
         tr[AI / Microsoft 翻訳・費用推定]
         sync[WebDAV]
     end
@@ -322,18 +322,18 @@ flowchart TB
 | `design/` | アイコンのデザイン |
 | `docs/` | 要件、iOS 署名手順、README 画像 |
 
-主な依存関係：Kotlin 2.4、Ktor 3、Room KMP、Ksoup、kotlinx.serialization、Compose、Coil 3、Nuke。
+主な依存関係：Kotlin 2.5、Ktor 3、Room 3、Ksoup、kotlinx.serialization、Compose、Coil 3、Nuke。
 
 <a id="build"></a>
 ## ソースからビルド
 
-**Android：** JDK 25 と Android SDK が必要です。
+**Android：** JDK 27 と Android SDK が必要です。
 
 ```bash
 ./gradlew :androidApp:assembleDebug
 ```
 
-**iOS：** macOS、Xcode 27、XcodeGen、JDK 25 が必要です。Xcode のビルド時に Gradle が共通フレームワークを生成します。
+**iOS：** macOS、Xcode 27、XcodeGen、JDK 27 が必要です。Xcode のビルド時に Gradle が共通フレームワークを生成します。
 
 ```bash
 cd iosApp

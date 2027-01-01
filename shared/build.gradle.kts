@@ -9,7 +9,7 @@ plugins {
 kotlin {
     android {
         namespace = "com.atlanyuey.aenht.shared"
-        compileSdk = 37
+        compileSdk { version = preview("38.0-beta2") }
         minSdk = 26
     }
     // Runs the common tests on the build machine (Linux CI and local).
@@ -55,7 +55,7 @@ kotlin {
     }
 }
 
-room {
+room3 {
     schemaDirectory("$projectDir/schemas")
 }
 

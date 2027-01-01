@@ -1,6 +1,6 @@
 package com.atlanyuey.aenht.shared
 
-import androidx.room.Room
+import androidx.room3.Room
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
