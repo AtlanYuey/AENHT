@@ -715,6 +715,7 @@ object Downloads {
             val same = if (token == null) -1 else record.pages.indexOfFirst { com.atlanyuey.aenht.shared.eh.EhParser.pageToken(it.remote) == token }
             HistoryStore.carry(old.key, record.summary, if (same >= 0) same else page.coerceIn(0, maxOf(0, record.totalPages - 1)))
         }
+        GalleryReadings.carry(old.key, record.key)
         delete(old.key)
     }
 

@@ -15,14 +15,17 @@ import kotlin.math.roundToInt
  *
  * [key]: the page (and how it was prepared). [width], [height]: the room it
  * has; without a height it is a row of the strip, as wide as it says, whose
- * shape the gallery lists as [listedRatio] (see [rowRatio]).
+ * shape the gallery lists as [listedRatio] (see [rowRatio]); without a width,
+ * a column of the strip that goes sideways, as high as it says.
  */
-internal data class PixelFit(val key: String, val width: Int, val height: Int?, val listedRatio: Float = 0f) {
+internal data class PixelFit(val key: String, val width: Int?, val height: Int?, val listedRatio: Float = 0f) {
     /** The size a picture is made in; null when it stays as it is (much enlarged, or too large to keep). */
     fun size(sourceWidth: Int, sourceHeight: Int): Pair<Int, Int>? {
-        if (width <= 1 || sourceWidth < 16 || sourceHeight < 16) return null
-        val out = if (height != null) {
-            if (height <= 1) return null
+        if ((width ?: 2) <= 1 || (height ?: 2) <= 1 || sourceWidth < 16 || sourceHeight < 16) return null
+        val out = if (width == null) {
+            val high = height ?: return null
+            columnWidth(high, rowRatio(listedRatio, sourceWidth.toFloat() / sourceHeight)) to high
+        } else if (height != null) {
             val scale = minOf(width.toFloat() / sourceWidth, height.toFloat() / sourceHeight)
             centered(sourceWidth * scale, width) to centered(sourceHeight * scale, height)
         } else {
@@ -45,6 +48,9 @@ internal data class PixelFit(val key: String, val width: Int, val height: Int?, 
 
         /** The height of a row [width] pixels wide (Compose can't lay out much taller ones). */
         fun rowHeight(width: Int, ratio: Float): Int = (width / ratio).coerceIn(1f, 200_000f).roundToInt()
+
+        /** The width of a column of the strip [height] pixels high. */
+        fun columnWidth(height: Int, ratio: Float): Int = (height * ratio).coerceIn(1f, 200_000f).roundToInt()
 
         /** A length in pixels with as many of them left on both sides of it. */
         fun centered(length: Float, room: Int): Int {

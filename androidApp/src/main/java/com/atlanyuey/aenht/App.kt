@@ -33,6 +33,7 @@ class App : Application(), SingletonImageLoader.Factory {
         Auth.init(this)
         com.atlanyuey.aenht.core.AccountBook.init(this)
         HistoryStore.init(this)
+        com.atlanyuey.aenht.core.GalleryReadings.init(this)
         com.atlanyuey.aenht.core.DownloadWork.init(this)
         Downloads.init(this)
         TagStore.init(this)

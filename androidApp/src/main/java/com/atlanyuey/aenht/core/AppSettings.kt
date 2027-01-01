@@ -184,10 +184,16 @@ enum class ReadMode(val raw: String, val title: String) {
     RightToLeft("rightToLeft", "Right to Left"),
     VerticalPaged("verticalPaged", "Top to Bottom"),
     Vertical("vertical", "Continuous (Webtoon)"),
-    VerticalGap("verticalGap", "Continuous with Gaps");
+    VerticalGap("verticalGap", "Continuous with Gaps"),
+    Horizontal("horizontal", "Continuous, Left to Right"),
+    HorizontalRtl("horizontalRtl", "Continuous, Right to Left");
 
     /** Whether pages are turned one at a time. */
-    val isPaged: Boolean get() = this != Vertical && this != VerticalGap
+    val isPaged: Boolean get() = this == LeftToRight || this == RightToLeft || this == VerticalPaged
+    /** The pages go sideways. */
+    val isSideways: Boolean get() = this == LeftToRight || this == RightToLeft || this == Horizontal || this == HorizontalRtl
+    /** The next page is on the left. */
+    val isRtl: Boolean get() = this == RightToLeft || this == HorizontalRtl
 
     companion object {
         fun of(raw: String?) = entries.firstOrNull { it.raw == raw } ?: LeftToRight
@@ -387,7 +393,7 @@ object AppSettings {
         homeSort = SearchSort.of(p.getString("homeSort", null), SearchSort.Recent)
         searchLanguage = LanguageFilter.of(p.getString("searchLanguage", null))
         searchSort = SearchSort.of(p.getString("searchSort", null), SearchSort.Popular)
-        readMode = ReadMode.of(p.getString("readMode", null))
+        usualReadMode = ReadMode.of(p.getString("readMode", null))
         autoReadInterval = p.getFloat("autoReadInterval", 3f).toDouble()
         autoScrollSecondsPerScreen = ReaderAutoScroll.secondsPerScreen(p.getFloat("autoScrollSecondsPerScreen", 10f).toDouble())
         continueAutoScrollOnDrag = p.getBoolean("continueAutoScrollOnDrag", false)
@@ -402,7 +408,7 @@ object AppSettings {
         autoReadPinned = p.getBoolean("autoReadPinned", false)
         favoritesRefreshOnOpen = p.getBoolean("favoritesRefreshOnOpen", true)
         animatePageTurns = p.getBoolean("animatePageTurns", true)
-        pageGap = p.getFloat("pageGap", 6f).toDouble()
+        usualPageGap = p.getFloat("pageGap", 6f).toDouble()
         screenOn = ScreenOn.of(p.getString("screenOn", null))
         detectClipboard = p.getBoolean("detectClipboard", true)
         tabBarPosition = TabBarPosition.of(p.getString("tabBarPosition", null))
@@ -438,21 +444,21 @@ object AppSettings {
         superResolution = SrMode.of(p.getString("superResolution", null))
         superResolutionModel = SrModel.of(p.getString("superResolutionModel", null))
         deviceTranslation = p.getBoolean("deviceTranslation", true)
-        doublePage = DoublePage.of(p.getString("doublePage", null))
-        doublePageCover = p.getBoolean("doublePageCover", true)
-        doublePageSingleStep = p.getBoolean("doublePageSingleStep", false)
+        usualDoublePage = DoublePage.of(p.getString("doublePage", null))
+        usualDoublePageCover = p.getBoolean("doublePageCover", true)
+        usualDoublePageSingleStep = p.getBoolean("doublePageSingleStep", false)
         swipeFades = p.getBoolean("swipeFades", false)
         swipeTurn = SwipeTurn.of(p.getString("swipeTurn", null)) ?: if (swipeFades) SwipeTurn.Sweep else SwipeTurn.Slide
         tapTurn = TapTurn.of(p.getString("tapTurn", null)) ?: if (animatePageTurns) TapTurn.Slide else TapTurn.Fade
         allowSmallerPages = p.getBoolean("allowSmallerPages", false)
         keepContinuousPageSize = p.getBoolean("keepContinuousPageSize", true)
-        continuousPageScale = p.getFloat("continuousPageScale", 1f).toDouble()
+        usualContinuousPageScale = p.getFloat("continuousPageScale", 1f).toDouble()
         tabletHome = p.getBoolean("tabletHome", true)
         tabletDetail = p.getBoolean("tabletDetail", true)
         tabletDetailContent = TabletDetailContent.of(p.getString("tabletDetailContent", null))
         tabletNarrowPages = p.getBoolean("tabletNarrowPages", false)
         tabletMe = p.getBoolean("tabletMe", true)
-        autoCrop = p.getBoolean("autoCrop", false)
+        usualAutoCrop = p.getBoolean("autoCrop", false)
         homeRowsRaw = p.getString("homeRows", null) ?: DEFAULT_HOME_ROWS
         blockedCommenters = p.getString("blockedCommenters", "") ?: ""
         tapZones = TapZones.of(p.getString("tapZones", null))
@@ -463,6 +469,7 @@ object AppSettings {
         downloadGalleries = p.getInt("downloadGalleries", 2).coerceIn(1, 5)
         downloadPages = p.getInt("downloadPages", 3).coerceIn(1, 6)
         downloadRetries = p.getInt("downloadRetries", 2).coerceIn(0, 5)
+        readerClock = p.getBoolean("readerClock", false)
         favoriteNotes = p.getBoolean("favoriteNotes", true)
         downloadInBackground = p.getBoolean("downloadInBackground", true)
         downloadNotices = p.getBoolean("downloadNotices", true)
@@ -553,7 +560,55 @@ object AppSettings {
     var searchLanguage by Pref(LanguageFilter.All) { save("searchLanguage", it.raw) }
     var searchSort by Pref(SearchSort.Popular) { save("searchSort", it.raw) }
 
-    var readMode by Pref(ReadMode.LeftToRight) { save("readMode", it.raw) }
+    /** The gallery being read, and its own reading settings when it has them. */
+    private var readingKey: com.atlanyuey.aenht.shared.site.GalleryKey? = null
+    private var ownReading by mutableStateOf<GalleryReading?>(null)
+
+    /** The reader opened [key]: read its own way, when it has one. */
+    fun readingStarted(key: com.atlanyuey.aenht.shared.site.GalleryKey) {
+        if (readingKey == key) return
+        readingKey = key
+        ownReading = GalleryReadings[key]
+    }
+
+    fun readingEnded(key: com.atlanyuey.aenht.shared.site.GalleryKey) {
+        if (readingKey != key) return
+        readingKey = null
+        ownReading = null
+    }
+
+    /** A gallery is open in the reader (it can have its own settings). */
+    val isReading: Boolean get() = readingKey != null
+
+    /** Only for This Gallery: how the pages go is kept for the gallery being read, the others keep theirs. */
+    var onlyThisGallery: Boolean
+        get() = ownReading != null
+        set(value) {
+            val key = readingKey ?: return
+            if (value == onlyThisGallery) return
+            ownReading = if (value) GalleryReading(
+                usualReadMode.raw, usualDoublePage.raw, usualDoublePageCover, usualDoublePageSingleStep,
+                usualPageGap, usualContinuousPageScale, usualAutoCrop,
+            ) else null
+            GalleryReadings[key] = ownReading
+        }
+
+    /** Changes the gallery's own settings; false when it has none (the usual ones change then). */
+    private fun changeOwn(change: (GalleryReading) -> GalleryReading): Boolean {
+        val own = ownReading ?: return false
+        val key = readingKey ?: return false
+        val changed = change(own)
+        if (changed != own) {
+            ownReading = changed
+            GalleryReadings[key] = changed
+        }
+        return true
+    }
+
+    var readMode: ReadMode
+        get() = ownReading?.let { ReadMode.of(it.readMode) } ?: usualReadMode
+        set(value) { if (!changeOwn { it.copy(readMode = value.raw) }) usualReadMode = value }
+    private var usualReadMode by Pref(ReadMode.LeftToRight) { save("readMode", it.raw) }
     var autoReadInterval by Pref(3.0) { save("autoReadInterval", it) }
     var autoScrollSecondsPerScreen by Pref(10.0) { save("autoScrollSecondsPerScreen", it) }
     var continueAutoScrollOnDrag by Pref(false) { save("continueAutoScrollOnDrag", it) }
@@ -577,7 +632,10 @@ object AppSettings {
     var favoritesRefreshOnOpen by Pref(true) { save("favoritesRefreshOnOpen", it) }
     var animatePageTurns by Pref(true) { save("animatePageTurns", it) }
     /** Gap between pages in the "Continuous with Gaps" mode, in dp. */
-    var pageGap by Pref(6.0) { save("pageGap", it) }
+    var pageGap: Double
+        get() = ownReading?.let { it.pageGap } ?: usualPageGap
+        set(value) { if (!changeOwn { it.copy(pageGap = value) }) usualPageGap = value }
+    private var usualPageGap by Pref(6.0) { save("pageGap", it) }
     var screenOn by Pref(ScreenOn.FiveMinutes) { save("screenOn", it.raw) }
     var detectClipboard by Pref(true) { save("detectClipboard", it) }
     var tabBarPosition by Pref(TabBarPosition.Center) { save("tabBarPosition", it.raw) }
@@ -640,11 +698,20 @@ object AppSettings {
     /** Translation: the device's own translator is the last fallback (or the only one). */
     var deviceTranslation by Pref(true) { save("deviceTranslation", it) }
     /** Reader: two pages side by side (left-to-right / right-to-left modes). */
-    var doublePage by Pref(DoublePage.Landscape) { save("doublePage", it.raw) }
+    var doublePage: DoublePage
+        get() = ownReading?.let { DoublePage.of(it.doublePage) } ?: usualDoublePage
+        set(value) { if (!changeOwn { it.copy(doublePage = value.raw) }) usualDoublePage = value }
+    private var usualDoublePage by Pref(DoublePage.Landscape) { save("doublePage", it.raw) }
     /** Reader, double page: the first page (the cover) stays alone. */
-    var doublePageCover by Pref(true) { save("doublePageCover", it) }
+    var doublePageCover: Boolean
+        get() = ownReading?.let { it.doublePageCover } ?: usualDoublePageCover
+        set(value) { if (!changeOwn { it.copy(doublePageCover = value) }) usualDoublePageCover = value }
+    private var usualDoublePageCover by Pref(true) { save("doublePageCover", it) }
     /** Double page: a turn moves on by one page instead of two. */
-    var doublePageSingleStep by Pref(false) { save("doublePageSingleStep", it) }
+    var doublePageSingleStep: Boolean
+        get() = ownReading?.let { it.doublePageSingleStep } ?: usualDoublePageSingleStep
+        set(value) { if (!changeOwn { it.copy(doublePageSingleStep = value) }) usualDoublePageSingleStep = value }
+    private var usualDoublePageSingleStep by Pref(false) { save("doublePageSingleStep", it) }
     /** A swipe turns the page with a fade sweeping the way it went; the pages don't move with the finger. */
     var swipeFades by Pref(false) { save("swipeFades", it) }
     /** How a swipe and a tap turn pages; kept in step with swipeFades / animatePageTurns (older versions). */
@@ -661,10 +728,13 @@ object AppSettings {
     /** Continuous modes: the page width set with two fingers stays (across pages and readers). */
     var keepContinuousPageSize by Pref(true) {
         local("keepContinuousPageSize", it)
-        if (!it) continuousPageScale = 1.0
+        if (!it) { usualContinuousPageScale = 1.0; continuousPageScale = 1.0 }
     }
     /** That width, against the default one (a whole page on screen). */
-    var continuousPageScale by Pref(1.0) { local("continuousPageScale", it) }
+    var continuousPageScale: Double
+        get() = ownReading?.let { it.pageScale } ?: usualContinuousPageScale
+        set(value) { if (!changeOwn { it.copy(pageScale = value) }) usualContinuousPageScale = value }
+    private var usualContinuousPageScale by Pref(1.0) { local("continuousPageScale", it) }
 
     // Tablet Layout (a tablet held sideways): the screen is this device's, not synced.
     var tabletHome by Pref(true) { local("tabletHome", it) }
@@ -674,7 +744,10 @@ object AppSettings {
     var tabletNarrowPages by Pref(false) { local("tabletNarrowPages", it) }
     var tabletMe by Pref(true) { local("tabletMe", it) }
     /** Reader: plain white / black margins are cut off the pages (paged modes). */
-    var autoCrop by Pref(false) { save("autoCrop", it) }
+    var autoCrop: Boolean
+        get() = ownReading?.let { it.autoCrop } ?: usualAutoCrop
+        set(value) { if (!changeOwn { it.copy(autoCrop = value) }) usualAutoCrop = value }
+    private var usualAutoCrop by Pref(false) { save("autoCrop", it) }
 
     /** Rows pinned above the Home feed, both sites ("nh-popular,eh-popular"). */
     var homeRowsRaw by Pref(DEFAULT_HOME_ROWS) { save("homeRows", it) }
@@ -703,6 +776,8 @@ object AppSettings {
     var downloadRetries by Pref(2) { save("downloadRetries", it) }
     /** Downloads: seconds to wait before each page. */
     var downloadInterval by Pref(0.0) { save("downloadInterval", it) }
+    /** Reader, in full screen: the time and the battery in the corner. */
+    var readerClock by Pref(false) { save("readerClock", it) }
     /** Favorites: the note kept with each (E-Hentai). */
     var favoriteNotes by Pref(true) { save("favoriteNotes", it) }
     /** Downloads go on while another app is in front. */
@@ -807,7 +882,7 @@ object AppSettings {
         "homeSort" to homeSort.raw,
         "searchLanguage" to searchLanguage.raw,
         "searchSort" to searchSort.raw,
-        "readMode" to readMode.raw,
+        "readMode" to usualReadMode.raw,
         "autoReadInterval" to autoReadInterval,
         "autoScrollSecondsPerScreen" to autoScrollSecondsPerScreen,
         "continueAutoScrollOnDrag" to continueAutoScrollOnDrag,
@@ -822,7 +897,7 @@ object AppSettings {
         "autoReadPinned" to autoReadPinned,
         "favoritesRefreshOnOpen" to favoritesRefreshOnOpen,
         "animatePageTurns" to animatePageTurns,
-        "pageGap" to pageGap,
+        "pageGap" to usualPageGap,
         "screenOn" to screenOn.raw,
         "detectClipboard" to detectClipboard,
         "tabBarPosition" to tabBarPosition.raw,
@@ -855,14 +930,14 @@ object AppSettings {
         "readerInvert" to readerInvert,
         "superResolution" to superResolution.raw,
         "deviceTranslation" to deviceTranslation,
-        "doublePage" to doublePage.raw,
-        "doublePageCover" to doublePageCover,
-        "doublePageSingleStep" to doublePageSingleStep,
+        "doublePage" to usualDoublePage.raw,
+        "doublePageCover" to usualDoublePageCover,
+        "doublePageSingleStep" to usualDoublePageSingleStep,
         "swipeFades" to swipeFades,
         "swipeTurn" to swipeTurn.raw,
         "tapTurn" to tapTurn.raw,
         "allowSmallerPages" to allowSmallerPages,
-        "autoCrop" to autoCrop,
+        "autoCrop" to usualAutoCrop,
         "homeRows" to homeRowsRaw,
         "blockedCommenters" to blockedCommenters,
         "tapZones" to tapZones.raw,
@@ -874,6 +949,7 @@ object AppSettings {
         "downloadPages" to downloadPages,
         "downloadRetries" to downloadRetries,
         "downloadInterval" to downloadInterval,
+        "readerClock" to readerClock,
         "favoriteNotes" to favoriteNotes,
         "downloadInBackground" to downloadInBackground,
         "downloadNotices" to downloadNotices,
@@ -937,7 +1013,7 @@ object AppSettings {
                 "homeSort" -> string?.let { homeSort = SearchSort.of(it, homeSort) }
                 "searchLanguage" -> string?.let { searchLanguage = LanguageFilter.of(it) }
                 "searchSort" -> string?.let { searchSort = SearchSort.of(it, searchSort) }
-                "readMode" -> string?.let { readMode = ReadMode.of(it) }
+                "readMode" -> string?.let { usualReadMode = ReadMode.of(it) }
                 "autoReadInterval" -> number?.let { autoReadInterval = it.toDouble().coerceIn(1.0, 10.0) }
                 "autoScrollSecondsPerScreen" -> number?.let { autoScrollSecondsPerScreen = ReaderAutoScroll.secondsPerScreen(it.toDouble()) }
                 "continueAutoScrollOnDrag" -> bool?.let { continueAutoScrollOnDrag = it }
@@ -955,7 +1031,7 @@ object AppSettings {
                     animatePageTurns = it
                     if (tapTurn != TapTurn.Spread && (tapTurn == TapTurn.Slide) != it) tapTurn = if (it) TapTurn.Slide else TapTurn.Fade
                 }
-                "pageGap" -> number?.let { pageGap = it.toDouble().coerceIn(2.0, 60.0) }
+                "pageGap" -> number?.let { usualPageGap = it.toDouble().coerceIn(2.0, 60.0) }
                 "screenOn" -> string?.let { screenOn = ScreenOn.of(it) }
                 "detectClipboard" -> bool?.let { detectClipboard = it }
                 "tabBarPosition" -> string?.let { tabBarPosition = TabBarPosition.of(it) }
@@ -988,9 +1064,9 @@ object AppSettings {
                 "readerInvert" -> bool?.let { readerInvert = it }
                 "superResolution" -> string?.let { superResolution = SrMode.of(it) }
                 "deviceTranslation" -> bool?.let { deviceTranslation = it }
-                "doublePage" -> string?.let { doublePage = DoublePage.of(it) }
-                "doublePageCover" -> bool?.let { doublePageCover = it }
-                "doublePageSingleStep" -> bool?.let { doublePageSingleStep = it }
+                "doublePage" -> string?.let { usualDoublePage = DoublePage.of(it) }
+                "doublePageCover" -> bool?.let { usualDoublePageCover = it }
+                "doublePageSingleStep" -> bool?.let { usualDoublePageSingleStep = it }
                 "swipeFades" -> bool?.let {
                     swipeFades = it
                     if ((swipeTurn == SwipeTurn.Sweep) != it) swipeTurn = if (it) SwipeTurn.Sweep else SwipeTurn.Slide
@@ -998,7 +1074,7 @@ object AppSettings {
                 "swipeTurn" -> string?.let { raw -> SwipeTurn.of(raw)?.let { swipeTurn = it } }
                 "tapTurn" -> string?.let { raw -> TapTurn.of(raw)?.let { tapTurn = it } }
                 "allowSmallerPages" -> bool?.let { allowSmallerPages = it }
-                "autoCrop" -> bool?.let { autoCrop = it }
+                "autoCrop" -> bool?.let { usualAutoCrop = it }
                 "homeRows" -> string?.let { homeRowsRaw = it }
                 "blockedCommenters" -> string?.let { blockedCommenters = it }
                 "tapZones" -> string?.let { tapZones = TapZones.of(it) }
@@ -1010,6 +1086,7 @@ object AppSettings {
                 "downloadPages" -> number?.let { downloadPages = it.toInt().coerceIn(1, 6) }
                 "downloadRetries" -> number?.let { downloadRetries = it.toInt().coerceIn(0, 5) }
                 "downloadInterval" -> number?.let { downloadInterval = it.toDouble().coerceIn(0.0, 5.0) }
+                "readerClock" -> bool?.let { readerClock = it }
                 "favoriteNotes" -> bool?.let { favoriteNotes = it }
                 "downloadInBackground" -> bool?.let { downloadInBackground = it }
                 "downloadNotices" -> bool?.let { downloadNotices = it }

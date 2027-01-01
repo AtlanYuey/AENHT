@@ -603,6 +603,13 @@ object Icons {
         )
     }
 
+    val ContinuousSideways: ImageVector by lazy {
+        icon(
+            "ContinuousSideways",
+        p("M304 96v320M208 96v320M112 96v320M400 96v320", fill = false, stroke = 32f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
+
     val Timer: ImageVector by lazy {
         icon(
             "Timer",

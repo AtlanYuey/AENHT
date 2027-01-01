@@ -176,7 +176,9 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.changedToDown
@@ -188,6 +190,7 @@ val ReadMode.icon
         ReadMode.VerticalPaged -> Icons.TopToBottom
         ReadMode.Vertical -> Icons.Continuous
         ReadMode.VerticalGap -> Icons.ContinuousGaps
+        ReadMode.Horizontal, ReadMode.HorizontalRtl -> Icons.ContinuousSideways
     }
 
 /** The reader on screen turns pages with the volume keys (MainActivity forwards them). */
@@ -270,6 +273,9 @@ private suspend fun me.saket.telephoto.zoomable.ZoomableState.zoomToFitted(
 }
 
 class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
+    // First of all: the settings below are this gallery's own, when it has them.
+    init { AppSettings.readingStarted(source.summary.key) }
+
     /** Opens out of, and closes into, the thumbnail of the page it's on (when it's on screen). */
     override fun zoomTarget() = com.atlanyuey.aenht.ui.components.ReaderThumbs.rect(source.thumbsKey, page)
 
@@ -326,7 +332,7 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
     private val list = LazyListState(firstVisibleItemIndex = page)
     private val count get() = source.pages.size
 
-    private val isRtl get() = AppSettings.readMode == ReadMode.RightToLeft
+    private val isRtl get() = AppSettings.readMode.isRtl
 
     /** The reader's composition scope (pager animations need its frame clock). */
     private var uiScope: kotlinx.coroutines.CoroutineScope = scope
@@ -613,7 +619,7 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
     private fun swiped(delta: Offset, min: Float) {
         val vertical = AppSettings.tapZones == com.atlanyuey.aenht.core.TapZones.LeftRight
         val mode = AppSettings.readMode
-        val pagesMoveVertically = mode != ReadMode.LeftToRight && mode != ReadMode.RightToLeft
+        val pagesMoveVertically = !mode.isSideways
         if (vertical == pagesMoveVertically) return
         val gesture = if (vertical) {
             if (kotlin.math.abs(delta.y) < min || kotlin.math.abs(delta.y) < 2.5f * kotlin.math.abs(delta.x)) return
@@ -637,6 +643,10 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
     private fun ReaderBody() {
         val view = LocalView.current
         val context = LocalContext.current
+        DisposableEffect(Unit) {
+            AppSettings.readingStarted(source.summary.key)
+            onDispose { AppSettings.readingEnded(source.summary.key) }
+        }
         val density by rememberUpdatedState(LocalDensity.current.density)
         val mode = AppSettings.readMode
         var active by remember { mutableStateOf(true) }
@@ -658,6 +668,7 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
             crop = mode.isPaged && AppSettings.autoCrop,
             mode = AppSettings.superResolution,
             model = if (AppSettings.superResolutionModel == SrModel.High && SrModels.isReady(context)) SrModel.High else SrModel.Standard,
+            sideways = mode.isSideways,
         )
         LaunchedEffect(mode) { autoRead = false }
         val backdrop = rememberLayerBackdrop()
@@ -914,7 +925,7 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                         fun ready(item: androidx.compose.foundation.lazy.LazyListItemInfo): Boolean {
                             if (pageLoads[item.index] != PageLoad.Ready) return false
                             val ratio = pageRatios[item.index] ?: return false
-                            val expected = (stripWidth / ratio).coerceAtMost(50_000f * density)
+                            val expected = (if (mode.isSideways) stripSize * ratio else stripSize / ratio).coerceAtMost(50_000f * density)
                             return abs(item.size - expected) <= maxOf(2f, expected * 0.02f)
                         }
                         val failed = approaching.firstOrNull { pageLoads[it.index] == PageLoad.Failed }
@@ -1006,6 +1017,10 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                         transition.targetState == androidx.compose.animation.EnterExitState.Visible)
                 }
                 if (AppSettings.autoReadButton && AppSettings.autoReadPinned) PinnedAutoRead()
+                // In full screen: the time and the battery, where the system shows them otherwise.
+                if (AppSettings.readerClock) {
+                    AnimatedVisibility(!chromeVisible, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) { ReaderClock() }
+                }
             }
         }
     }
@@ -1437,21 +1452,33 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
 
     // The continuous modes' strip of pages.
 
-    /** The strip's width (px), as laid out. */
-    private var stripWidth = 0f
-    /** How far the strip is moved sideways from the middle (px), when it's wider than the screen. */
+    /** The strip's width (px), as laid out; its height when it goes sideways. */
+    private var stripSize = 0f
+    /** How far the strip is moved across from the middle (px), when it's bigger than the screen. */
     private var stripShift by mutableFloatStateOf(0f)
     /** How far it can move either way (px). */
     private var stripSlack = 0f
     private var stripFling: Job? = null
 
+    /** Which way the strip goes: [along] it, to the next page, and [across] it. */
+    private data class StripAxis(val sideways: Boolean, val rtl: Boolean) {
+        fun along(move: Offset) = if (sideways) (if (rtl) -move.x else move.x) else move.y
+        fun across(move: Offset) = if (sideways) move.y else move.x
+        /** How far into the screen [at] is, from where the strip starts. */
+        fun into(at: Offset, viewport: androidx.compose.ui.geometry.Size) = if (sideways) (if (rtl) viewport.width - at.x else at.x) else at.y
+        /** [at] from the middle of the strip. */
+        fun fromMiddle(at: Offset, viewport: androidx.compose.ui.geometry.Size) =
+            if (sideways) at.y - viewport.height / 2f else at.x - viewport.width / 2f
+        fun room(viewport: androidx.compose.ui.geometry.Size) = if (sideways) viewport.height else viewport.width
+    }
+
     /**
-     * Pinching changes the pages' width around the fingers (Keep Page Size
-     * keeps it); wider than the screen, one finger moves the strip sideways
-     * (with momentum) as the list scrolls it up and down, both at once.
+     * Pinching changes the pages' size around the fingers (Keep Page Size
+     * keeps it); bigger than the screen, one finger moves the strip across
+     * (with momentum) as the list scrolls it along, both at once.
      */
-    private fun Modifier.stripGestures(base: Float, minScale: Float, viewportWidth: Float): Modifier =
-        pointerInput(base, minScale, viewportWidth) {
+    private fun Modifier.stripGestures(axis: StripAxis, base: Float, minScale: Float, viewport: androidx.compose.ui.geometry.Size): Modifier =
+        pointerInput(axis, base, minScale, viewport) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 stripFling?.cancel()
@@ -1468,11 +1495,11 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                         pinched = true
                         val zoom = event.calculateZoom()
                         val centroid = event.calculateCentroid(useCurrent = true)
-                        if (zoom != 1f && centroid.isSpecified) zoomStrip(zoom, centroid, base, minScale, viewportWidth)
+                        if (zoom != 1f && centroid.isSpecified) zoomStrip(zoom, centroid, axis, base, minScale, viewport)
                         // Two fingers move the strip too.
                         val pan = event.calculatePan()
-                        stripShift = (stripShift + pan.x).coerceIn(-stripSlack, stripSlack)
-                        if (pan.y != 0f) list.dispatchRawDelta(-pan.y)
+                        stripShift = (stripShift + axis.across(pan)).coerceIn(-stripSlack, stripSlack)
+                        if (axis.along(pan) != 0f) list.dispatchRawDelta(-axis.along(pan))
                         event.changes.forEach { if (it.positionChange() != Offset.Zero) it.consume() }
                         continue
                     }
@@ -1483,12 +1510,12 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                     val delta = change.positionChange()
                     moved += delta
                     if (!panning && stripSlack > 0f && moved.getDistance() > viewConfiguration.touchSlop) panning = true
-                    if (panning) stripShift = (stripShift + delta.x).coerceIn(-stripSlack, stripSlack)
+                    if (panning) stripShift = (stripShift + axis.across(delta)).coerceIn(-stripSlack, stripSlack)
                 }
                 if (pinched) {
                     if (AppSettings.keepContinuousPageSize) AppSettings.continuousPageScale = stripScale.toDouble()
                 } else if (panning) {
-                    val velocity = tracker.calculateVelocity().x
+                    val velocity = tracker.calculateVelocity().let { axis.across(Offset(it.x, it.y)) }
                     if (abs(velocity) > 40f) stripFling = uiScope.launch {
                         var last = 0f
                         androidx.compose.animation.core.AnimationState(0f, velocity)
@@ -1504,19 +1531,20 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
         }
 
     /** Pinched by [zoom] around [centroid]: the pages under the fingers stay under them. */
-    private fun zoomStrip(zoom: Float, centroid: Offset, base: Float, minScale: Float, viewportWidth: Float) {
+    private fun zoomStrip(zoom: Float, centroid: Offset, axis: StripAxis, base: Float, minScale: Float, viewport: androidx.compose.ui.geometry.Size) {
         val old = stripScale.coerceIn(minScale, ContinuousMaxScale)
         val new = (old * zoom).coerceIn(minScale, ContinuousMaxScale)
         val ratio = new / old
         if (ratio == 1f) return
         stripScale = new
         // Across: the point under the fingers, from the strip's middle, scales with it.
-        val fromMiddle = centroid.x - viewportWidth / 2f - stripShift
-        val slack = maxOf(0f, (base * new - viewportWidth) / 2f)
+        val at = axis.fromMiddle(centroid, viewport)
+        val fromMiddle = at - stripShift
+        val slack = maxOf(0f, (base * new - axis.room(viewport)) / 2f)
         stripSlack = slack
-        stripShift = (centroid.x - viewportWidth / 2f - fromMiddle * ratio).coerceIn(-slack, slack)
-        // Down: the same, from the top of the first page on the screen.
-        val into = list.firstVisibleItemScrollOffset + centroid.y
+        stripShift = (at - fromMiddle * ratio).coerceIn(-slack, slack)
+        // Along: the same, from the start of the first page on the screen.
+        val into = list.firstVisibleItemScrollOffset + axis.into(centroid, viewport)
         list.dispatchRawDelta(into * (ratio - 1f))
     }
 
@@ -1525,48 +1553,47 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
         val gap = if (mode == ReadMode.VerticalGap) AppSettings.pageGap.dp else 0.dp
         val context = LocalContext.current
         val density = LocalDensity.current
+        val axis = StripAxis(mode.isSideways, mode.isRtl)
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val viewportWidth = constraints.maxWidth.toFloat()
-            val viewportHeight = constraints.maxHeight.toFloat()
-            // By default a whole page shows: as wide as fits with its height on
-            // the screen (the gallery's usual page shape), at most the screen's width.
+            val viewport = androidx.compose.ui.geometry.Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+            // The screen across the strip.
+            val room = axis.room(viewport)
+            // By default a whole page shows: as big as fits on the screen both
+            // ways (the gallery's usual page shape).
             val typicalRatio = remember(source) {
                 val ratios = source.pages.take(12).map { it.aspectRatio }.filter { it.isFinite() && it > 0f }.sorted()
-                if (ratios.isEmpty()) 0.7f else ratios[ratios.size / 2]
+                (if (ratios.isEmpty()) 0.7f else ratios[ratios.size / 2]).coerceIn(0.3f, 2f)
             }
-            val base = minOf(viewportWidth, viewportHeight * typicalRatio.coerceIn(0.3f, 2f)).coerceAtLeast(1f)
+            val base = (if (axis.sideways) minOf(room, viewport.width / typicalRatio) else minOf(room, viewport.height * typicalRatio)).coerceAtLeast(1f)
             // Never narrower than reads (300 dp, and 60 % of the default).
-            val minScale = minOf(1f, maxOf(0.6f, with(density) { 300.dp.toPx() } / base))
+            val narrowest = with(density) { 300.dp.toPx() } / (if (axis.sideways) typicalRatio else 1f)
+            val minScale = minOf(1f, maxOf(0.6f, narrowest / base))
             val scale = stripScale.coerceIn(minScale, ContinuousMaxScale)
             // In whole pixels, on both sides of it too.
-            val stripPx = PixelFit.centered(base * scale, maxOf(viewportWidth.roundToInt(), (base * scale).roundToInt())).toFloat()
-            stripWidth = stripPx
-            stripSlack = maxOf(0f, (stripPx - viewportWidth) / 2f)
-            val width = with(density) { stripPx.toDp() }
-            LaunchedEffect(sizeReset) { stripShift = 0f }
+            val stripPx = PixelFit.centered(base * scale, maxOf(room.roundToInt(), (base * scale).roundToInt())).toFloat()
+            stripSize = stripPx
+            stripSlack = maxOf(0f, (stripPx - room) / 2f)
+            val size = with(density) { stripPx.toDp() }
+            LaunchedEffect(sizeReset, axis) { stripShift = 0f }
             // The screen has another size: the same place in the page being read.
-            val laidOut = remember { floatArrayOf(viewportWidth, stripPx) }
+            val laidOut = remember(axis) { floatArrayOf(room, stripPx) }
             SideEffect {
-                val (oldViewport, oldStrip) = laidOut
-                if (oldViewport != viewportWidth && oldStrip > 0f && oldStrip != stripPx) {
+                val (oldRoom, oldStrip) = laidOut
+                if (oldRoom != room && oldStrip > 0f && oldStrip != stripPx) {
                     list.requestScrollToItem(list.firstVisibleItemIndex, (list.firstVisibleItemScrollOffset * stripPx / oldStrip).roundToInt())
                 }
-                laidOut[0] = viewportWidth
+                laidOut[0] = room
                 laidOut[1] = stripPx
             }
-            LazyColumn(
-                Modifier
-                    .fillMaxSize()
-                    .stripGestures(base, minScale, viewportWidth)
-                    .readerTaps(zoomed = { enlarged }, paged = false, pageAt = { at, _ ->
-                        // The page under the finger in the strip.
-                        val y = at.y.toInt()
-                        list.layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }?.index
-                    }),
-                state = list,
-                verticalArrangement = Arrangement.spacedBy(gap),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+            val modifier = Modifier
+                .fillMaxSize()
+                .stripGestures(axis, base, minScale, viewport)
+                .readerTaps(zoomed = { enlarged }, paged = false, pageAt = { at, _ ->
+                    // The page under the finger in the strip.
+                    val into = axis.into(at, viewport).toInt()
+                    list.layoutInfo.visibleItemsInfo.firstOrNull { into >= it.offset && into < it.offset + it.size }?.index
+                })
+            val pages: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
                 items(source.pages, key = { it.index }) { readerPage ->
                     val attempt = pageRetries[readerPage.index] ?: 0
                     var state by remember(readerPage.index, attempt) { mutableStateOf<coil3.compose.AsyncImagePainter.State?>(null) }
@@ -1579,12 +1606,16 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                     DisposableEffect(readerPage.index) {
                         onDispose { pageLoads.remove(readerPage.index) }
                     }
-                    // Compose's packed constraints need a finite height, even for malformed metadata.
+                    // Compose's packed constraints need a finite length, even for malformed metadata.
+                    val length = with(density) {
+                        minOf((if (axis.sideways) PixelFit.columnWidth(stripPx.roundToInt(), ratio) else PixelFit.rowHeight(stripPx.roundToInt(), ratio)).toDp(), 50_000.dp)
+                    }
                     Box(
-                        Modifier
-                            .requiredWidth(width)
-                            .height(with(density) { minOf(PixelFit.rowHeight(stripPx.roundToInt(), ratio).toDp(), 50_000.dp) })
-                            .graphicsLayer { translationX = stripShift.coerceIn(-stripSlack, stripSlack).roundToInt().toFloat() },
+                        (if (axis.sideways) Modifier.requiredHeight(size).width(length) else Modifier.requiredWidth(size).height(length))
+                            .graphicsLayer {
+                                val shift = stripShift.coerceIn(-stripSlack, stripSlack).roundToInt().toFloat()
+                                if (axis.sideways) translationY = shift else translationX = shift
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         // Until the page shows: its thumbnail (from memory) at the page's size.
@@ -1630,6 +1661,14 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                         }
                     }
                 }
+            }
+            if (axis.sideways) {
+                // The pages go from the side reading starts on; each is as it is.
+                CompositionLocalProvider(LocalLayoutDirection provides if (axis.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                    androidx.compose.foundation.lazy.LazyRow(modifier, state = list, verticalAlignment = Alignment.CenterVertically, content = pages)
+                }
+            } else {
+                LazyColumn(modifier, state = list, verticalArrangement = Arrangement.spacedBy(gap), horizontalAlignment = Alignment.CenterHorizontally, content = pages)
             }
         }
     }
@@ -1681,7 +1720,7 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
     private fun pixelFit(index: Int, options: ReaderImageOptions, pagesPerTurn: Int, sharp: Boolean): PixelFit? {
         val page = source.pages[index]
         val data = page.url ?: return null
-        val fit = options.fit(data, pagesPerTurn, stripWidth.roundToInt(), page.aspectRatio)
+        val fit = options.fit(data, pagesPerTurn, stripSize.roundToInt(), page.aspectRatio)
         return fit.copy(key = fit.key + (if (sharp) "|sharp" else "") + "|" + (pageRetries[index] ?: 0))
     }
 
@@ -1690,12 +1729,12 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
     private fun exactPage(context: android.content.Context, index: Int, options: ReaderImageOptions, pagesPerTurn: Int,
                           sharp: Bitmap?, attempt: Int, shown: Boolean): Bitmap? {
         val fit = pixelFit(index, options, pagesPerTurn, sharp != null) ?: return null
-        val openedWidth = remember(index, attempt) { fit.width }
+        val openedSize = remember(index, attempt) { fit.width ?: fit.height }
         var made by remember(fit, attempt) { mutableStateOf(PixelFitter.cached(fit)) }
         LaunchedEffect(fit, attempt, shown) {
             if (!shown || made != null) return@LaunchedEffect
-            // The strip pinched to another width: once it stays there.
-            if (fit.width != openedWidth) delay(150)
+            // The strip pinched to another size: once it stays there.
+            if ((fit.width ?: fit.height) != openedSize) delay(150)
             val whole = sharp ?: options.wholePage(context, source.pages[index].url ?: return@LaunchedEffect, pagesPerTurn)
             if (whole != null) made = PixelFitter.make(whole, fit)
         }
@@ -1770,6 +1809,7 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
         val context = LocalContext.current
         val overlays = LocalOverlays.current
         val settingsTitle = tr("Reader Settings")
+        val onlyHereTitle = tr("Only for This Gallery")
         val shareTitle = tr("Share")
         val goTitle = tr("Go to Page…")
         val pageTitle = tr("Page Number")
@@ -1802,7 +1842,7 @@ class ReaderScreen(private val source: ReaderSource, start: Int) : Screen() {
                 listOf(
                     ReadMode.entries.map { mode ->
                         MenuItem(L10n.string(mode.title), mode.icon, checked = AppSettings.readMode == mode) { AppSettings.readMode = mode }
-                    },
+                    } + MenuItem(onlyHereTitle, Icons.Book, checked = AppSettings.onlyThisGallery) { AppSettings.onlyThisGallery = !AppSettings.onlyThisGallery },
                     listOf(
                         MenuItem(goTitle, Icons.ArrowForward) {
                             overlays.prompt(pageTitle, "1 – $count", "${page + 1}", go, cancel, number = true) { text ->
@@ -2345,6 +2385,12 @@ fun androidx.compose.foundation.lazy.LazyListScope.readingSettings() {
 private fun androidx.compose.foundation.lazy.LazyListScope.readingTab() {
     val mode = AppSettings.readMode
     val sideways = mode == ReadMode.LeftToRight || mode == ReadMode.RightToLeft
+    // In the reader: this gallery's own way.
+    if (AppSettings.isReading) {
+        section(footer = { FooterText(tr("This gallery keeps its own reading direction, double page, page gap, page size and margins; changing them doesn't change the other galleries.")) }) {
+            ToggleRow(tr("Only for This Gallery"), AppSettings.onlyThisGallery, { AppSettings.onlyThisGallery = it }, last = true)
+        }
+    }
     section {
         PickerRow(
             tr("Reading Direction"), ReadMode.entries, mode,
@@ -2530,6 +2576,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.displayTab() {
         }
     }
     superResolutionSection()
+    section(footer = { FooterText(tr("In full screen, the time and the battery show at the top while the controls are hidden.")) }) {
+        ToggleRow(tr("Show Clock and Battery"), AppSettings.readerClock, { AppSettings.readerClock = it }, last = true)
+    }
     section(footer = { FooterText(tr("The reader keeps the screen on this long after the last touch, then leaves it to the system's own auto-lock (it never turns the screen off sooner than the system would).")) }) {
         PickerRow(tr("Keep Screen On"), com.atlanyuey.aenht.core.ScreenOn.entries, AppSettings.screenOn,
             label = { tr(it.title) }, onSelect = { AppSettings.screenOn = it }, last = true)

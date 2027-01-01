@@ -45,8 +45,11 @@ internal data class ReaderImageOptions(
     val crop: Boolean,
     val mode: SrMode,
     val model: SrModel,
+    /** Continuous with the pages side by side, all as high as the strip. */
+    val sideways: Boolean = false,
 ) {
     fun target(pagesPerTurn: Int): IntSize = when {
+        continuous && sideways -> IntSize(Int.MAX_VALUE, viewport.height)
         continuous -> IntSize(viewport.width, Int.MAX_VALUE)
         pagesPerTurn == 2 -> IntSize((viewport.width - gapPixels) / 2, viewport.height)
         else -> viewport
@@ -69,16 +72,21 @@ internal data class ReaderImageOptions(
         return ((loader.execute(whole) as? SuccessResult) ?: shown).image.toBitmap()
     }
 
-    /** The pixels page [data] shows in: of the screen, or a row of the strip [stripWidth] pixels wide. */
-    fun fit(data: Any, pagesPerTurn: Int, stripWidth: Int, listedRatio: Float): PixelFit {
+    /** The pixels page [data] shows in: of the screen, or its part of the strip ([stripSize] pixels wide, or high when it goes sideways). */
+    fun fit(data: Any, pagesPerTurn: Int, stripSize: Int, listedRatio: Float): PixelFit {
         val target = target(pagesPerTurn)
         val key = enhancementKey(data)
-        return if (continuous) PixelFit(key, stripWidth, null, listedRatio) else PixelFit(key, target.width, target.height)
+        return when {
+            continuous && sideways -> PixelFit(key, null, stripSize, listedRatio)
+            continuous -> PixelFit(key, stripSize, null, listedRatio)
+            else -> PixelFit(key, target.width, target.height)
+        }
     }
 
     fun request(context: Context, data: Any?, pagesPerTurn: Int): ImageRequest.Builder {
-        val width = if (continuous) 1400 else target(pagesPerTurn).width
-        val height = if (continuous) 8192 else viewport.height
+        // Of the strip: about as many pixels either way it goes.
+        val width = if (continuous) (if (sideways) 8192 else 1400) else target(pagesPerTurn).width
+        val height = if (continuous) (if (sideways) 2000 else 8192) else viewport.height
         return ImageRequest.Builder(context).data(data).scale(Scale.FIT).precision(Precision.INEXACT).apply {
             if (width > 0 && height > 0) size(width, height)
             if (mode != SrMode.Off) allowHardware(false)

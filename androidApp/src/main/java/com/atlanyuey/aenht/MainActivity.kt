@@ -111,7 +111,7 @@ class MainActivity : ComponentActivity() {
         val key = com.atlanyuey.aenht.core.PageKey.of(event)
         if (turn != null && key != null && com.atlanyuey.aenht.core.AppSettings.pageKeys) {
             if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                val rtl = com.atlanyuey.aenht.core.AppSettings.readMode == com.atlanyuey.aenht.core.ReadMode.RightToLeft
+                val rtl = com.atlanyuey.aenht.core.AppSettings.readMode.isRtl
                 turn(com.atlanyuey.aenht.core.PageKey.forward(key, rtl, com.atlanyuey.aenht.core.AppSettings.pageKeysSwap))
             }
             return true
