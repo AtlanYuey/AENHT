@@ -60,7 +60,7 @@ fun rememberSafeScope(): kotlinx.coroutines.CoroutineScope = androidx.compose.ru
 fun startSafely(context: android.content.Context, intent: android.content.Intent) {
     try {
         if (context !is android.app.Activity) intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-        com.atlanyuey.aenht.core.startSafely(context, intent)
+        context.startActivity(intent)
     } catch (e: android.content.ActivityNotFoundException) {
         Diagnostics.log("error", "No app opens ${intent.action} ${intent.data?.scheme ?: intent.type ?: ""}")
     } catch (e: SecurityException) {

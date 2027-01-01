@@ -21,4 +21,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "AENHT"
 include(":shared")
-include(":androidApp")
+// Xcode builds only the shared framework (iosApp/project.yml).
+if (!providers.gradleProperty("aenht.ios").isPresent) include(":androidApp")

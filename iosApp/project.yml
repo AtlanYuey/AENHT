@@ -105,7 +105,7 @@ targets:
         script: |
           set -e
           cd "$SRCROOT/.."
-          ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+          ./gradlew -Paenht.ios :shared:embedAndSignAppleFrameworkForXcode
     dependencies:
       - package: Nuke
         product: Nuke
