@@ -63,7 +63,6 @@ enum ReaderFixture {
         ]
     }
 
-    @MainActor
     static func source() -> ReaderSource {
         // Screentones, in pages a little larger than they show on the test iPad (a scale at which plain scaling shows a grid).
         let tone = ProcessInfo.processInfo.arguments.contains("--fixture-tone")
