@@ -3071,7 +3071,24 @@ private struct EdgeOnlyBackSwipe: UIViewControllerRepresentable {
                 guard controlsHidden != oldValue, #available(iOS 26.0, *), let navigation = navigationController,
                       let screen = readerScreen(navigation) else { return }
                 Self.softenEdges(in: screen.view, hidden: controlsHidden)
+                if !controlsHidden { lightenStatusBar() }
             }
+        }
+        /// The time and battery are white over the reader, whose top is always dark.
+        private func lightenStatusBar() {
+            #if DEBUG
+            switch ReaderFixture.statusBar {
+            case "dark":
+                if let navigation = navigationController, let screen = readerScreen(navigation) {
+                    screen.overrideUserInterfaceStyle = .dark
+                    screen.setNeedsStatusBarAppearanceUpdate()
+                }
+            case "update":
+                setNeedsStatusBarAppearanceUpdate()
+                navigationController?.setNeedsStatusBarAppearanceUpdate()
+            default: break
+            }
+            #endif
         }
         private var blocked: [UIGestureRecognizer] = []
         private var gated: [UIGestureRecognizer] = []
@@ -3094,12 +3111,14 @@ private struct EdgeOnlyBackSwipe: UIViewControllerRepresentable {
             cover(true)
             AppChrome.shared.readerShown = true
             arrange()
+            lightenStatusBar()
             // The zoom transition adds its gestures when it has finished,
             // possibly after this: looked for again a moment later.
             for delay in [0.15, 0.5, 1.2] {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                     guard let self, shown else { return }
                     arrange()
+                    lightenStatusBar()
                 }
             }
         }

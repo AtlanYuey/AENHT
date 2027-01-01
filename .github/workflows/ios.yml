@@ -8,6 +8,10 @@ on:
     paths-ignore: ['androidApp/**', '**.md', 'docs/**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      only:
+        description: Run only these iPad tests (names with spaces between them), and no build
+        default: ''
   # Publishing a release on GitHub builds it and attaches the IPA.
   release:
     types: [published]
@@ -19,6 +23,7 @@ concurrency:
 jobs:
   build:
     name: Build IPA
+    if: ${{ !inputs.only }}
     # GitHub's Xcode 27 image (iOS 27 SDKs); the newest Xcode
     # on it is selected below. The app still runs from iOS 18 (its deployment target).
     runs-on: xcode-27
@@ -303,7 +308,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: ${{ fromJSON(inputs.only && '[1]' || '[1, 2, 3]') }}
     steps:
       - uses: actions/checkout@v7
 
@@ -349,10 +354,12 @@ jobs:
         working-directory: iosApp
         env:
           PART: ${{ matrix.part }}
+          TESTS: ${{ inputs.only }}
         run: |
           set -o pipefail
           ONLY=$(grep -oE "func test[A-Za-z0-9]+\(\)" UITests/ReaderGestureUITests.swift | sed -E 's/func (.*)\(\)/\1/' | sort \
             | awk -v part="$PART" 'NR % 3 == part - 1 { print "-only-testing:AENHTReaderUITests/ReaderGestureUITests/" $1 }')
+          if [ -n "$TESTS" ]; then ONLY=$(for test in $TESTS; do echo "-only-testing:AENHTReaderUITests/ReaderGestureUITests/$test"; done); fi
           echo "$ONLY"
           SIMULATOR=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(v["udid"] for k,vs in sorted(d["devices"].items(), reverse=True) if "iOS" in k for v in vs if "iPad" in v["name"]))')
           # Started while the app is built.
@@ -366,7 +373,7 @@ jobs:
 
       # The cards and the sideways strip on an iPhone, upright.
       - name: iPhone screenshots
-        if: always() && matrix.part == 1
+        if: always() && matrix.part == 1 && !inputs.only
         continue-on-error: true
         timeout-minutes: 15
         working-directory: iosApp

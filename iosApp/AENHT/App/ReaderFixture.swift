@@ -17,6 +17,9 @@ enum ReaderFixture {
     /// The reader already open.
     static let opened = isActive && ProcessInfo.processInfo.arguments.contains("--fixture-opened")
 
+    /// How the reader sees to the status bar's color (compared by testStatusBarText).
+    static let statusBar = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("--fixture-bar=") }.map { String($0.dropFirst("--fixture-bar=".count)) } ?? "none"
+
     @MainActor
     static func configure(_ settings: AppSettings) {
         let arguments = ProcessInfo.processInfo.arguments
@@ -346,7 +349,7 @@ final class ReaderDebugMetrics {
         }
         look(window)
         let reader = scrolled.map { $0.convert($0.bounds, to: nil) } ?? .zero
-        return " left=\(Int(reader.minX)) right=\(Int(window.bounds.width - reader.maxX)) bar=\(window.windowScene?.statusBarManager?.isStatusBarHidden == true ? 0 : 1) edges=\(edges)"
+        return " left=\(Int(reader.minX)) right=\(Int(window.bounds.width - reader.maxX)) bar=\(window.windowScene?.statusBarManager?.isStatusBarHidden == true ? 0 : 1) edges=\(edges) style=\(window.windowScene?.statusBarManager?.statusBarStyle.rawValue ?? -1)"
     }
 
     private func show() {

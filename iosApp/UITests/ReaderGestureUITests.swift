@@ -341,6 +341,31 @@ final class ReaderGestureUITests: XCTestCase {
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/aenht-shots/\(name).png"))
     }
 
+    /// The status bar over the reader: its color after opening, and after its controls came back.
+    func testStatusBarText() {
+        for bar in ["none", "update", "dark"] {
+            for mode in ["sideways", "strip", "paged"] {
+                let app = open((mode == "paged" ? [] : ["--fixture-\(mode)"]) + ["--fixture-bar=\(bar)"])
+                let middle = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                func look(_ when: String) {
+                    save("bar-\(bar)-\(mode)-\(when)")
+                    print("[bar] \(bar) \(mode) \(when): \(app.staticTexts["reader-metrics"].label)")
+                }
+                look("1open")
+                sleep(8)
+                look("2later")
+                middle.tap()
+                sleep(3)
+                middle.tap()
+                sleep(2)
+                look("3shown")
+                sleep(8)
+                look("4later")
+                app.terminate()
+            }
+        }
+    }
+
     /// Opened from the right column of the Me tab (Downloads), the reader takes the whole screen; closed, the columns are back.
     func testReaderFromMe() {
         let app = open(["--fixture-me", "--fixture-strip"])
