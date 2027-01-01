@@ -92,24 +92,6 @@ jobs:
             iosApp/build/ReaderTests.xcresult
           if-no-files-found: ignore
 
-      # The reader's gestures on an iPad simulator (pinch, then one finger),
-      # on Claude's branches: what the scroll views did goes to the log.
-      - name: Reader gestures (iPad)
-        if: startsWith(github.ref, 'refs/heads/claude/')
-        continue-on-error: true
-        # Only a log for diagnosis (about 25 minutes): it never holds up the build.
-        timeout-minutes: 40
-        working-directory: iosApp
-        run: |
-          set -o pipefail
-          SIMULATOR=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(v["udid"] for k,vs in sorted(d["devices"].items(), reverse=True) if "iOS" in k for v in vs if "iPad" in v["name"]))')
-          xcodebuild -project AENHT.xcodeproj -scheme AENHTReaderUITests \
-            -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR" \
-            -parallel-testing-enabled NO \
-            -clonedSourcePackagesDirPath build/SourcePackages -derivedDataPath build/ReaderGestures \
-            -resultBundlePath build/ReaderGestures.xcresult CODE_SIGNING_ALLOWED=NO \
-            test 2>&1 | tee reader-gestures.log | grep --line-buffered -E "^\[|error:|Test Case|TEST (SUCCEEDED|FAILED)|XCTAssert"
-
       - name: Build
         working-directory: iosApp
         run: |
@@ -312,3 +294,78 @@ jobs:
             if [ "$i" -lt 3 ]; then sleep 10; fi
           done
           if [ "$uploaded" != true ]; then echo "::error::IPA upload failed after three attempts"; exit 1; fi
+
+  # The gestures and pages on an iPad simulator, on Claude's branches, shared
+  # out over three Macs: a log for diagnosis, beside the build.
+  gestures:
+    name: Gestures (iPad) ${{ matrix.part }}
+    if: startsWith(github.ref, 'refs/heads/claude/')
+    runs-on: xcode-27
+    timeout-minutes: 50
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Select the newest Xcode
+        run: |
+          # A short name may be a link to a beta: the real name tells.
+          XC=$(for A in /Applications/Xcode_[0-9]*.app; do
+            (readlink "$A" || echo "$A") | grep -qi beta || echo "$A"
+          done | sort -V | tail -1)
+          if [ -z "$XC" ]; then echo "::error::No Xcode on this runner"; ls -d /Applications/Xcode*.app; exit 1; fi
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos
+          MAJOR=$(xcodebuild -version | awk '/^Xcode/ {split($2, v, "."); print v[1]}')
+          if [ "$MAJOR" -lt 27 ]; then echo "::error::Xcode $MAJOR is older than 27"; exit 1; fi
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Cache Kotlin/Native
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-xcode27-${{ hashFiles('gradle/libs.versions.toml') }}
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        working-directory: iosApp
+        run: xcodegen generate
+
+      - name: Cache Swift packages
+        uses: actions/cache@v6
+        with:
+          path: iosApp/build/SourcePackages
+          key: spm-${{ hashFiles('iosApp/project.yml') }}
+
+      - name: Tests
+        working-directory: iosApp
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          set -o pipefail
+          ONLY=$(grep -oE "func test[A-Za-z0-9]+\(\)" UITests/ReaderGestureUITests.swift | sed -E 's/func (.*)\(\)/\1/' | sort \
+            | awk -v part="$PART" 'NR % 3 == part - 1 { print "-only-testing:AENHTReaderUITests/ReaderGestureUITests/" $1 }')
+          echo "$ONLY"
+          SIMULATOR=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(v["udid"] for k,vs in sorted(d["devices"].items(), reverse=True) if "iOS" in k for v in vs if "iPad" in v["name"]))')
+          # Started while the app is built.
+          xcrun simctl boot "$SIMULATOR" || true
+          xcodebuild -project AENHT.xcodeproj -scheme AENHTReaderUITests \
+            -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR" \
+            -parallel-testing-enabled NO $ONLY \
+            -clonedSourcePackagesDirPath build/SourcePackages -derivedDataPath build/ReaderGestures \
+            -resultBundlePath build/ReaderGestures.xcresult CODE_SIGNING_ALLOWED=NO \
+            test 2>&1 | tee reader-gestures.log | grep --line-buffered -E "^\[|error:|Test Case|TEST (SUCCEEDED|FAILED)|XCTAssert"
