@@ -429,9 +429,8 @@ final class ReaderGestureUITests: XCTestCase {
         /// A button in the bar.
         func bar(_ label: String) -> XCUIElement? {
             app.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
-                .first { $0.frame.midY < 90 && screen.contains($0.frame) }
+                .first { $0.frame.midY < 90 && screen.contains($0.frame) && $0.isHittable }
         }
-        for line in app.debugDescription.split(separator: "\n").prefix(400).filter({ $0.contains("Button") || $0.contains("Cell") || $0.contains("CollectionView") }).prefix(60) { print("[home] top \(line)") }
         XCTAssertNil(bar("Search"), "the feed's buttons are still in its header")
         app.swipeUp()
         sleep(2)
@@ -462,13 +461,13 @@ final class ReaderGestureUITests: XCTestCase {
         save("home-top-again")
         XCTAssertNotNil(bar("Random Gallery"))
         XCTAssertNil(bar("Search"))
-        XCUIDevice.shared.orientation = .portrait
-        sleep(3)
-        save("home-portrait")
-        app.swipeUp(); sleep(2); save("home-portrait-down")
-        XCUIDevice.shared.orientation = .landscapeLeft
-        sleep(3)
-        save("home-landscape")
+        app.buttons.matching(NSPredicate(format: "label == %@", "Search")).allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5), "the header's search opens")
+        app.buttons["Cancel"].firstMatch.tap(); sleep(2)
+        XCUIDevice.shared.orientation = .portrait; sleep(3); save("turn-1")
+        app.swipeUp(); sleep(2); save("turn-2")
+        XCUIDevice.shared.orientation = .landscapeLeft; sleep(3); save("turn-3")
+        app.swipeDown(); app.swipeDown(); sleep(2); save("turn-4")
     }
 
     func testListScrolls() {
