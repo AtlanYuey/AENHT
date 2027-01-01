@@ -1,5 +1,7 @@
 package com.atlanyuey.aenht.shared.eh
 
+import com.atlanyuey.aenht.shared.site.GalleryKey
+import com.atlanyuey.aenht.shared.site.Site
 import com.fleeksoft.ksoup.Ksoup
 import com.atlanyuey.aenht.shared.net.RateLimit
 import com.atlanyuey.aenht.shared.net.RateLimiter
@@ -137,6 +139,9 @@ class EhApi internal constructor(
 
     /** Cookies the site set during this session (e.g. `sk`), besides the login. */
     private val sessionCookies = mutableMapOf<String, String>()
+
+    /** Hosts whose lists stayed in the account's own layout after asking for Compact. */
+    private val keepsOwnLayout = mutableSetOf<String>()
 
     /**
      * Cookies for an image on ExHentai's servers (covers and thumbnails on
@@ -284,16 +289,22 @@ class EhApi internal constructor(
         if (source is EhListSource.Favorites && !isLoggedIn) throw EhException.NotLoggedIn()
         val url = listUrl(source, cursor)
         var html = getPage(url)
-        if (EhParser.needsCompactMode(html)) {
+        val site = host
+        if (EhParser.needsCompactMode(html) && site !in keepsOwnLayout) {
             // Switches the account's display mode to Compact (what the app reads).
-            getPage(URLBuilder("$host/").apply { parameters.append("inline_set", "dm_l") }.buildString())
+            getPage(URLBuilder("$site/").apply { parameters.append("inline_set", "dm_l") }.buildString())
             html = getPage(url)
+            // It didn't change: its own layout is read, without asking for every page again.
+            if (EhParser.needsCompactMode(html)) keepsOwnLayout += site
         }
         val page = EhParser.parseList(html)
-        // A page without galleries is only "no favorites" when it is the favorites
-        // page (it has the folder tabs): a login or error page must not empty the copy.
-        if (source is EhListSource.Favorites && page.galleries.isEmpty() && !html.contains("class=\"fp")) {
-            throw EhException.Parse("favorites")
+        if (page.galleries.isEmpty() && page.unread > 0) throw EhException.Parse("list")
+        // A favorite that isn't in the answer leaves the copy: only a page read whole may say so.
+        if (source is EhListSource.Favorites) {
+            val count = EhParser.favoritesCount(html)
+            val none = page.galleries.isEmpty()
+            val all = source.folder == null && source.query.isBlank() && cursor == null
+            if (page.unread > 0 || (none && (count == null || (all && count > 0)))) throw EhException.Parse("favorites")
         }
         return page
     }
@@ -491,6 +502,46 @@ class EhApi internal constructor(
         }
     }
 
+    /**
+     * Moves favorites ([gids]) into [folder] (0–9) at once, each with its
+     * note. At most [MOVE_AT_ONCE]: as many as a page of the site holds.
+     */
+    @Throws(EhException::class, CancellationException::class)
+    suspend fun moveFavorites(gids: List<Long>, folder: Int) {
+        if (!isLoggedIn) throw EhException.NotLoggedIn()
+        if (gids.isEmpty()) return
+        val url = "$host/favorites.php"
+        val html = withContext(Dispatchers.IO) {
+            limiter.acquire("page", Limits.page)
+            val sentAs = credentials.memberId
+            val response = try {
+                http.post(url) {
+                    header(HttpHeaders.Cookie, cookieHeader(url))
+                    setBody(
+                        FormDataContent(
+                            Parameters.build {
+                                append("ddact", "fav$folder")
+                                gids.take(MOVE_AT_ONCE).forEach { append("modifygids[]", "$it") }
+                                append("apply", "Apply")
+                            },
+                        ),
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                throw networkFailure(e)
+            }
+            remember(response, sentAs)
+            val text = response.bodyAsText()
+            EhParser.problem(text)?.let { throw it }
+            if (response.status.value !in 200..299) throw EhException.Http(response.status.value)
+            text
+        }
+        // The favorites page is the answer; anything else (a login page) moved nothing.
+        if (EhParser.favoritesCount(html) == null) throw EhException.Parse("favorites")
+    }
+
     /** The user's favorite folder names (10 entries; the site's defaults when not renamed). */
     @Throws(EhException::class, CancellationException::class)
     suspend fun favoriteFolderNames(): List<String> {
@@ -542,9 +593,8 @@ class EhApi internal constructor(
         return (o["rating_avg"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: 0.0
     }
 
-    /** Basic data of up to 25 galleries at once (links, history repairs). */
-    @Throws(EhException::class, CancellationException::class)
-    suspend fun galleryData(keys: List<Pair<Long, String>>): List<EhGallerySummary> {
+    /** The site's data of up to 25 galleries at once; those it doesn't know are left out. */
+    private suspend fun metadata(keys: List<Pair<Long, String>>): List<JsonObject> {
         if (keys.isEmpty()) return emptyList()
         val o = api(
             buildJsonObject {
@@ -553,9 +603,24 @@ class EhApi internal constructor(
                 put("gidlist", buildJsonArray { keys.take(25).forEach { (gid, token) -> add(buildJsonArray { add(JsonPrimitive(gid)); add(JsonPrimitive(token)) }) } })
             },
         )
-        return (o["gmetadata"] as? JsonArray).orEmpty().mapNotNull { e ->
-            val m = e as? JsonObject ?: return@mapNotNull null
-            if (m["error"] != null) return@mapNotNull null
+        return (o["gmetadata"] as? JsonArray).orEmpty().mapNotNull { e -> (e as? JsonObject)?.takeIf { it["error"] == null } }
+    }
+
+    /** Which of [keys] (25 at most) have a newer version, and the newest of each. */
+    @Throws(EhException::class, CancellationException::class)
+    suspend fun newerVersions(keys: List<GalleryKey>): List<EhNewerVersion> =
+        metadata(keys.map { it.id to it.token.orEmpty() }).mapNotNull { m ->
+            fun s(k: String) = (m[k] as? JsonPrimitive)?.content
+            val gid = s("gid")?.toLongOrNull() ?: return@mapNotNull null
+            val current = s("current_gid")?.toLongOrNull() ?: return@mapNotNull null
+            val token = s("current_key")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            if (current == gid) null else EhNewerVersion(gid, GalleryKey(Site.EHENTAI, current, token))
+        }
+
+    /** Basic data of up to 25 galleries at once (links, history repairs). */
+    @Throws(EhException::class, CancellationException::class)
+    suspend fun galleryData(keys: List<Pair<Long, String>>): List<EhGallerySummary> {
+        return metadata(keys).mapNotNull { m ->
             fun s(k: String) = (m[k] as? JsonPrimitive)?.content
             EhGallerySummary(
                 gid = s("gid")?.toLongOrNull() ?: return@mapNotNull null,
@@ -625,9 +690,12 @@ class EhApi internal constructor(
     fun logout() {
         credentials.clear()
         sessionCookies.clear()
+        keepsOwnLayout.clear()
     }
 
     companion object {
+        /** The most favorites [moveFavorites] moves in one request. */
+        const val MOVE_AT_ONCE = 50
         const val EH = "https://e-hentai.org"
         const val EX = "https://exhentai.org"
     }

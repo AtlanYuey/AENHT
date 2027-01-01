@@ -270,7 +270,7 @@ class RegressionTest {
         )) {
             assertNull(EhParser.parseFavoriteNote(page), page)
             val api = EhApi(Credentials(), buildHttpClient(MockEngine { respond(page) }))
-            assertFailsWith<EhException.Parse> { api.favoriteNote(1, "abcdef1234") }
+            assertFailsWith<EhException> { api.favoriteNote(1, "abcdef1234") }
         }
         assertEquals("", EhParser.parseFavoriteNote("""<form><textarea name="favnote"></textarea></form>"""))
         assertEquals("read later", EhParser.parseFavoriteNote("""<form><textarea name="favnote" cols="40">read later</textarea></form>"""))

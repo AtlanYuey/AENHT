@@ -41,7 +41,7 @@ class FavoritesMirror internal constructor(
     suspend fun all(): List<FavoriteRecord> =
         (db.favorites().bySite(Site.NHENTAI.key) + db.favorites().bySite(Site.EHENTAI.key)).sortedByDescending { it.favoritedAt }
 
-    private fun record(card: GallerySummary, folder: Int, time: Long, exact: Boolean) = FavoriteRecord(
+    private fun record(card: GallerySummary, folder: Int, time: Long, exact: Boolean, note: String? = card.note) = FavoriteRecord(
         key = card.key.storageKey, site = card.site.key, galleryId = card.key.id, token = card.key.token,
         mediaId = card.mediaId, title = card.title, thumbnail = card.thumbnail,
         thumbWidth = card.thumbWidth, thumbHeight = card.thumbHeight, numPages = card.pages,
@@ -49,14 +49,26 @@ class FavoritesMirror internal constructor(
         tagIds = card.nhTagIds.joinToString(","),
         rating = card.rating ?: 0.0,
         language = if (card.site == Site.EHENTAI) card.languageBadge.orEmpty() else "",
-        category = card.category?.label.orEmpty(),
+        category = card.category?.label.orEmpty(), note = note,
     )
 
     /** Favorited (or moved to [folder]) in the app: the time is known. */
     @Throws(CancellationException::class)
     suspend fun added(card: GallerySummary, folder: Int) = lock.withLock {
         val previous = db.favorites().get(card.key.storageKey)
-        db.favorites().upsert(listOf(record(card, folder, previous?.favoritedAt ?: now(), previous?.exactTime ?: true)))
+        db.favorites().upsert(listOf(record(card, folder, previous?.favoritedAt ?: now(), previous?.exactTime ?: true, card.note ?: previous?.note)))
+    }
+
+    /** Favorites ([keys]) moved to [folder] on the site, each with its time and note. */
+    @Throws(CancellationException::class)
+    suspend fun moved(keys: List<GalleryKey>, folder: Int) = lock.withLock {
+        db.favorites().upsert(keys.mapNotNull { db.favorites().get(it.storageKey)?.copy(folder = folder) })
+    }
+
+    /** The [note] of a favorite was written in the app. */
+    @Throws(CancellationException::class)
+    suspend fun noted(key: GalleryKey, note: String) = lock.withLock {
+        db.favorites().get(key.storageKey)?.let { db.favorites().upsert(listOf(it.copy(note = note.trim().ifEmpty { null }))) } ?: Unit
     }
 
     @Throws(CancellationException::class)

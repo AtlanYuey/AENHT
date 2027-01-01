@@ -21,19 +21,44 @@ object EhParser {
 
     // MARK: Problems
 
-    /** A page that isn't what was asked for; null when it's fine. */
+    /** A message the site answers instead of a page is this short; a gallery's page never is. */
+    private const val MESSAGE_LENGTH = 2_000
+
+    /**
+     * A page that isn't what was asked for; null when it's fine. The site's
+     * messages come alone: the same words inside a page (a comment) are text.
+     */
     fun problem(html: String): EhException? {
         val t = html.trim()
+        if (t.isEmpty()) return EhException.NoAccess()
+        if (t.contains("<title>Gallery Not Available")) return EhException.NotFound()
+        if (t.length > MESSAGE_LENGTH) return null
         return when {
-            t.isEmpty() -> EhException.NoAccess()
-            t.startsWith("Your IP address has been temporarily banned") || t.contains("temporarily banned for excessive") ->
-                EhException.Banned(t.take(300))
-            t.startsWith("This gallery has been removed") || t.contains("<title>Gallery Not Available") ->
+            t.contains("Your IP address has been temporarily banned") || t.contains("temporarily banned for excessive") ->
+                EhException.Banned((if (t.startsWith("<")) Ksoup.parse(t).text() else t).take(300))
+            limitMessage.containsMatchIn(t) -> EhException.LimitReached()
+            t.startsWith("This gallery has been removed") || t.contains("Key missing, or incorrect key provided") ->
                 EhException.NotFound()
-            t.contains("Key missing, or incorrect key provided") -> EhException.NotFound()
             else -> null
         }
     }
+
+    /** "You have exceeded your image viewing limits…", in place of an image page. */
+    private val limitMessage = Regex("""exceeded your image (?:viewing )?limit""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Why an answer in place of a picture stops every download: "banned"
+     * (this network, for a while), "limitReached" (the account's images are
+     * used up), or null: only this picture failed.
+     */
+    fun stopReason(status: Int, text: String): String? {
+        if (status == 509) return EhException.LimitReached().kind
+        val problem = if (text.isBlank()) null else problem(text)
+        return problem?.kind?.takeIf { problem is EhException.Banned || problem is EhException.LimitReached }
+    }
+
+    /** What a page's picture is known by (`/s/<token>/<gid>-<page>`): the same picture has the same one in every version. */
+    fun pageToken(pageUrl: String): String? = this.pageUrl.find(pageUrl)?.groupValues?.get(1)
 
     // MARK: Lists
 
@@ -46,7 +71,8 @@ object EhParser {
 
     fun parseList(html: String): EhListPage {
         val doc = Ksoup.parse(html)
-        val rows = doc.select("table.itg.gltc > tbody > tr, table.itg.gltc > tr")
+        // Compact (what the client asks for), or the layout the account kept: Minimal, Extended, Thumbnail.
+        val rows = doc.select("table.itg > tbody > tr, table.itg > tr, div.itg > div.gl1t")
         val galleries = rows.mapNotNull { parseRow(it) }
         fun cursor(id: String, param: String): String? =
             doc.getElementById(id)?.attr("href")
@@ -55,15 +81,27 @@ object EhParser {
         val prev = cursor("uprev", "prev") ?: cursor("dprev", "prev")
         // Toplists and some lists use page numbers (table.ptt).
         val pageCount = doc.select("table.ptt td a").mapNotNull { it.text().trim().toIntOrNull() }.maxOrNull()
-        return EhListPage(galleries, next, prev, pageCount)
+        // The galleries the list links to, whatever its layout: one that isn't read must not pass for one that isn't there.
+        val read = galleries.map { it.gid }.toSet()
+        val linked = (doc.selectFirst("table.itg, div.itg") ?: doc).select("a[href*=/g/]")
+            .mapNotNull { galleryUrl.find(it.attr("href"))?.groupValues?.get(1)?.toLongOrNull() }
+        return EhListPage(galleries, next, prev, pageCount, unread = linked.toSet().count { it !in read })
+    }
+
+    /** How many favorites the folder tabs of the favorites page count; null when it isn't that page. */
+    fun favoritesCount(html: String): Int? {
+        if (!html.contains("class=\"fp")) return null
+        return Ksoup.parse(html).select("div.fp").sumOf { folder ->
+            folder.selectFirst("> div")?.text()?.trim()?.replace(",", "")?.toIntOrNull() ?: 0
+        }
     }
 
     private fun parseRow(row: Element): EhGallerySummary? {
-        val link = row.selectFirst("td.glname a[href*=/g/], td.gl3c a[href*=/g/]") ?: return null
+        val link = row.selectFirst("td.glname a[href*=/g/], td.gl3c a[href*=/g/]") ?: row.selectFirst("a[href*=/g/]") ?: return null
         val m = galleryUrl.find(link.attr("href")) ?: return null
         val title = row.selectFirst(".glink")?.text()?.trim().orEmpty()
-        val category = row.selectFirst("td.glcat div.cn, td.gl1c div.cn")?.text()?.let(EhCategory::fromLabel)
-        val img = row.selectFirst(".glthumb img")
+        val category = row.selectFirst("td.glcat div.cn, td.gl1c div.cn, div.cn, div.cs")?.text()?.let(EhCategory::fromLabel)
+        val img = row.selectFirst(".glthumb img, .gl1e img, .gl3t img")
         val thumb = img?.let { it.attr("data-src").ifEmpty { it.attr("src") } }?.takeUnless { it.startsWith("data:") }
         val style = img?.attr("style").orEmpty()
         val height = Regex("""height:(\d+)px""").find(style)?.groupValues?.get(1)?.toIntOrNull() ?: 0

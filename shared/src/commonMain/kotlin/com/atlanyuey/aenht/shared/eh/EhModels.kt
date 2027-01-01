@@ -60,6 +60,9 @@ data class EhTag(val namespace: String, val name: String) {
     }
 }
 
+/** A gallery ([gid]) that was replaced, and the newest version of it. */
+data class EhNewerVersion(val gid: Long, val newest: GalleryKey)
+
 /** An entry of a gallery list. */
 @Serializable
 data class EhGallerySummary(
@@ -96,6 +99,8 @@ data class EhListPage(
     val prevCursor: String?,
     /** Lists with page numbers (toplists, popular) instead of cursors. */
     val pageCount: Int? = null,
+    /** Galleries the page links to that couldn't be read. */
+    val unread: Int = 0,
 )
 
 /** A preview tile: [imageUrl] may be a sprite sheet, cut at [offsetX] with [width]×[height]. */
@@ -159,6 +164,11 @@ data class EhGalleryDetail(
     val archiverKey: String? = null,
 ) {
     val key: GalleryKey get() = GalleryKey(Site.EHENTAI, gid, token)
+
+    /** The newest version of this gallery, when it was replaced (the page lists them oldest first). */
+    val newestVersion: GalleryKey?
+        get() = newerVersions.mapNotNull { EhParser.galleryKey(it) }.lastOrNull { it.first != gid }
+            ?.let { (id, token) -> GalleryKey(Site.EHENTAI, id, token) }
 }
 
 /** What an image page (`/s/…`) says about its image. */

@@ -257,6 +257,9 @@ class Translator internal constructor(private val http: HttpClient, private val 
                 "Keep the tone, keep links and usernames. Answer with the translation only."
     }
 
+    /** How services say that an answer stopped at its length limit ("length" in OpenAI's API). */
+    private val cutOff = setOf("length", "max_tokens", "max_output_tokens", "model_length")
+
     private class Answer(val text: String, val input: Long, val output: Long)
 
     /** Translates a sample with [service] (Settings › Translation › Test). */
@@ -355,10 +358,17 @@ class Translator internal constructor(private val http: HttpClient, private val 
             if (!refusal.isNullOrBlank() || finish == "content_filter") {
                 throw TranslationException("${service.name} refused", refused = true)
             }
-            val content = (message?.get("content") as? JsonPrimitive)?.content?.trim()?.takeIf { it.isNotEmpty() }
-                ?: throw TranslationException("${service.name}: empty answer")
             val usage = o["usage"] as? JsonObject
             fun tokens(name: String) = ((usage?.get(name) as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L).coerceAtLeast(0)
+            // Stopped at its length limit: part of a translation isn't one. What it used still counts.
+            if (finish?.lowercase() in cutOff) {
+                val input = tokens("prompt_tokens")
+                val output = tokens("completion_tokens")
+                ledger.record(service.id, month(), input, output, service.cost(input, output))
+                throw TranslationException("${service.name}: the answer was cut off (length limit)")
+            }
+            val content = (message?.get("content") as? JsonPrimitive)?.content?.trim()?.takeIf { it.isNotEmpty() }
+                ?: throw TranslationException("${service.name}: empty answer")
             Answer(content, tokens("prompt_tokens"), tokens("completion_tokens"))
         }
 

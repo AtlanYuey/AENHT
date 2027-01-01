@@ -62,6 +62,61 @@ class MainFunctionalSweepTest {
         } finally { http.close(); db.close() }
     }
 
+    @Test fun aFavoritesPageThatIsNotReadNeverEmptiesTheMirror() = runTest {
+        val tabs = """<div class="ido"><div class="nosel"><div class="fp" onclick=""><div>1,002</div><div class="i"></div><div>Favorites 0</div></div><div class="fp fps">Show All Favorites</div></div>"""
+        val extended = """$tabs<table class="itg glte"><tr><td class="gl1e"><div><a href="https://e-hentai.org/g/7/abcdef0123/"><img src="https://ehgt.org/a.webp" /></a></div></td><td class="gl2e"><div><div class="gl3e"><div class="cn ct2">Doujinshi</div><div>3 pages</div></div><a href="https://e-hentai.org/g/7/abcdef0123/"><div class="glname"><div class="glink">Kept</div></div></a></div></td></tr></table></div>"""
+        val unknown = """$tabs<section><a href="https://e-hentai.org/g/7/abcdef0123/">Kept</a></section></div>"""
+        val nothing = """$tabs<p>Something else</p></div>"""
+        val empty = """<div class="fp"><div>0</div><div class="i"></div><div>Favorites 0</div></div><p>No hits found</p>"""
+        val old = favorite(7, 123L).copy(key = "eh:7:abcdef0123", site = "eh", token = "abcdef0123")
+        suspend fun synced(html: String, requests: MutableList<String> = mutableListOf()): Pair<Boolean, List<String>> {
+            val db = openInMemoryDatabase()
+            val http = buildHttpClient(MockEngine { requests += it.url.toString(); respond(html) })
+            try {
+                db.favorites().upsert(listOf(old))
+                val eh = EhApi(MemoryEhCredentials("1", "x"), http)
+                val mirror = FavoritesMirror(db, NhApi(MemoryTokens(null, null), http), eh) { 1_000L }
+                val ok = runCatching { mirror.sync(Site.EHENTAI, null) }.isSuccess
+                return ok to mirror.all().map { it.key }
+            } finally { http.close(); db.close() }
+        }
+        val asked = mutableListOf<String>()
+        assertEquals(true to listOf("eh:7:abcdef0123"), synced(extended, asked))
+        assertEquals(3, asked.size) // The page, the switch to Compact, the page again.
+        assertEquals(false to listOf("eh:7:abcdef0123"), synced(unknown))
+        assertEquals(false to listOf("eh:7:abcdef0123"), synced(nothing))
+        assertEquals(true to emptyList<String>(), synced(empty))
+    }
+
+    @Test fun movedFavoritesKeepTheirTimeAndNote() = runTest {
+        val list = """<div class="fp"><div>1</div><div class="i"></div><div>Favorites 0</div></div><table class="itg gltc"><tr><td class="gl1c glcat"><div class="cn ct2">Doujinshi</div></td><td class="gl2c"></td><td class="gl3c glname"><a href="https://e-hentai.org/g/7/abcdef0123/"><div class="glink">Kept</div></a><div class="glfnote" id="favnote_7">Note: read later</div></td></tr></table>"""
+        val sent = mutableListOf<String>()
+        val db = openInMemoryDatabase()
+        val http = buildHttpClient(MockEngine { request ->
+            sent += request.url.encodedPath + " " + (request.body as? io.ktor.client.request.forms.FormDataContent)?.formData?.entries().orEmpty()
+                .joinToString("&") { (k, v) -> v.joinToString("&") { "$k=$it" } }
+            respond(list)
+        })
+        try {
+            val eh = EhApi(MemoryEhCredentials("1", "x"), http)
+            val mirror = FavoritesMirror(db, NhApi(MemoryTokens(null, null), http), eh) { 1_000L }
+            mirror.sync(Site.EHENTAI, null)
+            val before = mirror.all().single()
+            assertEquals("read later", before.note)
+            sent.clear()
+            eh.moveFavorites(listOf(7, 8), 3)
+            assertEquals(listOf("/favorites.php ddact=fav3&modifygids[]=7&modifygids[]=8&apply=Apply"), sent)
+            val key = com.atlanyuey.aenht.shared.site.GalleryKey(Site.EHENTAI, 7, "abcdef0123")
+            mirror.moved(listOf(key, key.copy(id = 99)), 3)
+            assertEquals(listOf(before.copy(folder = 3)), mirror.all())
+            // Favorited again from a card that doesn't know the note: it stays.
+            mirror.added(com.atlanyuey.aenht.shared.site.GallerySummary.from(before).copy(note = null), 4)
+            assertEquals(listOf(before.copy(folder = 4)), mirror.all())
+            mirror.noted(key, " ")
+            assertEquals(null, mirror.all().single().note)
+        } finally { http.close(); db.close() }
+    }
+
     @Test fun successfulFavoritesSyncKeepsKnownTimesAndAddsNewFavorites() = runTest {
         val db = openInMemoryDatabase()
         val http = buildHttpClient(MockEngine {

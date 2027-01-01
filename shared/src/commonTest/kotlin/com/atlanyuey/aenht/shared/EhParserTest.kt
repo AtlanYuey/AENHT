@@ -61,6 +61,38 @@ class EhParserTest {
         assertTrue(EhParser.needsCompactMode("""<div class="itg gld"></div>"""))
     }
 
+    @Test
+    fun readsListsInTheAccountsOwnLayout() {
+        val extended = """<table class="itg glte"><tbody>
+<tr><td class="gl1e" style="width:250px"><div style="height:354px;width:250px"><a href="https://e-hentai.org/g/100/abcdef0123/"><img style="height:354px;width:250px;top:-7px" alt="A" title="A" src="https://ehgt.org/w/01/a.webp" /></a></div></td><td class="gl2e"><div><div class="gl3e"><div class="cn ct2">Doujinshi</div><div onclick="" id="posted_100" style="border-color:#f00" title="Folder 1">2026-11-13 21:58</div><div class="ir" style="background-position:-16px -1px;opacity:1"></div><div><a href="https://e-hentai.org/uploader/uploader1">uploader1</a></div><div>24 pages</div><div class="gldown"><img src="https://ehgt.org/g/t.png" /></div></div><a href="https://e-hentai.org/g/100/abcdef0123/"><div class="gl4e glname" style="min-height:250px"><div class="glink">First</div><div><table><tbody><tr><td class="tc">language:</td><td><div class="gt" title="language:chinese">chinese</div></td></tr><tr><td class="tc">female:</td><td><div class="gtl" title="female:glasses">glasses</div></td></tr></tbody></table></div></div></a><div class="glfnote" id="favnote_100">Note: read later</div></div></td></tr>
+<tr><td class="gl1e"><div><a href="https://e-hentai.org/g/99/0123abcdef/"><img style="height:200px;width:250px" src="https://ehgt.org/w/02/b.webp" /></a></div></td><td class="gl2e"><div><div class="gl3e"><div class="cn cta">Western</div><div id="posted_99">2026-11-12 10:00</div><div>1 page</div></div><a href="https://e-hentai.org/g/99/0123abcdef/"><div class="gl4e glname"><div class="glink">Second</div></div></a></div></td></tr>
+</tbody></table>"""
+        val minimal = """<table class="itg gltm"><tr><th></th><th>Published</th><th>Title</th></tr>
+<tr><td class="gl1m glcat"><div class="cs ct2">Doujinshi</div></td><td class="gl2m"><div class="glthumb" id="it100"><div><img style="height:354px;width:250px" src="https://ehgt.org/w/01/a.webp" /></div><div><div>24 pages</div></div></div><div id="posted_100" style="border-color:#f00">2026-11-13 21:58</div></td><td class="gl3m glname"><a href="https://e-hentai.org/g/100/abcdef0123/"><div class="glink">First</div></a></td></tr>
+<tr><td class="gl1m glcat"><div class="cs cta">Western</div></td><td class="gl2m"><div class="glthumb"><div>1 page</div></div></td><td class="gl3m glname"><a href="https://e-hentai.org/g/99/0123abcdef/"><div class="glink">Second</div></a></td></tr></table>"""
+        val thumbnails = """<div class="itg gld">
+<div class="gl1t"><a href="https://e-hentai.org/g/100/abcdef0123/"><div class="gl4t glname glink">First</div></a><div class="gl3t" style="height:354px;width:250px"><a href="https://e-hentai.org/g/100/abcdef0123/"><img style="height:354px;width:250px" src="https://ehgt.org/w/01/a.webp" /></a></div><div class="gl5t"><div><div class="cs ct2">Doujinshi</div><div id="posted_100" style="border-color:#f00">2026-11-13 21:58</div></div><div><div class="ir" style="background-position:0px -1px"></div><div>24 pages</div></div></div></div>
+<div class="gl1t"><a href="https://e-hentai.org/g/99/0123abcdef/"><div class="gl4t glname glink">Second</div></a><div class="gl5t"><div><div class="cs cta">Western</div></div><div><div>1 page</div></div></div></div></div>"""
+        for (html in listOf(extended, minimal, thumbnails)) {
+            val page = EhParser.parseList(html)
+            assertEquals(listOf(100L, 99L), page.galleries.map { it.gid })
+            assertEquals(listOf("First", "Second"), page.galleries.map { it.title })
+            assertEquals(listOf(EhCategory.DOUJINSHI, EhCategory.WESTERN), page.galleries.map { it.category })
+            assertEquals(listOf(24, 1), page.galleries.map { it.pages })
+            val g = page.galleries[0]
+            assertEquals("https://ehgt.org/w/01/a.webp", g.thumbnail)
+            assertEquals(250 to 354, g.thumbWidth to g.thumbHeight)
+            assertEquals(1, g.favoriteFolder)
+            assertEquals(0, page.unread)
+        }
+        val first = EhParser.parseList(extended).galleries[0]
+        assertEquals(listOf("language:chinese", "female:glasses"), first.tags.map { it.full })
+        assertEquals("uploader1", first.uploader)
+        assertEquals("read later", first.favoriteNote)
+        // A layout that isn't known: the galleries are counted, not taken for none.
+        assertEquals(2, EhParser.parseList("""<div class="new"><a href="/g/1/ab/">A</a><a href="/g/1/ab/">A</a><a href="/g/2/cd/">B</a></div>""").unread)
+    }
+
     private val gallery = """
 <html><head><script>var base_url = "https://e-hentai.org/";
 var gid = 4321;
@@ -155,6 +187,18 @@ var display_rating = 4.21;</script></head><body>
         assertIs<EhException.NoAccess>(EhParser.problem(""))
         assertIs<EhException.Banned>(EhParser.problem("Your IP address has been temporarily banned for excessive pageloads. The ban expires in 59 minutes"))
         assertNull(EhParser.problem(list))
+        assertIs<EhException.Banned>(EhParser.problem("<html><body>Your IP address has been temporarily banned for excessive pageloads.</body></html>"))
+        assertIs<EhException.LimitReached>(EhParser.problem("You have exceeded your image viewing limits. Note that you can reset these limits by going here."))
+        // The same words in a comment are only a comment.
+        for (said in listOf(
+            "Your IP address has been temporarily banned for excessive pageloads",
+            "Key missing, or incorrect key provided.",
+            "You have exceeded your image viewing limits",
+        )) {
+            val page = gallery.replace("</body>", """<div id="cdiv"><div class="c1"><div class="c6" id="comment_7">$said</div></div></div>${" ".repeat(50)}<p>${"x".repeat(2000)}</p></body>""")
+            assertTrue(said in page)
+            assertNull(EhParser.problem(page))
+        }
     }
 
     @Test
@@ -167,5 +211,21 @@ var display_rating = 4.21;</script></head><body>
         assertEquals(1023 - 2 - 4, EhCategory.filterValue(setOf(EhCategory.DOUJINSHI, EhCategory.MANGA)))
         assertEquals(100L to "abcdef0123", EhParser.galleryKey("https://exhentai.org/g/100/abcdef0123/?p=2"))
         assertEquals(Triple("e21491868a", 4321L, 2), EhParser.imagePageKey("https://e-hentai.org/s/e21491868a/4321-2"))
+    }
+
+    @Test
+    fun knowsWhatStopsEveryDownload() {
+        assertEquals("limitReached", EhParser.stopReason(509, ""))
+        assertEquals("limitReached", EhParser.stopReason(200, "You have exceeded your image viewing limits. Note that you can reset these limits by going here."))
+        assertEquals("banned", EhParser.stopReason(200, "Your IP address has been temporarily banned for excessive pageloads which indicates that you are using automated mirroring/harvesting software. The ban expires in 59 minutes and 48 seconds"))
+        for ((status, text) in listOf(200 to "", 404 to "<html>Not Found</html>", 200 to "This gallery has been removed", 503 to "An error has occurred."))
+            assertNull(EhParser.stopReason(status, text), text)
+    }
+
+    @Test
+    fun knowsAPageInEveryVersion() {
+        assertEquals("e21491868a", EhParser.pageToken("https://e-hentai.org/s/e21491868a/4321-2"))
+        assertEquals("e21491868a", EhParser.pageToken("https://exhentai.org/s/e21491868a/9999-7"))
+        assertNull(EhParser.pageToken("https://i.example/1.jpg"))
     }
 }

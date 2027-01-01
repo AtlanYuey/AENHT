@@ -3,6 +3,7 @@ package com.atlanyuey.aenht.shared
 import com.atlanyuey.aenht.shared.net.buildHttpClient
 import com.atlanyuey.aenht.shared.translate.LlmService
 import com.atlanyuey.aenht.shared.translate.LocalTranslator
+import com.atlanyuey.aenht.shared.translate.TranslationException
 import com.atlanyuey.aenht.shared.translate.TranslationKind
 import com.atlanyuey.aenht.shared.translate.Translator
 import io.ktor.client.engine.mock.MockEngine
@@ -13,6 +14,7 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class TranslatorTest {
@@ -137,5 +139,29 @@ class TranslatorTest {
 
         assertEquals(listOf("a-model", "b-model"), t.models("https://x.example/v1", "k"))
         assertEquals(listOf(1.0, 2.0), t.publishedPrice("https://x.example/v1", "k", "b-model")?.map { kotlin.math.round(it * 1e6) / 1e6 })
+    }
+
+    @Test
+    fun aTranslationCutOffIsNotShownAsWhole() = runTest {
+        val engine = MockEngine { request ->
+            if (request.url.toString().startsWith("https://a.example")) {
+                respond("""{"choices":[{"message":{"content":"夏休みの"},"finish_reason":"length"}],"usage":{"prompt_tokens":10,"completion_tokens":5}}""", HttpStatusCode.OK, json)
+            } else {
+                respond("""{"choices":[{"message":{"content":"夏休みの思い出"},"finish_reason":"stop"}]}""", HttpStatusCode.OK, json)
+            }
+        }
+        val translator = Translator(buildHttpClient(engine)) { 0L }
+        val a = LlmService("a", "A", "https://a.example/v1", "m")
+        val b = LlmService("b", "B", "https://b.example/v1", "m")
+        // The next service translates it whole.
+        val whole = translator.translate("Summer memories", "ja", TranslationKind.TITLE, listOf(a, b), mapOf("a" to "k", "b" to "k"), null)
+        assertEquals("夏休みの思い出", whole.text)
+        assertTrue(whole.fellBack)
+        // None left: an error, not half a sentence. What was used still counts.
+        val error = assertFailsWith<TranslationException> {
+            translator.translate("Summer memories", "ja", TranslationKind.TITLE, listOf(a), mapOf("a" to "k"), null)
+        }
+        assertTrue("cut off" in error.message.orEmpty())
+        assertEquals(30L, translator.usage(a).let { it.totalInput + it.totalOutput })
     }
 }

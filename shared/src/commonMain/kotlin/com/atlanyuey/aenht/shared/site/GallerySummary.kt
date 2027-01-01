@@ -33,6 +33,8 @@ data class GallerySummary(
     val nhTagIds: List<Int> = emptyList(),
     val mediaId: String = "",
     val favoriteFolder: Int? = null,
+    /** The note kept with a favorite (E-Hentai). */
+    val note: String? = null,
 ) {
     val site: Site get() = key.site
 
@@ -77,6 +79,7 @@ data class GallerySummary(
             posted = g.posted,
             cardTags = g.tags.filter { it.namespace != "language" }.map { it.name },
             favoriteFolder = g.favoriteFolder,
+            note = g.favoriteNote,
         )
 
         fun from(r: HistoryRecord) = GallerySummary(
@@ -105,6 +108,7 @@ data class GallerySummary(
             nhTagIds = tagIdsOf(r.tagIds),
             mediaId = r.mediaId,
             favoriteFolder = r.folder,
+            note = r.note?.ifEmpty { null },
             rating = r.rating.takeIf { it > 0 },
         )
 
