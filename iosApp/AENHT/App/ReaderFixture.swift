@@ -207,6 +207,17 @@ final class SelfScroll: NSObject {
             func look(_ view: UIView) { if let s = view as? UIScrollView { found.append(s) }; view.subviews.forEach(look) }
             look(window)
             found.max { $0.contentSize.height < $1.contentSize.height }?.contentOffset.y = CGFloat(Int(ProcessInfo.processInfo.arguments.first { $0.hasPrefix("--down=") }?.split(separator: "=").last ?? "") ?? 700)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                var lines: [String] = []
+                func dump(_ view: UIView, _ depth: Int, _ limit: Int) {
+                    lines.append(String(repeating: " ", count: depth) + "\(type(of: view)) \(view.frame) z=\(view.layer.zPosition) hidden=\(view.isHidden) alpha=\(view.alpha) axh=\(view.accessibilityElementsHidden) filters=\(view.layer.filters?.count ?? 0)")
+                    if limit > 0 { view.subviews.forEach { dump($0, depth + 1, limit - 1) } }
+                }
+                if let list = found.max(by: { $0.contentSize.height < $1.contentSize.height }) { dump(list, 0, 3) }
+                func bars(_ view: UIView) { if view is UINavigationBar { dump(view, 0, 9) } else { view.subviews.forEach(bars) } }
+                bars(window)
+                try? lines.joined(separator: "\n").write(toFile: "/tmp/aenht-shots/dump-\(ProcessInfo.processInfo.arguments.joined().suffix(20)).txt", atomically: true, encoding: .utf8)
+            }
         }
     }
 

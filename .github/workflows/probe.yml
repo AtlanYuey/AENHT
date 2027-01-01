@@ -9,7 +9,7 @@ jobs:
     name: scroll
     steps:
       - uses: actions/checkout@v7
-        with: { ref: '1b2a4bdc0743fc68304d07b10256076f67bd1c2d', path: new }
+        with: { ref: 'edc5f7e5c992ad20141e7fddb99da939ef3b69fd', path: new }
       - run: |
           XC=$(for A in /Applications/Xcode_[0-9]*.app; do (readlink "$A" || echo "$A") | grep -qi beta || echo "$A"; done | sort -V | tail -1)
           sudo xcode-select -s "$XC/Contents/Developer"
@@ -44,8 +44,6 @@ jobs:
             xcrun simctl io "$SIM" screenshot "/tmp/aenht-shots/$N.png" > /dev/null 2>&1 || true
             echo "== $N"; cat "/tmp/aenht-shots/self-$N.txt" || true
           }
-          T=$(ls new/iosApp/build/P/Build/Products/*.xctestrun | head -1)
-          xcodebuild test-without-building -xctestrun "$T" -destination "platform=iOS Simulator,id=$SIM" -only-testing:AENHTReaderUITests/ReaderGestureUITests/testHomeBar 2>&1 | grep -E "error:|Test Case|home\]" | head -130
           xcrun simctl install "$SIM" "$APP"
           run warm no --fixture-home > /dev/null
           xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
@@ -55,15 +53,14 @@ jobs:
             sleep 9; if [ "$S" = 1 ]; then sample "$PID" 8 1 -mayDie -file "/tmp/aenht-shots/sample-$N.txt" > /dev/null 2>&1 || true; sleep 14; else sleep 18; fi
             echo "== $N"; cat "/tmp/aenht-shots/self-$N.txt" || true
           }
-          for K in 1 2 3; do run new$K no --fixture-home; run old$K no --fixture-home --unkept --old-bar; done
           shot() { N=$1; shift
             xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
             xcrun simctl launch "$SIM" "$ID" --reader-fixture --fixture-home "$@" > /dev/null
             sleep 8; xcrun simctl io "$SIM" screenshot "/tmp/aenht-shots/$N.png" > /dev/null 2>&1 || true
           }
-          for M in light dark; do xcrun simctl ui "$SIM" appearance $M; sleep 3
-            for D in 0 150 300 700; do shot new-$D-$M --fixture-down --down=$D; shot old-$D-$M --unkept --old-bar --fixture-down --down=$D; done
-          done
+          for D in 150 300; do shot old-$D --unkept --old-bar --fixture-down --down=$D
+            for V in plain z back below cell; do shot $V-$D --kept=$V --fixture-down --down=$D; done; done
+          for K in 1 2; do for V in cell plain; do run $V$K no --fixture-home --kept=$V; done; done
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: scroll, path: /tmp/aenht-shots, if-no-files-found: ignore }
