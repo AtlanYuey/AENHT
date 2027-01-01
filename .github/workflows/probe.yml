@@ -9,7 +9,7 @@ jobs:
     name: scroll
     steps:
       - uses: actions/checkout@v7
-        with: { ref: 'b90546e1f97aa25c897fd5a8e430b552d74b7031', path: new }
+        with: { ref: 'bbcf5b69195fbc4731f995110c7836752accb90a', path: new }
       - run: |
           XC=$(for A in /Applications/Xcode_[0-9]*.app; do (readlink "$A" || echo "$A") | grep -qi beta || echo "$A"; done | sort -V | tail -1)
           sudo xcode-select -s "$XC/Contents/Developer"
@@ -45,26 +45,14 @@ jobs:
             echo "== $N"; cat "/tmp/aenht-shots/self-$N.txt" || true
           }
           xcrun simctl install "$SIM" "$APP"
-          run warm no --fixture-home > /dev/null
-          xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
-          edge() { N=$1; shift
-            xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
-            PID=$(xcrun simctl launch "$SIM" "$ID" --reader-fixture --fixture-home --edge "$@" "--fixture-self=$N" | awk '{print $NF}')
-            sleep 9; if [ "$S" = 1 ]; then sample "$PID" 8 1 -mayDie -file "/tmp/aenht-shots/sample-$N.txt" > /dev/null 2>&1 || true; sleep 14; else sleep 18; fi
-            echo "== $N"; cat "/tmp/aenht-shots/self-$N.txt" || true
-          }
-          for K in 1 2; do run new$K no --fixture-home; run old$K no --fixture-home --unkept --old-bar; done
+          T=$(ls new/iosApp/build/P/Build/Products/*.xctestrun | head -1)
+          xcodebuild test-without-building -xctestrun "$T" -destination "platform=iOS Simulator,id=$SIM" -only-testing:AENHTReaderUITests/ReaderGestureUITests/testHomeBar 2>&1 | grep -E "error:|Test Case|home\]" | head -130; grep -c . /dev/null || true
           shot() { N=$1; shift
             xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
             xcrun simctl launch "$SIM" "$ID" --reader-fixture --fixture-home "$@" > /dev/null
             sleep 8; xcrun simctl io "$SIM" screenshot "/tmp/aenht-shots/$N.png" > /dev/null 2>&1 || true
           }
-          for M in light dark; do xcrun simctl ui "$SIM" appearance $M; sleep 3
-            for D in 0 150 300 690 800; do shot new-$D-$M --fixture-down --down=$D; shot old-$D-$M --unkept --old-bar --fixture-down --down=$D; done
-          done
-          xcrun simctl ui "$SIM" appearance light
-          T=$(ls new/iosApp/build/P/Build/Products/*.xctestrun | head -1)
-          xcodebuild test-without-building -xctestrun "$T" -destination "platform=iOS Simulator,id=$SIM" -only-testing:AENHTReaderUITests/ReaderGestureUITests/testHomeBar 2>&1 | grep -E "error:|Test Case|home\]" | head -130
+          for M in light dark; do xcrun simctl ui "$SIM" appearance $M; sleep 3; for D in 150 800; do shot new-$D-$M --fixture-down --down=$D; done; done
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: scroll, path: /tmp/aenht-shots, if-no-files-found: ignore }
