@@ -37,13 +37,14 @@ class SearchReturnTest {
         compose.onNodeWithContentDescription("Search").performClick()
         settle(800)
         val field = compose.onNode(hasSetTextAction())
-        field.assertIsFocused()
+        until { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         field.performTextInput("glasses")
         field.performImeAction()
         settle(2500)
         field.assertIsNotFocused()
+        until { shown().isNotEmpty() }
+        settle(1000)
         val results = shown()
-        assert(results.isNotEmpty()) { "no results" }
 
         tabs.home.push(com.atlanyuey.aenht.screens.GalleryScreen(500001, null))
         settle(1500)
@@ -51,6 +52,12 @@ class SearchReturnTest {
         settle(2500)
         compose.onNode(hasSetTextAction()).assertIsNotFocused().assertTextContains("glasses")
         assertEquals(results, shown())
+    }
+
+    /** Waits for [condition]: the sample site answers on other threads, later on a busy machine. */
+    private fun until(condition: () -> Boolean) {
+        repeat(40) { if (condition()) return; settle(100) }
+        assert(condition()) { "not there after 40 tries" }
     }
 
     private fun settle(ms: Long) {
