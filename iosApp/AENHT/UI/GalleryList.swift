@@ -677,6 +677,7 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
 
     private func gridSection(_ cards: [GalleryItem], width: CGFloat) -> NSCollectionLayoutSection {
         let columns = columnCount(width: width)
+        if cards.contains(where: { $0.shownNote != nil }) { return notedGridSection(cards, columns: columns) }
         let height = metrics.cardSize(cards[0], style: .grid, width: cardWidth, environment: environment, traits: traitCollection).height
         let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(widthDimension: .absolute(cardWidth), heightDimension: .absolute(height)))
         let group = NSCollectionLayoutGroup.horizontal(
@@ -686,6 +687,31 @@ final class GalleryListController: UIViewController, UICollectionViewDelegate {
         group.interItemSpacing = .fixed(Self.columnSpacing)
         let section = NSCollectionLayoutSection(group: group)
         section.interGroupSpacing = 18
+        section.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: Self.sideInset, bottom: 0, trailing: Self.sideInset)
+        return section
+    }
+
+    /// The grid with notes under some of its cards: each row is as high as its highest card.
+    private func notedGridSection(_ cards: [GalleryItem], columns: Int) -> NSCollectionLayoutSection {
+        var frames: [CGRect] = []
+        frames.reserveCapacity(cards.count)
+        var y: CGFloat = 0
+        for row in stride(from: 0, to: cards.count, by: columns) {
+            if row > 0 { y += 18 }
+            var highest: CGFloat = 0
+            for (column, card) in cards[row..<min(row + columns, cards.count)].enumerated() {
+                let height = metrics.cardSize(card, style: .grid, width: cardWidth, environment: environment, traits: traitCollection).height
+                frames.append(CGRect(x: CGFloat(column) * (cardWidth + Self.columnSpacing), y: y, width: cardWidth, height: height))
+                highest = max(highest, height)
+            }
+            y += highest
+        }
+        let group = NSCollectionLayoutGroup.custom(
+            layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(max(1, y)))
+        ) { _ in
+            frames.map { NSCollectionLayoutGroupCustomItem(frame: $0) }
+        }
+        let section = NSCollectionLayoutSection(group: group)
         section.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: Self.sideInset, bottom: 0, trailing: Self.sideInset)
         return section
     }

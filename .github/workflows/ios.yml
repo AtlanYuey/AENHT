@@ -384,11 +384,13 @@ jobs:
             sleep 12
             xcrun simctl io "$PHONE" screenshot "/tmp/aenht-shots/phone-$NAME.png"
           }
-          shot sideways --fixture-sideways --fixture-clock --fixture-hides
-          shot sideways-rtl --fixture-sideways-rtl --fixture-clock --fixture-hides
-          shot strip --fixture-strip --fixture-clock --fixture-hides
-          shot waterfall --fixture-list --fixture-notes --fixture-style=waterfall
+          shot sideways --fixture-opened --fixture-sideways --fixture-clock --fixture-hides
+          shot sideways-rtl --fixture-opened --fixture-sideways-rtl --fixture-clock --fixture-hides
+          shot strip --fixture-opened --fixture-strip --fixture-clock --fixture-hides
+          shot controls --fixture-opened --fixture-sideways --fixture-clock
+          shot grid --fixture-list --fixture-notes --fixture-style=grid
           shot list --fixture-list --fixture-notes --fixture-style=list
+          shot downloads --fixture-downloads
 
       - name: Upload screenshots
         if: always()

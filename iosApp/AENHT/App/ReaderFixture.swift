@@ -12,6 +12,10 @@ enum ReaderFixture {
     static let searches = isActive && ProcessInfo.processInfo.arguments.contains("--fixture-search")
     /// The reader opened from the right column of the Me tab.
     static let inMe = isActive && ProcessInfo.processInfo.arguments.contains("--fixture-me")
+    /// The downloads, with one that waits and one that has a newer version.
+    static let inDownloads = isActive && ProcessInfo.processInfo.arguments.contains("--fixture-downloads")
+    /// The reader already open.
+    static let opened = isActive && ProcessInfo.processInfo.arguments.contains("--fixture-opened")
 
     @MainActor
     static func configure(_ settings: AppSettings) {
@@ -44,6 +48,22 @@ enum ReaderFixture {
             .flatMap { GalleryListStyle(rawValue: String($0.dropFirst("--fixture-style=".count))) } ?? .waterfall
     }
 
+    static func downloads() -> [DownloadRecord] {
+        UserDefaults.standard.set(Date(), forKey: "downloadsCheckedAt")
+        let covers = source().pages.compactMap { $0.url?.absoluteString }
+        func record(_ id: Int, _ title: String, _ state: DownloadRecord.State, done: Int, error: String? = nil, newest: String? = nil) -> DownloadRecord {
+            DownloadRecord(id: id, mediaID: "", title: title, thumbnail: covers[id % covers.count], thumbWidth: 700, thumbHeight: 1000,
+                           pages: [], completed: done, state: state, added: Date(), site: .ehentai, token: "aaaaaaaaaa", pageCount: 24,
+                           categoryLabel: "Manga", language: "chinese", errorKind: error, newest: newest)
+        }
+        return [
+            record(4001, "A gallery with a newer version", .finished, done: 24, newest: "eh:4101:bbbbbbbbbb"),
+            record(4002, "Waits for the image limit", .paused, done: 9, error: DownloadRecord.ehLimit),
+            record(4003, "Finished", .finished, done: 24),
+        ]
+    }
+
+    @MainActor
     static func source() -> ReaderSource {
         // Screentones, in pages a little larger than they show on the test iPad (a scale at which plain scaling shows a grid).
         let tone = ProcessInfo.processInfo.arguments.contains("--fixture-tone")
@@ -446,6 +466,10 @@ struct ReaderFixtureScene: View {
             ListFixture()
         } else if ReaderFixture.inMe {
             MoreTab()
+        } else if ReaderFixture.inDownloads {
+            RoutedNavigationStack { DownloadsView().galleryDestinations() }
+        } else if ReaderFixture.opened {
+            OpenedReaderFixture()
         } else if ProcessInfo.processInfo.arguments.contains("--fixture-tabs") {
             // As in the app: the tabs' navigation stacks on top of each other, one showing.
             ZStack {

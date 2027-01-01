@@ -96,6 +96,9 @@ final class DownloadManager {
 
     private init() {
         records = Self.loadIndex()
+        #if DEBUG
+        if ReaderFixture.inDownloads { records = ReaderFixture.downloads() }
+        #endif
         // Downloads interrupted by the app being closed are paused (see resumeInterrupted).
         interrupted = records.filter(\.isActive).map(\.uid)
         for index in records.indices where records[index].isActive { records[index].state = .paused }

@@ -391,6 +391,12 @@ final class ReaderGestureUITests: XCTestCase {
             XCTAssertTrue(card.waitForExistence(timeout: 10), style)
             sleep(3)
             save("card-\(style)")
+            if style == "grid" {
+                // The note under a card has its place: it isn't under the next row's covers.
+                let other = app.collectionViews.firstMatch.descendants(matching: .any)
+                    .matching(NSPredicate(format: "label CONTAINS %@", "Gallery number 1 ")).firstMatch
+                XCTAssertGreaterThan(card.frame.height, other.frame.height + 10, "the grid leaves no room for the note")
+            }
             card.press(forDuration: 1.2)
             XCTAssertTrue(app.buttons["Copy Link"].waitForExistence(timeout: 5), "\(style): the menu")
             sleep(1)
