@@ -60,7 +60,8 @@ Using separate apps for nhentai and E-Hentai means separate favorites, histories
 
 Features shared by both sites:
 
-- **Reader:** reading directions, double pages, automatic cropping, automatic page turns, continuous auto scrolling with adjustable speed, super-resolution, tap zones, gestures, keep-awake, brightness, grayscale, and inversion.
+- **Reader:** page turns or continuous reading, up and down or sideways, with settings of its own for any gallery; double pages, automatic cropping, automatic page turns, continuous auto scrolling with adjustable speed, super-resolution, tap zones, gestures, keep-awake, clock and battery in full screen, brightness, grayscale, and inversion.
+- **Downloads:** they go on while you use another app, with a notification when they finish; galleries with a newer version on E-Hentai are marked and updated with one tap.
 - **Tablets:** Tablet Layout settings for the home page, gallery pages and Me in landscape, on iPad and Android tablets.
 - **External devices:** Apple Pencil (double-tap, squeeze), Android styluses including Galaxy S Pen Air actions, Windows pens such as Surface Pen, and keyboards or Bluetooth page turners turn pages; their settings appear once a device is connected or used.
 - **Translation:** Chinese tag translations; titles and comments through AI services, Microsoft Translator, or on-device translation.
@@ -201,6 +202,7 @@ The app switcher can blur images only, blur images and text, blur the whole app,
 
 - Left-to-right, right-to-left, top-to-bottom, continuous Webtoon, and continuous reading with adjustable gaps.
 - Double pages in landscape or always, a separate cover, optional one-page advances through spreads, and an optional center gap: 6 pt by default, adjustable from 2–60 pt.
+- Sideways continuous reading, from the left or from the right. **Only for This Gallery** (the menu at the top right, or Reader Settings) keeps a gallery's own direction, double page, page gap, page size and margins. **Show Clock and Battery** (Display, off by default) shows both at the top while the controls are hidden.
 - Automatic white-border cropping, adjustable automatic page-turn intervals, and preloading of following pages.
 - Continuous auto scrolling with adjustable speed. At three seconds per screen or faster, the speed warning turns red. **Continue Auto Scroll While Dragging** is below the speed control and off by default.
 - The reader decodes the next two images below the screen in continuous mode, or the next two turns in paged mode (up to four images with two-page spreads). This runs by default. The preload page count separately controls how many pages are downloaded ahead.
@@ -222,6 +224,8 @@ The app switcher can blur images only, blur images and text, blur the whole app,
 - Favorite artists, groups and tags: tap the heart in their list of galleries, or touch and hold the tag on a gallery's page. **Favorites › Favorite Artists** and **Favorite Tags** (tap the title) list them for both sites, without logging in; they sync with the reading history.
 - Combined history is grouped by date, with site filters, search, reading progress, and multi-select deletion.
 - Downloads from both sites are grouped by status, with multi-selection, pause, resume, deletion, and CBZ export through sharing or the file/download folder.
+- Downloads go on while another app is in front, show their progress, and tell you when they finish (how many, never which galleries). When an E-Hentai gallery has a newer version, Downloads and its page say so; **Update Download** swaps it in, takes over the pages that stayed the same, and keeps your place. When the image limit is used up or E-Hentai pauses access, downloads pause and say why.
+- Select several E-Hentai favorites and tap the folder button to move them to another folder at once; their notes stay. Notes show under the titles in Favorites (can be turned off).
 - Configure concurrent galleries/pages, retries, page delays, and original-image downloading. History and downloads offer card and list layouts.
 </details>
 

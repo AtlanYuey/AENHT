@@ -60,7 +60,8 @@ Usar aplicaciones separadas para nhentai y E-Hentai obliga a mantener favoritos,
 
 Funciones comunes:
 
-- **Lector:** varias direcciones, doble página, recorte automático, paso automático de páginas, desplazamiento continuo a velocidad ajustable, superresolución, zonas táctiles, gestos, pantalla encendida, brillo, escala de grises e inversión.
+- **Lector:** por páginas o continuo, en vertical u horizontal, con ajustes propios para cada galería si quieres; doble página, recorte automático, paso automático de páginas, desplazamiento continuo a velocidad ajustable, superresolución, zonas táctiles, gestos, pantalla encendida, hora y batería a pantalla completa, brillo, escala de grises e inversión.
+- **Descargas:** siguen mientras usas otra app y avisan al terminar; las galerías con una versión más nueva en E-Hentai se marcan y se actualizan con un toque.
 - **Tabletas:** diseños para tableta en horizontal (inicio, páginas de galería y Perfil), configurables por separado en iPad y tabletas Android.
 - **Dispositivos externos:** Apple Pencil (doble toque, apretar), lápices Android —incluidos los Air actions del Galaxy S Pen—, lápices de Windows como el Surface Pen, y teclados o pasapáginas Bluetooth pasan páginas; sus ajustes aparecen cuando el dispositivo se conecta o se usa.
 - **Traducción:** etiquetas al chino; títulos y comentarios mediante IA, Microsoft Translator o traducción en el dispositivo.
@@ -200,6 +201,7 @@ En el selector de aplicaciones se pueden desenfocar solo imágenes, imágenes y 
 
 - Lectura de izquierda a derecha, de derecha a izquierda, de arriba abajo, continua Webtoon y continua con separación ajustable.
 - Doble página en horizontal o siempre, portada independiente, avance de una página por pliego y separación central opcional: 6 pt por defecto, ajustable entre 2–60 pt.
+- Lectura continua en horizontal, desde la izquierda o desde la derecha. **Solo para esta galería** (en el menú superior derecho o en los ajustes del lector) guarda la dirección, doble página, separación, tamaño y márgenes de esa galería. **Mostrar hora y batería** (Pantalla, desactivado por defecto) las muestra arriba cuando los controles están ocultos.
 - Recorte automático de bordes blancos, intervalo de paso automático y precarga de páginas siguientes.
 - Desplazamiento continuo a velocidad ajustable. A 3 segundos por pantalla o menos, se muestra una advertencia roja. El interruptor para continuar tras deslizar está debajo de la velocidad y desactivado por defecto.
 - El lector decodifica de antemano las dos imágenes que siguen bajo la pantalla en el modo continuo, o las dos siguientes vistas en el modo paginado (hasta cuatro imágenes con doble página). Esta función está siempre activa. El ajuste de precarga controla por separado cuántas páginas se descargan de antemano.
@@ -221,6 +223,8 @@ En el selector de aplicaciones se pueden desenfocar solo imágenes, imágenes y 
 - Artistas, grupos y etiquetas favoritos: toca el corazón en su lista de galerías o mantén pulsada la etiqueta en la página de una galería. Están en el menú del título de Favoritos, para ambos sitios y sin iniciar sesión, y se sincronizan con el historial.
 - Historial conjunto por días, con filtros de sitio, búsqueda, progreso de lectura y borrado de varios a la vez.
 - Descargas agrupadas por estado, selección múltiple, pausa, continuación, eliminación y exportación CBZ para compartir o guardar en archivos/descargas.
+- Las descargas siguen mientras usas otra app, muestran el progreso y avisan al terminar (cuántas galerías, nunca cuáles). Cuando una galería de E-Hentai tiene una versión más nueva, lo indican Descargas y su página; **Actualizar descarga** la sustituye, aprovecha las páginas que no cambiaron y conserva el punto de lectura. Si se agota el límite de imágenes o E-Hentai suspende el acceso, las descargas se pausan y explican por qué.
+- Selecciona varios favoritos de E-Hentai y toca el botón de carpeta para moverlos juntos a otra carpeta; las notas se conservan. Las notas aparecen bajo los títulos en Favoritos (se puede desactivar).
 - Ajustes de galerías y páginas simultáneas, reintentos, espera entre páginas e imágenes originales; historial y descargas en tarjetas o lista.
 </details>
 
